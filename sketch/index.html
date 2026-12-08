@@ -53,6 +53,7 @@ canvas{display:block;position:fixed;left:0;top:0}
 .card p,.card li{font-size:15px;line-height:1.55;margin:6px 0}
 .card ul{padding-inline-start:18px;margin:6px 0}
 .btn{display:inline-block;margin-top:10px;background:#111;color:#fff;border:0;border-radius:10px;font:600 17px Heebo,system-ui;padding:11px 24px;cursor:pointer;min-height:44px}
+#modes{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}#modes a{flex:1;text-align:center;padding:9px 8px;border:1.5px solid #111;border-radius:9px;color:#111;text-decoration:none;font-weight:600;font-size:14px;white-space:nowrap}#modes a.on{background:#111;color:#fff}
 .btn:focus-visible{outline:3px solid #0a5cff}
 .res{font-size:22px;font-weight:800;margin:2px 0 8px}
 .pass{color:#0a7a32}.fail{color:#c0271b}
@@ -83,6 +84,7 @@ canvas{display:block;position:fixed;left:0;top:0}
 </div>
 <div class="panel" id="start"><div class="card">
   <h1>סימולטור טסט: סקיצה</h1>
+  <div id="modes"><a href="?" data-m="test">מבחן מלא</a><a href="?m=park" data-m="park">תרגול חנייה</a><a href="?m=rb" data-m="rb">תרגול מעגלי תנועה</a></div>
   <button class="btn" id="go" style="margin:4px 0 6px">התחל נסיעה</button>
   <p>נסיעה קצרה בעיר שנבנית מחדש בכל פעם. הבוחן אומר לאן לפנות, ורושם טעויות.</p>
   <ul>
@@ -102,23 +104,34 @@ const $=id=>document.getElementById(id);
 const DEG=Math.PI/180,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.floor(Math.random()*a.length)];
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const angDiff=(a,b)=>{let d=a-b;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;return d};
-const JW=5.7; // half width of road / junction box
+const JW=5.7,RW=12,RR=7.8; // half width of road / junction box; roundabout arm distance, ring lane radius
+const MODE=new URLSearchParams(location.search).get('m')||'test';
 
 // ---------- random city route: straight segments joined by junctions (staircase, never crosses itself)
 let x3=pick(['L','R','S']);let turns=shuffle(['L','R',x3]);
 if(x3!=='S'){turns=x3==='L'?['L','R','L']:['R','L','R'];if(Math.random()<.5)turns.reverse()}
-const segs=[];{let ox=0,oz=30,hd=0;for(let i=0;i<=turns.length;i++){const len=i===0?rnd(200,240):rnd(170,230);
-  const g={i,ox,oz,hd,len,dx:Math.sin(hd),dz:-Math.cos(hd),rx:Math.cos(hd),rz:Math.sin(hd),turn:turns[i],jt:i<turns.length?pick(['stop','light','light']):null,feats:[]};segs.push(g);
+if(MODE==='park')turns=[];
+const segs=[];{let ox=0,oz=30,hd=0;for(let i=0;i<=turns.length;i++){const len=MODE==='park'?150:MODE==='rb'?rnd(110,140):i===0?rnd(200,240):rnd(170,230);
+  const jt=i<turns.length?(MODE==='rb'?'rb':pick(['stop','light','light','rb'])):null;
+  const g={i,ox,oz,hd,len,dx:Math.sin(hd),dz:-Math.cos(hd),rx:Math.cos(hd),rz:Math.sin(hd),turn:turns[i],jt,jw:jt==='rb'?RW:JW,j0:i?segs[i-1].jw:JW,feats:[]};segs.push(g);
   ox+=g.dx*len;oz+=g.dz*len;hd+=g.turn==='R'?Math.PI/2:g.turn==='L'?-Math.PI/2:0}}
 const PG=segs[segs.length-1],PS=PG.len-45,PT=Math.random()<.5?'par':'perp';
+segs.forEach((g,i)=>{if(g===PG||MODE!=='test')return;g.wide=Math.random()<.35;
+  if(g.wide&&i>0&&g.len>175&&Math.random()<.6)g.mg=rnd(70,Math.min(100,g.len-95));
+  if(g.jt&&g.jt!=='rb'&&(g.wide||Math.random()<.5)){g.pk=g.len-60;g.mv=pick([[['L'],['S','R']],[['L','S'],['R']],[['L','S'],['S','R']]])}});
+if(MODE==='test'&&!segs.some(g=>g.pk)){const g=segs.find(g=>g.jt&&g.jt!=='rb');if(g){g.pk=g.len-60;g.mv=[['L'],['S','R']]}}
+const two=(g,s)=>(g.wide&&(!g.mg||s<g.mg+3))||(g.pk!=null&&s>g.pk);
+const lanesAt=(g,s)=>two(g,s)?[1.45,4.3]:[1.8];
+const nearest=(L,d)=>L.reduce((a,b)=>Math.abs(b-d)<Math.abs(a-d)?b:a);
 const lot=(g,s,sx)=>PT==='perp'&&g===PG&&sx>0&&Math.abs(s-PS)<16;
 const W=(g,s,d)=>[g.ox+g.dx*s+g.rx*d,g.oz+g.dz*s+g.rz*d];
 const loc=(g,x,z)=>[(x-g.ox)*g.dx+(z-g.oz)*g.dz,(x-g.ox)*g.rx+(z-g.oz)*g.rz];
 // features on segments
 const pool=shuffle(['cw','dad','truck','scoot','zone','cw','dad','scoot']);
-segs.forEach((g,i)=>{const n=i===0?2:pick([1,2]);let s=i===0?100:50;for(let k=0;k<n&&pool.length;k++){if(s>g.len-(i===segs.length-1?110:60))break;g.feats.push({t:pool.pop(),s,g});s+=rnd(65,90)}});
+segs.forEach((g,i)=>{const n=i===0?2:pick([1,2]);let s=i===0?100:50;for(let k=0;k<n&&pool.length;k++){if(s>g.len-(i===segs.length-1?110:75))break;g.feats.push({t:pool.pop(),s,g});s+=rnd(65,90)}});
 const feats=segs.flatMap(g=>g.feats);
-const solid=(g,s)=>s>g.len-35||(g.i>0&&s<15)||g.feats.some(f=>f.t==='cw'&&Math.abs(s-f.s)<18);
+if(MODE==='test'){const c=segs.filter(g=>g!==PG&&!g.wide&&!g.feats.some(f=>f.t==='dad'||f.t==='truck'));if(c.length&&Math.random()<.7)pick(c).noov=true}
+const solid=(g,s)=>s>g.len-35||(g.i>0&&s<g.j0+10)||g.noov||(g.wide&&(!g.mg||s<g.mg))||g.feats.some(f=>f.t==='cw'&&Math.abs(s-f.s)<18);
 const limitAt=(g,s)=>g.feats.some(f=>f.t==='zone'&&s>f.s&&s<f.s+110)?30:50;
 const nearCw=(g,s,r)=>g.feats.some(f=>f.t==='cw'&&Math.abs(s-f.s)<r);
 
@@ -142,14 +155,19 @@ function street(g,a,b,opt={}){ // road strip on segment g from s=a..b
   for(const sx of[-1,1])gbox(g,4,.15,b-a,0xd2c9b6,(a+b)/2,.075,sx*7.8);
   for(let s=a;s<b;s+=1){const red=sx=>sx<0||s<a+12||s>b-12||nearCw(g,s,10)||opt.stub;for(const sx of[-1,1])if(!lot(g,s,sx))curbs.push(L_(g,s+.5,.08,sx*5.75,.25,.16,1,Math.floor(s)%2?(red(sx)?0xc8201c:0x1f5ccc):0xf2f2f2))}
   for(let s=a;s<b;s+=1.5){if(!opt.stub&&solid(g,s))white.push(L_(g,s+.75,.01,0,.14,.02,1.5));else if(Math.round(s/1.5)%4===0)white.push(L_(g,s+1.5,.01,0,.14,.02,3))}
-  for(const dd of[-3.6,3.6])for(let s=a;s<b;s+=3)white.push(L_(g,s,.01,dd,.1,.02,1.4));
+  for(let s=a;s<b;s+=3){white.push(L_(g,s,.01,-3.6,.1,.02,1.4));if(!two(g,s))white.push(L_(g,s,.01,3.6,.1,.02,1.4))}
+  for(let s=a;s<b;s+=1.5)if(two(g,s)&&!(g.mg&&s>g.mg-1)){const sol=g.pk!=null&&s>g.len-30;if(sol||Math.round(s/1.5)%3===0)white.push(L_(g,s+.75,.01,2.85,.13,.02,sol?1.5:3))}
   for(const sx of[-1,1]){for(let s=a+10;s<b-8;s+=rnd(13,17)){if(lot(g,s-6,sx)||lot(g,s+6,sx))continue;const k=Math.floor(Math.random()*4);const[x,z]=W(g,s,sx*(16+rnd(-.3,.8)));bld[k].push([x,bH[k]/2,z,12,bH[k],12,null,-g.hd])}
     for(let s=a+8;s<b-6;s+=rnd(9,14)){if(nearCw(g,s,6)||lot(g,s,sx))continue;const[x,z]=W(g,s,sx*6.9);trunks.push([x,1.2,z,.22,2.4,.22]);leaves.push([x,3.2,z,2.4,2.2,2.4])}}}
-segs.forEach((g,i)=>{const a=i===0?-60:JW,b=i===segs.length-1?g.len+60:g.len-JW;street(g,a,b);
-  if(g.jt){const[cx,cz]=W(g,g.len,0);box(JW*2,.022,JW*2,0x3a3c3f,cx,.001,cz);
+segs.forEach((g,i)=>{const a=i===0?-60:g.j0,b=i===segs.length-1?g.len+60:g.len-g.jw;street(g,a,b);
+  if(g.jt){const[cx,cz]=W(g,g.len,0);g.c=[cx,cz];
+    if(g.jt==='rb'){const cyl=(r,h,c,y)=>{const m=new T.Mesh(new T.CylinderGeometry(r,r,h,40),M(c));m.position.set(cx,y,cz);S.add(m)};cyl(RW+.4,.02,0x3a3c3f,.001);cyl(4.9,.18,0xd2c9b6,.09);cyl(4.4,.3,0x5c8a3c,.15);
+      for(let k=0;k<5;k++){const t=new T.Mesh(new T.ConeGeometry(.9,2.4,6),M(0x3f7a33));const a=k*1.26;t.position.set(cx+Math.sin(a)*2,1.4,cz+Math.cos(a)*2);S.add(t)}}
+    else box(JW*2,.022,JW*2,0x3a3c3f,cx,.001,cz);
     const outHd=segs[i+1].hd,arms=[0,Math.PI/2,Math.PI,-Math.PI/2].map(o=>g.hd+o).filter(h=>Math.abs(angDiff(h,g.hd+Math.PI))>.1&&Math.abs(angDiff(h,outHd))>.1);
-    for(const h of arms){const st={ox:cx,oz:cz,hd:h,dx:Math.sin(h),dz:-Math.cos(h),rx:Math.cos(h),rz:Math.sin(h),i:-1,feats:[],len:50};street(st,JW,50,{stub:true})}
-    g.line=g.len-6.5;gbox(g,3.4,.03,.45,0xffffff,g.line,.012,1.8)}});
+    for(const h of arms){const st={ox:cx,oz:cz,hd:h,dx:Math.sin(h),dz:-Math.cos(h),rx:Math.cos(h),rz:Math.sin(h),i:-1,feats:[],len:50};street(st,g.jw,50,{stub:true})}
+    if(g.jt==='rb'){g.line=g.len-RW-.5;for(let d=.5;d<JW;d+=1)gbox(g,.5,.03,.5,0xffffff,g.line,.012,d)}
+    else{g.line=g.len-6.5;if(g.pk!=null)gbox(g,5.6,.03,.45,0xffffff,g.line,.012,2.85);else gbox(g,3.4,.03,.45,0xffffff,g.line,.012,1.8)}}});
 inst(white,M(0xf0f0f0));inst(curbs,new T.MeshLambertMaterial());inst(trunks,M(0x6b4a2b));inst(leaves,M(0x4c8538));
 const winT=tex(128,128,g=>{g.fillStyle='#ece4d2';g.fillRect(0,0,128,128);for(let y=0;y<4;y++)for(let x=0;x<4;x++){g.fillStyle='#62798c';g.fillRect(8+x*30,10+y*30,18,20);g.fillStyle='#cfc3a8';g.fillRect(4+x*30,30+y*30,26,4)}});
 bld.forEach((l,k)=>{const t=winT.clone();t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(3,bH[k]/4);t.needsUpdate=true;inst(l,new T.MeshLambertMaterial({map:t,color:bCol[k]}))});
@@ -159,22 +177,38 @@ const signT={50:ring('50'),30:ring('30'),
   stop:tex(128,128,g=>{const oct=r=>{g.beginPath();for(let i=0;i<8;i++){const a=Math.PI/8+i*Math.PI/4;g.lineTo(64+r*Math.cos(a),64+r*Math.sin(a))}g.fill()};g.fillStyle='#fff';oct(62);g.fillStyle='#d0021b';oct(55);
     g.fillStyle='#fff';g.beginPath();g.roundRect(44,58,40,38,10);g.fill();for(let i=0;i<4;i++){g.beginPath();g.roundRect(44+i*10.5,30+(i%3?0:6),8,34,4);g.fill()}g.beginPath();g.roundRect(80,60,9,24,4);g.fill()}),
   cw:tex(128,128,g=>{g.fillStyle='#fff';g.fillRect(0,0,128,128);g.fillStyle='#1f5ccc';g.fillRect(6,6,116,116);g.fillStyle='#fff';g.beginPath();g.moveTo(64,14);g.lineTo(114,104);g.lineTo(14,104);g.fill();g.fillStyle='#000';g.beginPath();g.arc(64,46,7,0,7);g.fill();g.fillRect(58,54,11,26);g.fillRect(52,78,7,18);g.fillRect(68,78,7,18);for(let i=0;i<4;i++)g.fillRect(30+i*18,98,10,4)})};
-function sign(k,g,s,d){const[x,z]=W(g,s,d);box(.08,2.6,.08,0x888888,x,1.3,z);const m=new T.Mesh(new T.PlaneGeometry(.8,.8),new T.MeshBasicMaterial({map:signT[k],transparent:true,side:T.DoubleSide}));m.position.set(x,2.6,z);m.rotation.y=-g.hd;m.translateZ(.05);S.add(m)}
+function arrows(c,x,y,sz,set,col){c.strokeStyle=c.fillStyle=col;c.lineWidth=sz*.3;c.lineCap='butt';const head=(hx,hy,dx,dy)=>{const px=-dy,py=dx,k=sz*.32;c.beginPath();c.moveTo(hx+dx*k,hy+dy*k);c.lineTo(hx+px*k*.8,hy+py*k*.8);c.lineTo(hx-px*k*.8,hy-py*k*.8);c.fill()};
+  const yb=y+sz,ym=y-sz*.05;c.beginPath();c.moveTo(x,yb);c.lineTo(x,set.includes('S')?y-sz*.75:ym);c.stroke();if(set.includes('S'))head(x,y-sz*.75,0,-1);
+  for(const[t,sg]of[['L',-1],['R',1]])if(set.includes(t)){c.beginPath();c.moveTo(x,ym+sz*.1);c.lineTo(x+sg*sz*.62,ym+sz*.1);c.stroke();head(x+sg*sz*.62,ym+sz*.1,sg,0)}}
+const roadArrowT={};const roadArrow=set=>roadArrowT[set]||(roadArrowT[set]=tex(64,160,c=>arrows(c,32,96,40,set,'#f4f4f4')));
+const laneSign=mv=>tex(192,128,c=>{c.fillStyle='#fff';c.fillRect(0,0,192,128);c.fillStyle='#1f5ccc';c.fillRect(5,5,182,118);c.fillStyle='#fff';c.fillRect(94,14,4,100);mv.forEach((set,k)=>arrows(c,48+k*96,58,34,set.join(''),'#fff'))});
+signT.yield=tex(128,128,g=>{const tri=(m)=>{g.beginPath();g.moveTo(m,8+m*.6);g.lineTo(128-m,8+m*.6);g.lineTo(64,122-m*1.1);g.fill()};g.fillStyle='#d0021b';tri(2);g.fillStyle='#fff';tri(20)});
+signT.rb=tex(128,128,g=>{g.fillStyle='#fff';g.beginPath();g.arc(64,64,62,0,7);g.fill();g.fillStyle='#1f5ccc';g.beginPath();g.arc(64,64,57,0,7);g.fill();g.strokeStyle=g.fillStyle='#fff';g.lineWidth=11;
+  for(let k=0;k<3;k++){const a0=k*2.094-.3,a1=a0-1.35;g.beginPath();g.arc(64,64,30,a0,a1,true);g.stroke();const hx=64+30*Math.cos(a1),hy=64+30*Math.sin(a1),tx=Math.sin(a1),ty=-Math.cos(a1);g.beginPath();g.moveTo(hx+tx*14,hy+ty*14);g.lineTo(hx+Math.cos(a1)*12,hy+Math.sin(a1)*12);g.lineTo(hx-Math.cos(a1)*12,hy-Math.sin(a1)*12);g.fill()}});
+signT.noov=tex(128,128,g=>{g.fillStyle='#fff';g.beginPath();g.arc(64,64,62,0,7);g.fill();g.lineWidth=14;g.strokeStyle='#d0021b';g.beginPath();g.arc(64,64,55,0,7);g.stroke();
+  const car=(x,c)=>{g.fillStyle=c;g.beginPath();g.roundRect(x,46,26,44,7);g.fill();g.fillStyle='#fff';g.fillRect(x+5,54,16,10)};car(36,'#d0021b');car(66,'#111')});
+signT.merge=tex(128,128,g=>{g.fillStyle='#fff';g.fillRect(0,0,128,128);g.fillStyle='#1f5ccc';g.fillRect(6,6,116,116);g.strokeStyle='#fff';g.lineWidth=11;g.beginPath();g.moveTo(44,112);g.lineTo(44,26);g.stroke();
+  g.beginPath();g.moveTo(84,112);g.lineTo(84,78);g.lineTo(58,46);g.stroke();g.fillStyle='#fff';g.beginPath();g.moveTo(44,14);g.lineTo(58,34);g.lineTo(30,34);g.fill()});
+function sign(k,g,s,d,w=.8,h=.8){const[x,z]=W(g,s,d);box(.08,2.6,.08,0x888888,x,1.3,z);const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:typeof k==='object'?k:signT[k],transparent:true,side:T.DoubleSide}));m.position.set(x,2.6+(h-.8)/2,z);m.rotation.y=-g.hd;m.translateZ(.05);S.add(m)}
 // ---------- vehicles & actors. Every actor lives in a segment frame: {g,s,d,ho(heading offset)}
 const glass=M(0x2a3644),tyre=M(0x151515);
 function carMesh(c,len=4.2,h=.7){const m=new T.Group();box(1.8,h,len,c,0,.3+h/2,0,m);box(1.6,.55,len*.52,glass,0,.3+h+.27,len*.05,m);box(1.84,.45,len*.75,tyre,0,.3,0,m);S.add(m);return m}
 const obs=[];const addV=(m,g,s,d,ho,v,kind,len=4.2)=>{const o={m,g,s,d,ho,v,kind,len,on:true};obs.push(o);return o};
 const pal=[0x8a8f96,0x2f5f9a,0x555a60,0xa33030,0xe8e8e8,0x30343a,0x6b7f5a];
 const busy=(g,s,r)=>g.feats.some(f=>Math.abs(s-f.s)<r);
-segs.forEach((g,i)=>{for(const sx of[-1,1])for(let s=i===0?-30:22;s<g.len-20;s+=rnd(7,22)){if(busy(g,s,10)||Math.random()<.4||(i===0&&sx>0&&Math.abs(s)<8)||(i===segs.length-1&&sx>0&&s>g.len-75))continue;addV(carMesh(pick(pal)),g,s,sx*4.65,sx>0?0:Math.PI,0,'parked')}});
+segs.forEach((g,i)=>{for(const sx of[-1,1])for(let s=i===0?-30:22;s<g.len-20;s+=rnd(7,22)){if(busy(g,s,10)||Math.random()<.4||(sx>0&&(two(g,s)||two(g,s+12)||(g.mg&&Math.abs(s-g.mg)<16)))||(g.jt==='rb'&&s>g.len-RW-14)||(i===0&&sx>0&&Math.abs(s)<8)||(i===segs.length-1&&sx>0&&s>g.len-75))continue;addV(carMesh(pick(pal)),g,s,sx*4.65,sx>0?0:Math.PI,0,'parked')}});
 if(PT==='par'){addV(carMesh(pick(pal)),PG,PS+6.1,4.65,0,0,'parked');addV(carMesh(pick(pal)),PG,PS-6.1,4.65,0,0,'parked')}
 else{gbox(PG,5.4,.17,32,0x45474a,PS,.085,8.4);for(let k=-3.5;k<=3.5;k++)gbox(PG,5,.02,.12,0xffffff,PS+k*2.7,.18,8.6);
   for(const k of[-3,-2,-1,1,2,3])if(Math.abs(k)===1||Math.random()<.6)addV(carMesh(pick(pal)),PG,PS+k*2.7,8.6,Math.random()<.5?Math.PI/2:-Math.PI/2,0,'parked')}
 const park={zone:false,sig:false,gears:0,revChk:false,still:0};
-const onc=[0,1].map(i=>addV(carMesh(pick(pal)),segs[0],100+i*rnd(120,160),-1.8,Math.PI,rnd(9,11),'onc'));
+const onc=[0,1].map(i=>{const o=addV(carMesh(pick(pal)),segs[0],100+i*rnd(120,160),-1.8,Math.PI,rnd(9,11),'onc');o.v0=o.v;return o});
+const rings=[];
 const peds=[],crosses=[],dads=[],trucks=[],scoots=[];
 function person(shirt){const m=new T.Group();const b=new T.Mesh(new T.CapsuleGeometry(.24,.9,4,8),M(shirt));b.position.y=.85;const h=new T.Mesh(new T.SphereGeometry(.16,10,8),M(0xc99570));h.position.y=1.6;m.add(b,h);S.add(m);return m}
 segs.forEach((g,i)=>{if(!g.jt)return;
+  if(g.pk!=null){sign(laneSign(g.mv),g,g.pk,6.4,1.3,.86);g.mv.forEach((set,k)=>{for(const ss of[g.len-16,g.len-40]){const m=new T.Mesh(new T.PlaneGeometry(1.6,4),new T.MeshBasicMaterial({map:roadArrow(set.join('')),transparent:true,depthWrite:false}));const[x,z]=W(g,ss,k?4.3:1.45);m.position.set(x,.025,z);m.rotation.set(-Math.PI/2,-g.hd,0,'YXZ');S.add(m)}})}
+  if(g.jt==='rb'){sign('yield',g,g.line,6.2);sign('rb',g,g.line-.01,6.2);    const fr={ox:g.c[0],oz:g.c[1],hd:0,dx:0,dz:-1,rx:1,rz:0};const n=1+(Math.random()<.6);
+    for(let k=0;k<n;k++){const o=addV(carMesh(pick(pal)),fr,0,0,0,0,'ring');o.ph=rnd(0,6.28)+k*Math.PI;o.rv=rnd(5.5,6.5);o.rg=g;rings.push(o)}return}
   const cc=addV(carMesh(pick(pal)),g,g.len-1.8,rnd(-45,-25),Math.PI/2,rnd(8,10),'cross');cc.lat=true;crosses.push(cc);
   if(g.jt==='stop')sign('stop',g,g.line,6.2);
   else{const[x,z]=W(g,g.line,6.2);const m=new T.Group();box(.14,3.2,.14,0x333333,0,1.6,0,m);box(.42,1.25,.32,0x1b1b1b,0,3.6,0,m);
@@ -183,13 +217,15 @@ segs.forEach((g,i)=>{if(!g.jt)return;
 for(const f of feats){const g=f.g;
   if(f.t==='cw'){for(let i=0;i<7;i++)gbox(g,.9,.03,3.6,0xffffff,f.s,.012,-4.8+i*1.6);sign('cw',g,f.s-10,6.2);if(Math.random()<.8)peds.push({m:person(pick([0x3a5fa0,0x9a3a3a,0x3a7a4a])),g,s:f.s,d:6.3,state:'wait'})}
   if(f.t==='zone'){sign(30,g,f.s,6.2);sign(50,g,f.s+110,6.2)}
-  if(f.t==='dad'){const o=addV(carMesh(0xf0f0f0),g,f.s,1.8,0,0,'dad');o.hz=[];for(const sx of[-.85,.85])for(const sz of[-2.1,2.1])o.hz.push(box(.22,.14,.06,0xff9a1a,sx,.8,sz,o.m));dads.push(o)}
-  if(f.t==='truck'){const m=new T.Group();box(2.4,2.8,7.5,0xdedede,0,1.9,.6,m);box(2.3,1.9,1.9,0x2f5f9a,0,1.45,-3.9,m);box(2.44,.55,9,tyre,0,.4,0,m);S.add(m);trucks.push(addV(m,g,f.s,1.8,0,0,'truck',9.4))}
+  if(f.t==='dad'){const o=addV(carMesh(0xf0f0f0),g,f.s,two(g,f.s)?4.3:1.8,0,0,'dad');o.hz=[];for(const sx of[-.85,.85])for(const sz of[-2.1,2.1])o.hz.push(box(.22,.14,.06,0xff9a1a,sx,.8,sz,o.m));dads.push(o)}
+  if(f.t==='truck'){const m=new T.Group();box(2.4,2.8,7.5,0xdedede,0,1.9,.6,m);box(2.3,1.9,1.9,0x2f5f9a,0,1.45,-3.9,m);box(2.44,.55,9,tyre,0,.4,0,m);S.add(m);trucks.push(addV(m,g,f.s,two(g,f.s)?4.3:1.8,0,0,'truck',9.4))}
   if(f.t==='scoot'){const m=new T.Group();box(.25,.06,1.1,0x222222,0,.15,0,m);box(.05,1,.05,0x333333,0,.65,-.5,m);box(.5,.04,.04,0x333333,0,1.15,-.5,m);
     const add=(geo,c,y,z=0)=>{const q=new T.Mesh(geo,typeof c==='number'?M(c):c);q.position.set(0,y,z);m.add(q);return q};
     add(new T.CapsuleGeometry(.14,.5,4,8),0x2b2b2b,.6,.05);add(new T.CapsuleGeometry(.2,.4,4,8),0xf4f4f4,1.18);add(new T.SphereGeometry(.15,10,8),0xc48a5e,1.62);
     add(new T.CylinderGeometry(.16,.16,.1,12),0x0b0b0b,1.72);box(.22,.02,.18,0x0b0b0b,0,1.68,-.18,m);
     const ch=add(new T.TorusGeometry(.13,.025,6,16),new T.MeshLambertMaterial({color:0xffc400,emissive:0x553300}),1.42,-.02);ch.rotation.x=Math.PI/2.4;S.add(m);scoots.push({m,g,s:f.s,d:6.4,state:'wait',pause:0})}}
+for(const g of segs)if(g.noov)sign('noov',g,g.j0+6,6.2);
+for(const g of segs)if(g.mg){sign('merge',g,g.mg-45,6.2);for(let k=0;k<6;k++)gbox(g,.25,.03,2.2,0xffffff,g.mg+1+k*2.2,.012,3.2+k*.45)}
 const lightState=g=>{const t=(st.t+g.ph)%17;return t<8?'g':t<10?'y':'r'};
 // ---------- ego + cockpit
 const g0s=segs[0];const ego={x:W(g0s,0,1.8)[0],z:W(g0s,0,1.8)[1],hd:0,v:0,steer:0,ci:0,s:0,d:1.8,gear:1};
@@ -241,19 +277,32 @@ function instr(s){if($('instr').textContent!==s){$('instr').textContent=s;say(s)
 const checked=(n,s=5)=>st.t-mirrors.find(m=>m.name===n).last<s;
 const TW={L:'שמאלה',R:'ימינה',S:'ישר'};
 const pos=o=>W(o.g,o.s,o.d);
+const RTURN={R:Math.PI/2,S:0,L:-Math.PI/2};
+function ringRem(g){const ph=Math.atan2(ego.x-g.c[0],-(ego.z-g.c[1]));let rem=angDiff(ph,g.hd+RTURN[g.turn]);if(rem<-.3)rem+=2*Math.PI;return{ph,rem,r:Math.hypot(ego.x-g.c[0],ego.z-g.c[1])}}
+function turnPath(g,t,dIn,dOut){const h=g.hd+t*Math.PI/2,A={ox:g.c[0],oz:g.c[1],dx:Math.sin(h),dz:-Math.cos(h),rx:Math.cos(h),rz:Math.sin(h)};
+  const P0=W(g,g.len-JW-1,dIn),P3=W(A,JW+1,dOut),k=.5*Math.hypot(P3[0]-P0[0],P3[1]-P0[1]),P1=W(g,g.len-JW-1+k,dIn),P2=W(A,JW+1-k,dOut),pts=[];
+  for(let q=g.len-16;q<g.len-JW-1;q+=1.5)pts.push(W(g,q,dIn));
+  for(let i=0;i<=24;i++){const u=i/24,a=(1-u)**3,b=3*u*(1-u)**2,c=3*u*u*(1-u),d=u**3;pts.push([a*P0[0]+b*P1[0]+c*P2[0]+d*P3[0],a*P0[1]+b*P1[1]+c*P2[1]+d*P3[1]])}
+  for(let q=JW+3;q<40;q+=2)pts.push(W(A,q,dOut));return pts}
+function pursue(pts,L){let bi=0,bd=1e9;pts.forEach((p,i)=>{const d=Math.hypot(p[0]-ego.x,p[1]-ego.z);if(d<bd){bd=d;bi=i}});
+  for(let i=bi;i<pts.length;i++)if(Math.hypot(pts[i][0]-ego.x,pts[i][1]-ego.z)>=L)return pts[i];return pts[pts.length-1]}
 function step(dt){
   const kg=keys.ArrowUp||keys.KeyW,kb=keys.ArrowDown||keys.KeyS,kl=keys.ArrowLeft||keys.KeyA,kr=keys.ArrowRight||keys.KeyD;
   const gas=Math.max(inp.gas,kg?1:0),brk=Math.max(inp.brake,kb?1:0);
   const sT=(inp.stR||kr?1:0)-(inp.stL||kl?1:0);inp.steer=sT?clamp(inp.steer+sT*dt*2.2,-1,1):0;let sIn=inp.steer;
-  const g=segs[ego.ci],inBox=ego.s>g.len-JW-1&&!!g.jt;
+  const g=segs[ego.ci],inBox=!!g.jt&&(ego.s>g.len-g.jw-(g.jt==='rb'?7:1)||g.inRing);
+  let cap=.62/(1+Math.abs(ego.v)/6);
   if(assist&&Math.abs(sIn)<.05&&ego.gear>0&&ego.v>.3&&!park.zone){
-    let aim;if(g.jt&&ego.s>g.len-12){if(g.intent==null)g.intent=inp.sig;
-      if(g.intent){const h=g.hd+g.intent*Math.PI/2,[cx,cz]=W(g,g.len,0);aim=W({ox:cx,oz:cz,dx:Math.sin(h),dz:-Math.cos(h),rx:Math.cos(h),rz:Math.sin(h)},9,1.8)}
-      else aim=W(g,ego.s+8,1.8)}
-    else aim=W(g,ego.s+Math.max(6,ego.v*1.2),ego.d>0?1.8:-1.8);
-    const er=angDiff(Math.atan2(aim[0]-ego.x,-(aim[1]-ego.z)),ego.hd),dist=Math.max(4,Math.hypot(aim[0]-ego.x,aim[1]-ego.z)),mA=.62/(1+Math.abs(ego.v)/6);
-    sIn=clamp(Math.atan(5.2*Math.sin(er)/dist)/mA,-1,1)}
-  const maxA=.62/(1+Math.abs(ego.v)/6);ego.steer+=(sIn*maxA-ego.steer)*Math.min(1,dt*5);
+    let aim;const nx=segs[ego.ci+1],armD=t=>nx&&lanesAt(nx,14).length>1?(t>0?4.3:1.45):1.8;
+    if(g.jt==='rb'&&(ego.s>g.len-RW-6||g.inRing)){const r=ringRem(g);cap=Math.max(cap,.45);
+      if(r.rem>.5)aim=[g.c[0]+RR*Math.sin(r.ph-.55),g.c[1]-RR*Math.cos(r.ph-.55)];else aim=W(nx,14,1.8)}
+    else if(g.jt&&ego.s>g.len-14){if(g.intent==null){g.intent=inp.sig;g.dIn=ego.d>2.85?4.3:lanesAt(g,ego.s).length>1?1.45:1.8}
+      if(g.intent){if(!g.path)g.path=turnPath(g,g.intent,g.dIn,armD(g.intent));aim=pursue(g.path,4.5);cap=.62}
+      else aim=W(g,ego.s+8,ego.d>2.85?4.3:1.8)}
+    else aim=W(g,ego.s+Math.max(8,ego.v*1.3),ego.d>0?nearest(lanesAt(g,ego.s),ego.d):-1.8);
+    const er=angDiff(Math.atan2(aim[0]-ego.x,-(aim[1]-ego.z)),ego.hd),dist=Math.max(3,Math.hypot(aim[0]-ego.x,aim[1]-ego.z));
+    sIn=clamp(Math.atan(5.2*Math.sin(er)/dist)/cap,-1,1)}
+  ego.steer+=(sIn*cap-ego.steer)*Math.min(1,dt*(cap>.5?8:5));
   if(ego.gear>0)ego.v=clamp(ego.v+(gas*2.4-brk*6.5-.3-.003*ego.v*ego.v)*dt,0,19);
   else ego.v=clamp(ego.v-gas*1.6*dt+(brk*6.5+.3)*dt,-2.8,0);
   ego.hd+=ego.v/2.6*Math.tan(ego.steer)*dt;
@@ -269,14 +318,21 @@ function step(dt){
   for(const m of mirrors){const d=m.pos.clone().sub(HEAD).normalize();m.dwell=fwd.angleTo(d)<24*DEG?(m.dwell||0)+dt:0;if(m.dwell>.12)m.last=st.t}
   if(inp.lookYaw>75)mirrors[0].last=st.t;
   // segment switching at junctions
-  if(g.jt&&ego.s>g.len-JW){const n=segs[ego.ci+1],[s2,d2]=loc(n,ego.x,ego.z);
-    if(s2>JW+.5&&Math.abs(d2)<JW+.5){if(g.turn!=='S'){if(!g.sigSeen)err('ts'+ego.ci,'l','לא איתתת לפני הפנייה');if(!g.mirSeen)err('tm'+ego.ci,'l','לא הסתכלת במראה לפני הפנייה')}ego.ci++;[ego.s,ego.d]=[s2,d2];st.lastLane=d2>0?1:-1;if(g.turn!=='S')inp.sig=0;
+  if(g.jt&&(ego.s>g.len-g.jw-2||g.inRing)){const n=segs[ego.ci+1],[s2,d2]=loc(n,ego.x,ego.z);
+    if(g.jt==='rb'){const r=ringRem(g);if(r.r<RW-1.5)g.inRing=1;if(g.inRing&&r.rem<1.4&&inp.sig===1)g.exSig=1}
+    if(s2>n.j0+.5&&Math.abs(d2)<JW+.5){if(g.jt==='rb'){if(!g.exSig)err('rx'+ego.ci,'l','לא איתתת ימינה לפני היציאה ממעגל התנועה');inp.sig=0}
+      else if(g.turn!=='S'){if(!g.sigSeen)err('ts'+ego.ci,'l','לא איתתת לפני הפנייה');if(!g.mirSeen)err('tm'+ego.ci,'l','לא הסתכלת במראה לפני הפנייה')}ego.ci++;[ego.s,ego.d]=[s2,d2];st.lastLane=d2>0?1:-1;st.subN=0;if(g.turn!=='S')inp.sig=0;
       for(const o of onc){o.g=n;o.s=ego.s+rnd(120,200)+(o===onc[1]?120:0);o.d=-1.8}}
+    else if(g.jt==='rb'){if(g.inRing&&ringRem(g).r>RW+.8){err('wr','x','יצאת ביציאה הלא נכונה ממעגל התנועה');return}}
     else if((g.turn!=='S'&&((ego.s>g.len+JW+.5&&Math.abs(ego.d)<JW)||(s2<-JW-.5&&Math.abs(d2)<JW))))
       {err('wr','x','לא ביצעת את הוראת הבוחן (פנייה)');return}}
-  const G=segs[ego.ci],box_=G.jt&&ego.s>G.len-JW-1,inStart=ego.ci>0&&ego.s<25;
+  const G=segs[ego.ci],box_=G.jt&&(ego.s>G.len-G.jw-1||G.inRing),inStart=ego.ci>0&&ego.s<G.j0+20;
   // npc
-  for(const o of onc){if(o.g!==G){o.g=G}const gap=o.s-ego.s;if(!(ego.d<.5&&gap>0&&gap<14))o.s-=o.v*dt;if(o.s<ego.s-50||o.s<JW+2){const ns=ego.s+rnd(150,260);if(ns<G.len-25){o.s=ns;o.v=rnd(9,11)}else o.s=-999}o.m.visible=o.on=o.s>-900}
+  for(const o of onc){if(o.g!==G){o.g=G}const gap=o.s-ego.s-4.2;
+    if(ego.d<1.1&&gap>0&&gap<50&&o.on){o.v=Math.max(0,o.v-(gap<25?9:4)*dt);if(gap<22&&o.v<o.v0*.6&&ego.v>1)err('oc'+ego.ci+Math.round(ego.s/60),'h','עקיפה שאילצה רכב מהכיוון הנגדי לבלום')}else o.v=Math.min(o.v0,o.v+3*dt);
+    o.s-=o.v*dt;if((o.s<ego.s-50||o.s<G.j0+2)&&!(o.s>-900&&(ego.d<1.1||[...dads,...trucks].some(q=>q.on&&q.g===G&&q.s-ego.s>-5&&q.s-ego.s<60)))){const ns=ego.s+rnd(150,260);if(ns<G.len-25){o.s=ns;o.v=o.v0=rnd(9,11)}else o.s=-999}o.m.visible=o.on=o.s>-900}
+  for(const o of rings){const[cx,cz]=pos(o),h=o.ho,ahead=(ego.x-cx)*Math.sin(h)-(ego.z-cz)*Math.cos(h),side=Math.abs((ego.x-cx)*Math.cos(h)+(ego.z-cz)*Math.sin(h));
+    o.moving=!(ahead>0&&ahead<8.5&&side<2.6);if(o.moving)o.ph-=o.rv/RR*dt;o.s=RR*Math.cos(o.ph);o.d=RR*Math.sin(o.ph);o.ho=o.ph-Math.PI/2}
   for(const c of crosses){const gg=c.g,egoIn=G===gg&&ego.s>gg.len-JW+.5,go=(gg.jt==='stop'||lightState(gg)==='r');
     const waiting=!go&&c.d<=-JW-3&&c.d>-JW-5;const[cx,cz]=pos(c),h=gg.hd+c.ho,ahead=(ego.x-cx)*Math.sin(h)-(ego.z-cz)*Math.cos(h),side=Math.abs((ego.x-cx)*Math.cos(h)+(ego.z-cz)*Math.sin(h));
     const aeb=ahead>0&&ahead<8&&side<2.4;c.moving=!waiting&&!aeb&&!(egoIn&&c.d<-JW&&c.d>-JW-6);if(c.moving)c.d+=c.v*dt;if(c.d>45)c.d=-rnd(40,60);c.m.visible=Math.abs(c.d)<44}
@@ -295,13 +351,21 @@ function step(dt){
         if(solid(G,ego.s))err('so'+zk,'h','חציית קו הפרדה רצוף');if(nearCw(G,ego.s,6))err('oj'+zk,'h','עקיפה במעבר חצייה')}
       else{if(inp.sig!==1)err('sr'+zk,'l','חזרה לנתיב בלי איתות');if(!checked('C',6)&&!checked('R',6))err('mr'+zk,'l','חזרה לנתיב בלי מבט במראה')}
       st.lastLane=lane}
+    const Ls=lanesAt(G,ego.s);if(lane>0&&Ls.length===2){const si=ego.d>2.85?1:0;
+      if(st.subN===2&&si!==st.sub){const zz=zk+'s'+si;if(si===0){if(inp.sig!==-1)err('ul'+zz,'l','מעבר נתיב שמאלה בלי איתות');if(!checked('L')&&!checked('C'))err('um'+zz,'l','מעבר נתיב בלי מבט במראה')}
+        else{if(inp.sig!==1)err('ur'+zz,'l','מעבר נתיב ימינה בלי איתות');if(!checked('R')&&!checked('C'))err('um'+zz,'l','מעבר נתיב בלי מבט במראה')}
+        if(G.pk!=null&&ego.s>G.len-30)err('us'+zz,'h','חציית קו רצוף בין נתיבים')}
+      st.sub=si;st.subN=2}else st.subN=0;
+    if(G.mg&&ego.s>G.mg+2&&ego.s<G.mg+25&&ego.d>3.4)err('mg'+ego.ci,'h','לא השתלבת בנתיב השמאלי לפני שהנתיב הסתיים');
     if(lane<0){st.inLeftT+=dt;if(st.inLeftT>6&&!passing)err('lf'+zk,'l','נסיעה ממושכת בנתיב הנגדי')}else st.inLeftT=0;
     if(Math.abs(ego.d)>5.6&&!lot(G,ego.s,1))err('cb'+zk,'h','עלייה על שפת המדרכה')}
-  else st.lastLane=lane;
+  else{st.lastLane=lane;st.subN=0}
   if(G.jt){
     if(ego.s>G.line-10&&ego.s<G.line&&kmh<1)G.stopped=true;
-    if(G.turn!=='S'&&ego.s>G.len-70&&ego.s<G.len-JW){if(inp.sig===(G.turn==='L'?-1:1))G.sigSeen=1;if(checked(G.turn,.5)||checked('C',.5))G.mirSeen=1}
-    if(!G.passed&&ego.s>G.line+.3){G.passed=true;if(G.jt==='stop'&&!G.stopped)err('st'+ego.ci,'h','לא עצרת עצירה מלאה בתמרור עצור');if(G.jt==='light'&&lightState(G)==='r')err('rl'+ego.ci,'x','מעבר ברמזור אדום')}
+    if(G.jt!=='rb'&&G.turn!=='S'&&ego.s>G.len-70&&ego.s<G.len-JW){if(inp.sig===(G.turn==='L'?-1:1))G.sigSeen=1;if(checked(G.turn,.5)||checked('C',.5))G.mirSeen=1}
+    if(!G.passed&&ego.s>G.line+.3){G.passed=true;if(G.jt==='stop'&&!G.stopped)err('st'+ego.ci,'h','לא עצרת עצירה מלאה בתמרור עצור');if(G.jt==='light'&&lightState(G)==='r')err('rl'+ego.ci,'x','מעבר ברמזור אדום');
+      if(G.mv&&!G.mv[ego.d>2.85?1:0].includes(G.turn))err('wl'+ego.ci,'h','נסיעה בנתיב שלא מתאים לכיוון שלך (לפי החצים)');
+      if(G.jt==='rb'&&ego.v>.5){const phIn=G.hd+Math.PI;if(rings.some(o=>o.rg===G&&(()=>{const dd=angDiff(o.ph,phIn);return dd>-.25&&dd<1.3})()))err('ry'+ego.ci,'h','לא נתת זכות קדימה לרכב בתוך מעגל התנועה')}}
     if(box_&&ego.v>.5){const c=crosses.find(c=>c.g===G);if(c&&c.moving&&c.d<2&&c.d>-12&&(G.jt==='stop'||lightState(G)==='r'))err('yd'+ego.ci,'h','אי מתן זכות קדימה בצומת');if(G.turn!=='S'&&kmh>30)err('tv'+ego.ci,'l','מהירות גבוהה מדי בפנייה')}}
   for(const p of peds)if(p.g===G&&Math.abs(ego.s-p.s)<2&&p.state==='walk'&&Math.abs(p.d)<5.6&&ego.v>.3)err('pd'+p.s,'x','לא נתת זכות קדימה להולך רגל');
   // collisions (world space)
@@ -322,7 +386,10 @@ function step(dt){
     instr(PT==='par'?(ego.s<PS-12?'חנה במקביל בין שני הרכבים מימין':'חנה בחנייה. אפשר להשתמש ברברס'):'חנה בניצב בחנייה הפנויה מימין');return}
   if(st.t<4){instr('צא לדרך בזהירות');return}
   if(lane<0&&!passing&&!box_){instr('חזור לנתיב הימני');return}
-  if(G.jt&&ego.s>G.len-80){instr(G.turn==='S'?'בצומת הבא סע ישר':'בצומת הבא פנה '+TW[G.turn]+(assist?' (שים איתות)':''));return}
+  if(G.jt==='rb'&&(ego.s>G.len-90||G.inRing)){const ex={R:'הראשונה',S:'השנייה',L:'השלישית'}[G.turn];instr(G.inRing&&ringRem(G).rem<1.4?'אותת ימינה וצא מהמעגל':'במעגל התנועה צא ביציאה '+ex+'. תן זכות קדימה למי שבמעגל');return}
+  if(G.mg&&ego.s>G.mg-50&&ego.s<G.mg+3&&ego.d>2.85){instr('הנתיב הימני מסתיים. עבור לנתיב השמאלי');return}
+  if(G.jt&&ego.s>G.len-80){instr((G.turn==='S'?'בצומת הבא סע ישר':'בצומת הבא פנה '+TW[G.turn]+(assist?' (שים איתות)':''))+(G.mv?'. בחר נתיב לפי החצים':''));return}
+  if(G.noov&&ego.s<G.j0+40){instr('תמרור אין עקיפה');return}
   if(G===PG&&ego.s>PS-90){instr(PT==='par'?'בהמשך תחנה במקביל בצד ימין':'בהמשך תחנה בניצב בחניון מימין');return}
   const nx=G.feats.find(f=>f.s>ego.s-4&&f.s<ego.s+60&&f.t!=='scoot');
   instr(!nx?'המשך ישר':{cw:'מעבר חצייה לפניך',dad:'רכב עומד לפניך. עקוף בבטחה',truck:'משאית איטית. אפשר להישאר מאחוריה או לעקוף כשבטוח',zone:'שים לב למהירות המותרת'}[nx.t]);
@@ -340,7 +407,7 @@ function render(){
   for(const sc of scoots){const[x,z]=pos(sc);sc.m.position.set(x,0,z);sc.m.rotation.y=-(sc.g.hd-Math.PI/2)}
   for(const g of segs)if(g.lamps){const s=lightState(g);g.lamps.forEach((m,k)=>m.material.color.setHex('ryg'[k]===s?m.userData.c:0x222222))}
   cab.position.set(ego.x,0,ego.z);cab.rotation.y=-ego.hd;cab.updateMatrixWorld(true);
-  cam.position.copy(HEAD).applyMatrix4(cab.matrixWorld);cam.rotation.set((-2+inp.lookPitch)*DEG,-ego.hd+inp.lookYaw*DEG,0,'YXZ');
+  cam.position.copy(HEAD).applyMatrix4(cab.matrixWorld);cam.rotation.set((-2+inp.lookPitch)*DEG,-ego.hd+inp.lookYaw*DEG,0,'YXZ');if(window.__top){cam.position.set(ego.x+Math.sin(ego.hd)*15,window.__top,ego.z-Math.cos(ego.hd)*15+.01);cam.rotation.set(-Math.PI/2,-ego.hd,0,'YXZ')}
   if(st.frame%2===0){for(const m of mirrors){m.cam.position.copy(m.cpos).applyMatrix4(cab.matrixWorld);m.cam.rotation.set(0,-ego.hd+m.yaw,0);m.m.visible=m.fr.visible=false}
     for(const m of mirrors){R.setRenderTarget(m.rt);R.render(S,m.cam)}for(const m of mirrors)m.m.visible=m.fr.visible=true}
   R.setRenderTarget(null);R.render(S,cam);
@@ -361,8 +428,8 @@ function fit(){const vv=window.visualViewport,w=Math.round(vv?vv.width:innerWidt
 $('go').onclick=async()=>{try{if(typeof DeviceOrientationEvent!=='undefined'&&DeviceOrientationEvent.requestPermission)await DeviceOrientationEvent.requestPermission()}catch(e){}
   addEventListener('deviceorientation',onOri);try{document.documentElement.requestFullscreen?.()?.then(()=>screen.orientation?.lock?.('landscape')).catch(()=>{})}catch(e){}
   assist=$('asOn').checked;$('assist').textContent=assist?'עזרה בנהיגה פועלת':'';$('start').hidden=true;st.run=true;prev=performance.now()};
-$('instr').textContent='מוכן?';
-window.__sim={park,PG,PS,PT,ego,inp,st,keys,step,finish,segs,onc,crosses,peds,scoots,dads,trucks,lightState};
+$('instr').textContent='מוכן?';document.querySelectorAll('#modes a').forEach(a=>a.classList.toggle('on',a.dataset.m===MODE));
+window.__sim={MODE,rings,ringRem,lanesAt,park,PG,PS,PT,ego,inp,st,keys,step,finish,segs,onc,crosses,peds,scoots,dads,trucks,lightState};
 requestAnimationFrame(loop);
 }
 </script>
