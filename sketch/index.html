@@ -30,12 +30,16 @@ canvas{display:block}
 #brake{left:14px;height:104px}
 #gas{left:94px;height:134px}
 .ped.on{background:rgba(255,255,255,.3)}
-#steer{bottom:0;right:0;width:38vw;height:58vh}
-#wheel{position:absolute;bottom:14px;right:18px;width:150px;height:150px;border-radius:50%;border:10px solid rgba(255,255,255,.45)}
-#wheel:before{content:"";position:absolute;left:0;right:0;top:50%;height:8px;margin-top:-4px;background:rgba(255,255,255,.45)}
+.st{bottom:14px;width:86px;height:86px;border-radius:50%;border:1.5px solid rgba(255,255,255,.45);background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center}
+.st svg{width:38px;height:38px;fill:#fff;opacity:.9}.st.on{background:rgba(255,255,255,.3)}
+#stL{right:108px}#stR{right:14px}
+#rcam{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);width:34vw;aspect-ratio:16/9;border:2px solid rgba(255,255,255,.7);border-radius:8px;overflow:hidden}
+#rcam svg{width:100%;height:100%}
+#rcam b{position:absolute;top:4px;right:8px;font-size:12px;font-weight:600;background:rgba(0,0,0,.5);padding:0 6px;border-radius:4px}
+#assist{position:absolute;top:62px;left:50%;transform:translateX(-50%);font-size:12px;opacity:.75;background:rgba(0,0,0,.45);padding:2px 10px;border-radius:6px}
 .sig{width:48px;height:40px;border-radius:8px;background:rgba(0,0,0,.45);border:1.5px solid rgba(255,255,255,.35);display:flex;align-items:center;justify-content:center}
 .sig svg{width:22px;height:22px;fill:#fff;opacity:.85}
-#sigL{bottom:176px;right:76px}#sigR{bottom:176px;right:18px}
+#sigL{bottom:112px;right:76px}#sigR{bottom:112px;right:18px}
 .sig.on{background:#1f8f3a;border-color:#6f6}
 #rc{top:62px;right:12px;width:44px;height:40px}
 #gear{direction:ltr;bottom:154px;left:14px;width:56px;height:44px;font-size:20px;font-weight:800;gap:2px}
@@ -53,7 +57,7 @@ canvas{display:block}
 .e b{flex:none;font-size:12px;font-weight:600;border-radius:5px;padding:1px 7px}
 .l{background:#fff0c2}.h{background:#ffd8c8}.x{background:#c0271b;color:#fff}
 .note{font-size:12px;color:#666}
-@media (max-height:430px){#gear{bottom:130px}.ped{width:62px}#brake{height:90px}#gas{left:84px;height:112px}#wheel{width:120px;height:120px;border-width:8px}#sigL,#sigR{bottom:144px}#kmh{font-size:28px}}
+@media (max-height:430px){#gear{bottom:130px}.ped{width:62px}#brake{height:90px}#gas{left:84px;height:112px}#sigL,#sigR{bottom:110px}.st{width:76px;height:76px}#stL{right:96px}#kmh{font-size:28px}}
 </style>
 <script type="importmap">{"imports":{"three":"./three.module.js"}}</script>
 </head>
@@ -64,7 +68,10 @@ canvas{display:block}
   <div id="clu"><div id="kmh">0<small>קמ"ש</small></div><div id="lim">50</div></div>
   <div class="c ped" id="brake">בלם</div>
   <div class="c ped" id="gas">גז</div>
-  <div class="c" id="steer"><div id="wheel"></div></div>
+  <div class="c st" id="stL" aria-label="הגה שמאלה"><svg viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8z"/></svg></div>
+  <div class="c st" id="stR" aria-label="הגה ימינה"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8z"/></svg></div>
+  <div id="rcam" hidden><svg viewBox="0 0 160 90" preserveAspectRatio="none"><path d="M40 90 L62 40 M120 90 L98 40" stroke="#ffd54a" stroke-width="2" fill="none"/><path d="M50 68h60" stroke="#e33" stroke-width="2"/><path d="M57 52h46" stroke="#fb0" stroke-width="2"/><path d="M62 40h36" stroke="#3c3" stroke-width="2"/></svg><b>מצלמה אחורית</b></div>
+  <div id="assist"></div>
   <div class="c sig" id="sigL" aria-label="איתות שמאלה"><svg viewBox="0 0 24 24"><path d="M3 12l8-7v4h10v6H11v4z"/></svg></div>
   <div class="c sig" id="sigR" aria-label="איתות ימינה"><svg viewBox="0 0 24 24"><path d="M21 12l-8-7v4H3v6h10v4z"/></svg></div>
   <div class="c sig" id="gear" aria-label="הילוך"><span id="gD" class="on">D</span><span id="gR">R</span></div>
@@ -74,7 +81,9 @@ canvas{display:block}
   <h1>סימולטור טסט: סקיצה</h1>
   <p>נסיעה קצרה בעיר שנבנית מחדש בכל פעם. הבוחן אומר לאן לפנות, ורושם טעויות.</p>
   <ul>
-    <li>גז ובלם משמאל, ומעליהם הילוך D/R לרברס. הגה: גוררים הצידה בצד ימין של המסך.</li>
+    <li>גז ובלם משמאל, ומעליהם הילוך D/R לרברס. הגה: שני כפתורים גדולים מימין.</li>
+    <li><b>עזרה בנהיגה:</b> הרכב שומר על הנתיב לבד, ובצומת פונה לכיוון שאיתתת. אתה אחראי על מהירות, איתות, מבט במראות וזכות קדימה. כדי לעקוף, מחזיקים את ההגה לכיוון הנתיב השני. בחנייה ההגה ידני.</li>
+    <li><label><input type="checkbox" id="asOn" checked> עזרה בנהיגה פועלת</label></li>
     <li>מראות: מסובבים את הטלפון שמאלה או ימינה. כפתור המרכז מאפס את המבט. אם החיישן לא זמין, גוררים על המסך.</li>
     <li>מחשב: חיצים לנהיגה, R רברס, Q/E איתות, Z/C/X מבט למראה שמאל/ימין/אמצע.</li>
   </ul>
@@ -97,11 +106,13 @@ if(x3!=='S'){turns=x3==='L'?['L','R','L']:['R','L','R'];if(Math.random()<.5)turn
 const segs=[];{let ox=0,oz=30,hd=0;for(let i=0;i<=turns.length;i++){const len=i===0?rnd(200,240):rnd(170,230);
   const g={i,ox,oz,hd,len,dx:Math.sin(hd),dz:-Math.cos(hd),rx:Math.cos(hd),rz:Math.sin(hd),turn:turns[i],jt:i<turns.length?pick(['stop','light','light']):null,feats:[]};segs.push(g);
   ox+=g.dx*len;oz+=g.dz*len;hd+=g.turn==='R'?Math.PI/2:g.turn==='L'?-Math.PI/2:0}}
+const PG=segs[segs.length-1],PS=PG.len-45,PT=Math.random()<.5?'par':'perp';
+const lot=(g,s,sx)=>PT==='perp'&&g===PG&&sx>0&&Math.abs(s-PS)<16;
 const W=(g,s,d)=>[g.ox+g.dx*s+g.rx*d,g.oz+g.dz*s+g.rz*d];
 const loc=(g,x,z)=>[(x-g.ox)*g.dx+(z-g.oz)*g.dz,(x-g.ox)*g.rx+(z-g.oz)*g.rz];
 // features on segments
 const pool=shuffle(['cw','dad','truck','scoot','zone','cw','dad','scoot']);
-segs.forEach((g,i)=>{const n=i===0?2:pick([1,2]);let s=i===0?100:50;for(let k=0;k<n&&pool.length;k++){if(s>g.len-60)break;g.feats.push({t:pool.pop(),s,g});s+=rnd(65,90)}});
+segs.forEach((g,i)=>{const n=i===0?2:pick([1,2]);let s=i===0?100:50;for(let k=0;k<n&&pool.length;k++){if(s>g.len-(i===segs.length-1?110:60))break;g.feats.push({t:pool.pop(),s,g});s+=rnd(65,90)}});
 const feats=segs.flatMap(g=>g.feats);
 const solid=(g,s)=>s>g.len-35||(g.i>0&&s<15)||g.feats.some(f=>f.t==='cw'&&Math.abs(s-f.s)<18);
 const limitAt=(g,s)=>g.feats.some(f=>f.t==='zone'&&s>f.s&&s<f.s+110)?30:50;
@@ -125,11 +136,11 @@ const bH=[9,12,15,18],bCol=[0xf1ead8,0xe6dac0,0xf6f3ec,0xe0d5bd];
 function street(g,a,b,opt={}){ // road strip on segment g from s=a..b
   gbox(g,JW*2,.02,b-a,0x3a3c3f,(a+b)/2,0,0);
   for(const sx of[-1,1])gbox(g,4,.15,b-a,0xd2c9b6,(a+b)/2,.075,sx*7.8);
-  for(let s=a;s<b;s+=1){const red=sx=>sx<0||s<a+12||s>b-12||nearCw(g,s,10)||opt.stub;for(const sx of[-1,1])curbs.push(L_(g,s+.5,.08,sx*5.75,.25,.16,1,Math.floor(s)%2?(red(sx)?0xc8201c:0x1f5ccc):0xf2f2f2))}
+  for(let s=a;s<b;s+=1){const red=sx=>sx<0||s<a+12||s>b-12||nearCw(g,s,10)||opt.stub;for(const sx of[-1,1])if(!lot(g,s,sx))curbs.push(L_(g,s+.5,.08,sx*5.75,.25,.16,1,Math.floor(s)%2?(red(sx)?0xc8201c:0x1f5ccc):0xf2f2f2))}
   for(let s=a;s<b;s+=1.5){if(!opt.stub&&solid(g,s))white.push(L_(g,s+.75,.01,0,.14,.02,1.5));else if(Math.round(s/1.5)%4===0)white.push(L_(g,s+1.5,.01,0,.14,.02,3))}
   for(const dd of[-3.6,3.6])for(let s=a;s<b;s+=3)white.push(L_(g,s,.01,dd,.1,.02,1.4));
-  for(const sx of[-1,1]){for(let s=a+10;s<b-8;s+=rnd(13,17)){const k=Math.floor(Math.random()*4);const[x,z]=W(g,s,sx*(16+rnd(-.3,.8)));bld[k].push([x,bH[k]/2,z,12,bH[k],12,null,-g.hd])}
-    for(let s=a+8;s<b-6;s+=rnd(9,14)){if(nearCw(g,s,6))continue;const[x,z]=W(g,s,sx*6.9);trunks.push([x,1.2,z,.22,2.4,.22]);leaves.push([x,3.2,z,2.4,2.2,2.4])}}}
+  for(const sx of[-1,1]){for(let s=a+10;s<b-8;s+=rnd(13,17)){if(lot(g,s-6,sx)||lot(g,s+6,sx))continue;const k=Math.floor(Math.random()*4);const[x,z]=W(g,s,sx*(16+rnd(-.3,.8)));bld[k].push([x,bH[k]/2,z,12,bH[k],12,null,-g.hd])}
+    for(let s=a+8;s<b-6;s+=rnd(9,14)){if(nearCw(g,s,6)||lot(g,s,sx))continue;const[x,z]=W(g,s,sx*6.9);trunks.push([x,1.2,z,.22,2.4,.22]);leaves.push([x,3.2,z,2.4,2.2,2.4])}}}
 segs.forEach((g,i)=>{const a=i===0?-60:JW,b=i===segs.length-1?g.len+60:g.len-JW;street(g,a,b);
   if(g.jt){const[cx,cz]=W(g,g.len,0);box(JW*2,.022,JW*2,0x3a3c3f,cx,.001,cz);
     const outHd=segs[i+1].hd,arms=[0,Math.PI/2,Math.PI,-Math.PI/2].map(o=>g.hd+o).filter(h=>Math.abs(angDiff(h,g.hd+Math.PI))>.1&&Math.abs(angDiff(h,outHd))>.1);
@@ -151,7 +162,11 @@ function carMesh(c,len=4.2,h=.7){const m=new T.Group();box(1.8,h,len,c,0,.3+h/2,
 const obs=[];const addV=(m,g,s,d,ho,v,kind,len=4.2)=>{const o={m,g,s,d,ho,v,kind,len,on:true};obs.push(o);return o};
 const pal=[0x8a8f96,0x2f5f9a,0x555a60,0xa33030,0xe8e8e8,0x30343a,0x6b7f5a];
 const busy=(g,s,r)=>g.feats.some(f=>Math.abs(s-f.s)<r);
-segs.forEach((g,i)=>{for(const sx of[-1,1])for(let s=i===0?-30:16;s<g.len-16;s+=rnd(7,22)){if(busy(g,s,10)||Math.random()<.4||(i===0&&sx>0&&Math.abs(s)<8))continue;addV(carMesh(pick(pal)),g,s,sx*4.65,sx>0?0:Math.PI,0,'parked')}});
+segs.forEach((g,i)=>{for(const sx of[-1,1])for(let s=i===0?-30:16;s<g.len-16;s+=rnd(7,22)){if(busy(g,s,10)||Math.random()<.4||(i===0&&sx>0&&Math.abs(s)<8)||(i===segs.length-1&&sx>0&&s>g.len-75))continue;addV(carMesh(pick(pal)),g,s,sx*4.65,sx>0?0:Math.PI,0,'parked')}});
+if(PT==='par'){addV(carMesh(pick(pal)),PG,PS+6.1,4.65,0,0,'parked');addV(carMesh(pick(pal)),PG,PS-6.1,4.65,0,0,'parked')}
+else{gbox(PG,5.4,.17,32,0x45474a,PS,.085,8.4);for(let k=-3.5;k<=3.5;k++)gbox(PG,5,.02,.12,0xffffff,PS+k*2.7,.18,8.6);
+  for(const k of[-3,-2,-1,1,2,3])if(Math.abs(k)===1||Math.random()<.6)addV(carMesh(pick(pal)),PG,PS+k*2.7,8.6,Math.random()<.5?Math.PI/2:-Math.PI/2,0,'parked')}
+const park={zone:false,sig:false,gears:0,revChk:false,still:0};
 const onc=[0,1].map(i=>addV(carMesh(pick(pal)),segs[0],100+i*rnd(120,160),-1.8,Math.PI,rnd(9,11),'onc'));
 const peds=[],crosses=[],dads=[],trucks=[],scoots=[];
 function person(shirt){const m=new T.Group();const b=new T.Mesh(new T.CapsuleGeometry(.24,.9,4,8),M(shirt));b.position.y=.85;const h=new T.Mesh(new T.SphereGeometry(.16,10,8),M(0xc99570));h.position.y=1.6;m.add(b,h);S.add(m);return m}
@@ -185,18 +200,17 @@ function mirror(name,w,h,pos,cpos,yaw,fov,ry){const rt=new T.WebGLRenderTarget(2
 mirror('L',.28,.18,new T.Vector3(-1.12,1.24,-.72),new T.Vector3(-1.15,1.2,-.7),Math.PI-.14,38,.5);
 mirror('R',.28,.18,new T.Vector3(1.12,1.24,-.72),new T.Vector3(1.15,1.2,-.7),Math.PI+.14,38,-.5);
 mirror('C',.34,.1,new T.Vector3(0,1.6,-.74),new T.Vector3(0,1.45,-.3),Math.PI,42,0);
+const rcamT=new T.WebGLRenderTarget(320,180),rcamC=new T.PerspectiveCamera(110,16/9,.1,80);rcamT.texture.wrapS=T.RepeatWrapping;rcamT.texture.repeat.x=-1;
+const hud=new T.Scene(),ocam=new T.OrthographicCamera(0,1,1,0,-1,1),rq=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:rcamT.texture}));hud.add(rq);
 const cam=new T.PerspectiveCamera(72,innerWidth/innerHeight,.05,300);const HEAD=new T.Vector3(-.4,1.35,.05);
 // ---------- input
 const inp={gas:0,brake:0,steer:0,lookYaw:0,lookPitch:0,dragYaw:0,dragPitch:0,gyroYaw:0,gyroPitch:0,sig:0};const keys={};
 addEventListener('keydown',e=>{keys[e.code]=1;if(e.code==='KeyQ')toggleSig(-1);if(e.code==='KeyE')toggleSig(1);if(e.code==='KeyR')gear()});addEventListener('keyup',e=>{keys[e.code]=0});
 const hold=(el,k)=>{const on=e=>{e.preventDefault();inp[k]=1;el.classList.add('on')},off=()=>{inp[k]=0;el.classList.remove('on')};['pointerup','pointercancel','pointerleave'].forEach(t=>el.addEventListener(t,off));el.addEventListener('pointerdown',on)};
 hold($('gas'),'gas');hold($('brake'),'brake');
-function gear(){if(Math.abs(ego.v)>.4){flash('עצור לגמרי לפני החלפת הילוך');return}ego.gear*=-1;$('gD').classList.toggle('on',ego.gear>0);$('gR').classList.toggle('on',ego.gear<0)}
+function gear(){if(Math.abs(ego.v)>.4){flash('עצור לגמרי לפני החלפת הילוך');return}ego.gear*=-1;if(park.zone){park.gears++;park.revChk=false}$('gD').classList.toggle('on',ego.gear>0);$('gR').classList.toggle('on',ego.gear<0)}
 $('gear').addEventListener('pointerdown',e=>{e.preventDefault();gear()});
-let sId=null,sX=0;const sEl=$('steer');
-sEl.addEventListener('pointerdown',e=>{sId=e.pointerId;sX=e.clientX;sEl.setPointerCapture(e.pointerId)});
-sEl.addEventListener('pointermove',e=>{if(e.pointerId===sId)inp.steer=clamp((e.clientX-sX)/130,-1,1)});
-const sEnd=e=>{if(e.pointerId===sId){sId=null;inp.steer=0}};sEl.addEventListener('pointerup',sEnd);sEl.addEventListener('pointercancel',sEnd);
+hold($('stL'),'stL');hold($('stR'),'stR');let assist=true;
 function toggleSig(d){inp.sig=inp.sig===d?0:d}
 $('sigL').addEventListener('pointerdown',e=>{e.preventDefault();toggleSig(-1)});$('sigR').addEventListener('pointerdown',e=>{e.preventDefault();toggleSig(1)});
 $('rc').addEventListener('pointerdown',e=>{e.preventDefault();g0=null;inp.dragYaw=inp.dragPitch=0});
@@ -222,13 +236,21 @@ const TW={L:'שמאלה',R:'ימינה',S:'ישר'};
 const pos=o=>W(o.g,o.s,o.d);
 function step(dt){
   const kg=keys.ArrowUp||keys.KeyW,kb=keys.ArrowDown||keys.KeyS,kl=keys.ArrowLeft||keys.KeyA,kr=keys.ArrowRight||keys.KeyD;
-  const gas=Math.max(inp.gas,kg?1:0),brk=Math.max(inp.brake,kb?1:0),sIn=kl?-.7:kr?.7:inp.steer;
+  const gas=Math.max(inp.gas,kg?1:0),brk=Math.max(inp.brake,kb?1:0);
+  const sT=(inp.stR||kr?1:0)-(inp.stL||kl?1:0);inp.steer=sT?clamp(inp.steer+sT*dt*2.2,-1,1):0;let sIn=inp.steer;
   const g=segs[ego.ci],inBox=ego.s>g.len-JW-1&&!!g.jt;
+  if(assist&&Math.abs(sIn)<.05&&ego.gear>0&&ego.v>.3&&!park.zone){
+    let aim;if(g.jt&&ego.s>g.len-12){if(g.intent==null)g.intent=inp.sig;
+      if(g.intent){const h=g.hd+g.intent*Math.PI/2,[cx,cz]=W(g,g.len,0);aim=W({ox:cx,oz:cz,dx:Math.sin(h),dz:-Math.cos(h),rx:Math.cos(h),rz:Math.sin(h)},7,1.8)}
+      else aim=W(g,ego.s+8,1.8)}
+    else aim=W(g,ego.s+Math.max(6,ego.v*1.2),ego.d>0?1.8:-1.8);
+    const er=angDiff(Math.atan2(aim[0]-ego.x,-(aim[1]-ego.z)),ego.hd),dist=Math.max(4,Math.hypot(aim[0]-ego.x,aim[1]-ego.z)),mA=.62/(1+Math.abs(ego.v)/6);
+    sIn=clamp(Math.atan(5.2*Math.sin(er)/dist)/mA,-1,1)}
   const maxA=.62/(1+Math.abs(ego.v)/6);ego.steer+=(sIn*maxA-ego.steer)*Math.min(1,dt*5);
   if(ego.gear>0)ego.v=clamp(ego.v+(gas*2.4-brk*6.5-.3-.003*ego.v*ego.v)*dt,0,19);
   else ego.v=clamp(ego.v-gas*1.6*dt+(brk*6.5+.3)*dt,-2.8,0);
   ego.hd+=ego.v/2.6*Math.tan(ego.steer)*dt;
-  const da=angDiff(ego.hd,g.hd);if(Math.abs(sIn)<.05&&!inBox&&Math.abs(da)<.6&&ego.v>0)ego.hd-=da*(1-Math.exp(-1.6*dt));
+  const da=angDiff(ego.hd,g.hd);if(Math.abs(sIn)<.05&&!inBox&&!park.zone&&Math.abs(da)<.6&&ego.v>0)ego.hd-=da*(1-Math.exp(-1.6*dt));
   ego.x+=Math.sin(ego.hd)*ego.v*dt;ego.z-=Math.cos(ego.hd)*ego.v*dt;
   [ego.s,ego.d]=loc(g,ego.x,ego.z);
   // look
@@ -265,7 +287,7 @@ function step(dt){
       else{if(inp.sig!==1)err('sr'+zk,'l','חזרה לנתיב בלי איתות');if(!checked('C',6)&&!checked('R',6))err('mr'+zk,'l','חזרה לנתיב בלי מבט במראה')}
       st.lastLane=lane}
     if(lane<0){st.inLeftT+=dt;if(st.inLeftT>6&&!passing)err('lf'+zk,'l','נסיעה ממושכת בנתיב הנגדי')}else st.inLeftT=0;
-    if(Math.abs(ego.d)>5.6)err('cb'+zk,'h','עלייה על שפת המדרכה')}
+    if(Math.abs(ego.d)>5.6&&!lot(G,ego.s,1))err('cb'+zk,'h','עלייה על שפת המדרכה')}
   else st.lastLane=lane;
   if(G.jt){
     if(ego.s>G.line-10&&ego.s<G.line&&kmh<1)G.stopped=true;
@@ -282,16 +304,23 @@ function step(dt){
   for(const p of peds)if(p.state==='walk'){const[x,z]=pos(p);if(Math.hypot(x-ego.x,z-ego.z)<1.6)err('ph','x','פגיעה בהולך רגל')}
   if(st.done)return;
   // examiner
-  if(ego.ci===segs.length-1&&ego.s>G.len-15){finish();return}
+  if(G===PG&&ego.s>PS-40){park.zone=true;
+    if(!park.sig&&ego.d>3.4){park.sig=true;if(inp.sig!==1)err('ps','l','לא איתתת ימינה לפני החנייה')}
+    if(ego.v<-.3&&!park.revChk){park.revChk=true;if(!checked('C',4)&&!checked('R',4)&&!checked('L',4))err('pr'+park.gears,'l','רברס בלי הסתכלות לאחור')}
+    if(park.gears>6)err('pg','l','יותר מדי תיקונים בחנייה');
+    const ok=Math.abs(ego.v)<.1&&(PT==='par'?Math.abs(ego.d-4.65)<.6&&Math.abs(ego.s-PS)<1.6&&Math.abs(angDiff(ego.hd,G.hd))<.17:Math.abs(ego.s-PS)<.8&&ego.d>7.4&&ego.d<9.8&&Math.min(Math.abs(angDiff(ego.hd,G.hd+Math.PI/2)),Math.abs(angDiff(ego.hd,G.hd-Math.PI/2)))<.2);
+    park.still=ok?park.still+dt:0;if(park.still>1){st.parked=true;finish();return}
+    if(ego.s>G.len-8){err('np','h','לא ביצעת את החנייה');finish();return}
+    instr(PT==='par'?(ego.s<PS-12?'חנה במקביל בין שני הרכבים מימין':'חנה בחנייה. אפשר להשתמש ברברס'):'חנה בניצב בחנייה הפנויה מימין');return}
   if(st.t<4){instr('צא לדרך בזהירות');return}
   if(lane<0&&!passing&&!box_){instr('חזור לנתיב הימני');return}
-  if(G.jt&&ego.s>G.len-80){instr(G.turn==='S'?'בצומת הבא סע ישר':'בצומת הבא פנה '+TW[G.turn]);return}
-  if(ego.ci===segs.length-1&&ego.s>G.len-70){instr('המשך ישר, בסוף הרחוב נסיים');return}
+  if(G.jt&&ego.s>G.len-80){instr(G.turn==='S'?'בצומת הבא סע ישר':'בצומת הבא פנה '+TW[G.turn]+(assist?' (שים איתות)':''));return}
+  if(G===PG&&ego.s>PS-90){instr(PT==='par'?'בהמשך תחנה במקביל בצד ימין':'בהמשך תחנה בניצב בחניון מימין');return}
   const nx=G.feats.find(f=>f.s>ego.s-4&&f.s<ego.s+60&&f.t!=='scoot');
   instr(!nx?'המשך ישר':{cw:'מעבר חצייה לפניך',dad:'רכב עומד לפניך. עקוף בבטחה',truck:'משאית איטית. אפשר להישאר מאחוריה או לעקוף כשבטוח',zone:'שים לב למהירות המותרת'}[nx.t]);
 }
 function finish(){if(st.done)return;st.done=true;st.run=false;const n={l:0,h:0,x:0};st.errs.forEach(e=>n[e.sev]++);const pass=!n.x&&!n.h&&n.l<=2;
-  $('endCard').innerHTML=`<h1>דוח הבוחן</h1><div class="res ${pass?'pass':'fail'}">${pass?'עברת':'לא עברת'}</div><p>${n.l} קלות · ${n.h} חמורות${n.x?' · הטסט נעצר':''}</p>
+  $('endCard').innerHTML=`<h1>דוח הבוחן</h1><div class="res ${pass?'pass':'fail'}">${pass?'עברת':'לא עברת'}</div><p>${st.parked?'החנייה הושלמה. ':''}${n.l} קלות · ${n.h} חמורות${n.x?' · הטסט נעצר':''}</p>
   ${st.errs.length?st.errs.map(e=>`<div class="e"><b class="${e.sev}">${SEV[e.sev]}</b>${e.txt}</div>`).join(''):'<p>נסיעה נקייה.</p>'}
   <button class="btn" id="again">נסיעה חדשה</button><p class="note">בסקיצה: טעות חמורה אחת או עצירת טסט = כישלון.</p>`;
   $('end').hidden=false;$('again').onclick=()=>location.reload();try{speechSynthesis.cancel()}catch(e){}}
@@ -307,8 +336,11 @@ function render(){
   if(st.frame%2===0){for(const m of mirrors){m.cam.position.copy(m.cpos).applyMatrix4(cab.matrixWorld);m.cam.rotation.set(0,-ego.hd+m.yaw,0);m.m.visible=m.fr.visible=false}
     for(const m of mirrors){R.setRenderTarget(m.rt);R.render(S,m.cam)}for(const m of mirrors)m.m.visible=m.fr.visible=true}
   R.setRenderTarget(null);R.render(S,cam);
+  const rv=ego.gear<0;$('rcam').hidden=!rv;
+  if(rv){rcamC.position.set(0,1.05,2.15).applyMatrix4(cab.matrixWorld);rcamC.rotation.set(-28*DEG,-ego.hd+Math.PI,0,'YXZ');R.setRenderTarget(rcamT);R.render(S,rcamC);R.setRenderTarget(null);
+    const b=$('rcam').getBoundingClientRect(),Wd=innerWidth,Hd=innerHeight;ocam.right=Wd;ocam.top=Hd;ocam.updateProjectionMatrix();rq.scale.set(b.width,b.height,1);rq.position.set(b.left+b.width/2,Hd-(b.top+b.height/2),0);
+    R.autoClear=false;R.clearDepth();R.render(hud,ocam);R.autoClear=true}
   $('kmh').firstChild.nodeValue=Math.round(Math.abs(ego.v)*3.6);$('lim').textContent=limitAt(segs[ego.ci],ego.s);
-  $('wheel').style.transform=`rotate(${inp.steer*110}deg)`;
   const bl=st.t%.8<.4;$('sigL').classList.toggle('on',inp.sig===-1&&bl);$('sigR').classList.toggle('on',inp.sig===1&&bl);
 }
 let prev=performance.now();
@@ -316,9 +348,9 @@ function loop(now){const dt=Math.min(.05,(now-prev)/1000);prev=now;if(st.run){st
 addEventListener('resize',()=>{R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()});
 $('go').onclick=async()=>{try{if(typeof DeviceOrientationEvent!=='undefined'&&DeviceOrientationEvent.requestPermission)await DeviceOrientationEvent.requestPermission()}catch(e){}
   addEventListener('deviceorientation',onOri);try{await document.documentElement.requestFullscreen?.();await screen.orientation?.lock?.('landscape')}catch(e){}
-  $('start').hidden=true;st.run=true;prev=performance.now()};
+  assist=$('asOn').checked;$('assist').textContent=assist?'עזרה בנהיגה פועלת':'';$('start').hidden=true;st.run=true;prev=performance.now()};
 $('instr').textContent='מוכן?';
-window.__sim={ego,inp,st,keys,step,finish,segs,onc,crosses,peds,scoots,dads,trucks,lightState};
+window.__sim={park,PG,PS,PT,ego,inp,st,keys,step,finish,segs,onc,crosses,peds,scoots,dads,trucks,lightState};
 requestAnimationFrame(loop);
 }
 </script>
