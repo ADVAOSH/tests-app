@@ -47,7 +47,8 @@ canvas{display:block;position:fixed;left:0;top:0}
 #gear{direction:ltr;bottom:154px;left:14px;width:56px;height:44px;font-size:20px;font-weight:800;gap:2px}
 #gear span{opacity:.35}#gear span.on{opacity:1;color:#ffd54a}
 .panel{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.6);z-index:5;padding:14px}
-.card{background:#fff;color:#111;border-radius:14px;max-width:520px;width:100%;max-height:92vh;overflow:auto;padding:20px 22px}
+.card{background:#fff;color:#111;border-radius:14px;max-width:560px;width:100%;max-height:92%;overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;padding:18px 22px}
+@media (max-height:500px){.card{padding:12px 18px}.card h1{font-size:19px}.card p,.card li{font-size:13px;line-height:1.4;margin:3px 0}}
 .card h1{font-size:24px;line-height:1.15;margin:0 0 6px}
 .card p,.card li{font-size:15px;line-height:1.55;margin:6px 0}
 .card ul{padding-inline-start:18px;margin:6px 0}
@@ -82,6 +83,7 @@ canvas{display:block;position:fixed;left:0;top:0}
 </div>
 <div class="panel" id="start"><div class="card">
   <h1>סימולטור טסט: סקיצה</h1>
+  <button class="btn" id="go" style="margin:4px 0 6px">התחל נסיעה</button>
   <p>נסיעה קצרה בעיר שנבנית מחדש בכל פעם. הבוחן אומר לאן לפנות, ורושם טעויות.</p>
   <ul>
     <li>גז ובלם משמאל, ומעליהם הילוך D/R לרברס. הגה: שני כפתורים גדולים מימין.</li>
@@ -90,7 +92,6 @@ canvas{display:block;position:fixed;left:0;top:0}
     <li>מראות: מסובבים את הטלפון שמאלה או ימינה. כפתור המרכז מאפס את המבט. אם החיישן לא זמין, גוררים על המסך.</li>
     <li>מחשב: חיצים לנהיגה, R רברס, Q/E איתות, Z/C/X מבט למראה שמאל/ימין/אמצע.</li>
   </ul>
-  <button class="btn" id="go">התחל נסיעה</button>
   <p class="note">סקיצה בלבד, לא קשורה למשרד התחבורה.</p>
 </div></div>
 <div class="panel" id="end" hidden><div class="card" id="endCard"></div></div>
@@ -211,7 +212,7 @@ const inp={gas:0,brake:0,steer:0,lookYaw:0,lookPitch:0,dragYaw:0,dragPitch:0,gyr
 addEventListener('keydown',e=>{keys[e.code]=1;if(e.code==='KeyQ')toggleSig(-1);if(e.code==='KeyE')toggleSig(1);if(e.code==='KeyR')gear()});addEventListener('keyup',e=>{keys[e.code]=0});
 const hold=(el,k)=>{const on=e=>{e.preventDefault();inp[k]=1;el.classList.add('on')},off=()=>{inp[k]=0;el.classList.remove('on')};['pointerup','pointercancel'].forEach(t=>el.addEventListener(t,off));el.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')off()});el.addEventListener('pointerdown',e=>{try{el.setPointerCapture(e.pointerId)}catch(_){}on(e)})};
 ['gesturestart','gesturechange','dblclick'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
-document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
+document.addEventListener('touchmove',e=>{if(!e.target.closest('.card'))e.preventDefault()},{passive:false});
 document.addEventListener('touchstart',e=>{if(e.target.closest('.c'))e.preventDefault()},{passive:false});
 hold($('gas'),'gas');hold($('brake'),'brake');
 function gear(){if(Math.abs(ego.v)>.4){flash('עצור לגמרי לפני החלפת הילוך');return}ego.gear*=-1;if(park.zone){park.gears++;park.revChk=false}$('gD').classList.toggle('on',ego.gear>0);$('gR').classList.toggle('on',ego.gear<0)}
@@ -353,9 +354,9 @@ let prev=performance.now();
 function loop(now){const dt=Math.min(.05,(now-prev)/1000);prev=now;if(st.run){st.t+=dt;step(dt)}render();requestAnimationFrame(loop)}
 function fit(){const vv=window.visualViewport,w=Math.round(vv?vv.width:innerWidth),h=Math.round(vv?vv.height:innerHeight),x=vv?vv.offsetLeft:0,y=vv?vv.offsetTop:0;
   for(const el of[R.domElement,$('hud')])Object.assign(el.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'});
-  R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();g0=null}
-addEventListener('scroll',()=>scrollTo(0,0));
-['resize','orientationchange'].forEach(t=>addEventListener(t,()=>{fit();setTimeout(fit,300);setTimeout(fit,900)}));visualViewport?.addEventListener('resize',fit);visualViewport?.addEventListener('scroll',fit);fit();
+  R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+
+['resize','orientationchange'].forEach(t=>addEventListener(t,()=>{if(t==='orientationchange')g0=null;fit();setTimeout(fit,300);setTimeout(fit,900)}));visualViewport?.addEventListener('resize',fit);visualViewport?.addEventListener('scroll',fit);fit();
 $('go').onclick=async()=>{try{if(typeof DeviceOrientationEvent!=='undefined'&&DeviceOrientationEvent.requestPermission)await DeviceOrientationEvent.requestPermission()}catch(e){}
   addEventListener('deviceorientation',onOri);try{await document.documentElement.requestFullscreen?.();await screen.orientation?.lock?.('landscape')}catch(e){}
   assist=$('asOn').checked;$('assist').textContent=assist?'עזרה בנהיגה פועלת':'';$('start').hidden=true;st.run=true;prev=performance.now()};
