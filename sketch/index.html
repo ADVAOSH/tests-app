@@ -358,7 +358,7 @@ function fit(){const vv=window.visualViewport,w=Math.round(vv?vv.width:innerWidt
 
 ['resize','orientationchange'].forEach(t=>addEventListener(t,()=>{if(t==='orientationchange')g0=null;fit();setTimeout(fit,300);setTimeout(fit,900)}));visualViewport?.addEventListener('resize',fit);visualViewport?.addEventListener('scroll',fit);fit();
 $('go').onclick=async()=>{try{if(typeof DeviceOrientationEvent!=='undefined'&&DeviceOrientationEvent.requestPermission)await DeviceOrientationEvent.requestPermission()}catch(e){}
-  addEventListener('deviceorientation',onOri);try{await document.documentElement.requestFullscreen?.();await screen.orientation?.lock?.('landscape')}catch(e){}
+  addEventListener('deviceorientation',onOri);try{document.documentElement.requestFullscreen?.()?.then(()=>screen.orientation?.lock?.('landscape')).catch(()=>{})}catch(e){}
   assist=$('asOn').checked;$('assist').textContent=assist?'עזרה בנהיגה פועלת':'';$('start').hidden=true;st.run=true;prev=performance.now()};
 $('instr').textContent='מוכן?';
 window.__sim={park,PG,PS,PT,ego,inp,st,keys,step,finish,segs,onc,crosses,peds,scoots,dads,trucks,lightState};
