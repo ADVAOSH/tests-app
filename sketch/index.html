@@ -65,6 +65,7 @@ canvas{display:block}
   <div class="ctl sig" id="sigL">⬅</div>
   <div class="ctl sig" id="sigR">➡</div>
   <div class="ctl" id="wheel"><i></i></div>
+  <div class="ctl sig" id="recenter" style="bottom:auto;top:178px;right:20px;width:auto;padding:0 10px;font-size:14px">⟲ מרכז מבט</div>
   <div id="lookHint">📱 הזיזו את הטלפון או גררו על המסך כדי להסתכל במראות</div>
 </div>
 <div class="panel" id="start"><div class="card">
@@ -180,6 +181,7 @@ let wheelId=null,wheelX=0;
 $('wheel').addEventListener('pointerdown',e=>{wheelId=e.pointerId;wheelX=e.clientX;$('wheel').setPointerCapture(e.pointerId)});
 $('wheel').addEventListener('pointermove',e=>{if(e.pointerId===wheelId)inp.steer=clamp((e.clientX-wheelX)/90,-1,1)});
 const wEnd=e=>{if(e.pointerId===wheelId){wheelId=null;inp.steer=0}};$('wheel').addEventListener('pointerup',wEnd);$('wheel').addEventListener('pointercancel',wEnd);
+$('recenter').addEventListener('pointerdown',e=>{e.preventDefault();g0=null;inp.dragYaw=inp.dragPitch=0});
 function toggleSig(d){inp.sig=inp.sig===d?0:d;sigT=0}
 $('sigL').addEventListener('pointerdown',e=>{e.preventDefault();toggleSig(-1)});$('sigR').addEventListener('pointerdown',e=>{e.preventDefault();toggleSig(1)});
 let lookId=null,lx=0,ly=0;
@@ -187,8 +189,13 @@ R.domElement.addEventListener('pointerdown',e=>{lookId=e.pointerId;lx=e.clientX;
 addEventListener('pointermove',e=>{if(e.pointerId!==lookId)return;inp.dragYaw=clamp(inp.dragYaw+(e.clientX-lx)*.25,-100,100);inp.dragPitch=clamp(inp.dragPitch+(e.clientY-ly)*.15,-25,25);lx=e.clientX;ly=e.clientY});
 addEventListener('pointerup',e=>{if(e.pointerId===lookId)lookId=null});
 let g0=null,gyroOn=false;
-function onOri(e){if(e.alpha==null)return;gyroOn=true;const land=Math.abs(window.orientation||screen.orientation?.angle||0)===90;
-  const yaw=e.alpha,pit=land?e.gamma:e.beta;if(!g0)g0={yaw,pit};let dy=yaw-g0.yaw;dy=((dy+540)%360)-180;inp.gyroYaw=clamp(dy*1.4,-100,100);inp.gyroPitch=clamp((pit-g0.pit)*.6,-25,25)}
+const gq=new T.Quaternion(),gq1=new T.Quaternion(-Math.sqrt(.5),0,0,Math.sqrt(.5)),gq0=new T.Quaternion(),gE=new T.Euler(),gZ=new T.Vector3(0,0,1),gF=new T.Vector3();
+function onOri(e){if(e.alpha==null)return;gyroOn=true;
+  const so=(screen.orientation?.angle??window.orientation??0)*DEG;
+  gE.set(e.beta*DEG,e.alpha*DEG,-e.gamma*DEG,'YXZ');gq.setFromEuler(gE).multiply(gq1).multiply(gq0.setFromAxisAngle(gZ,-so));
+  gF.set(0,0,-1).applyQuaternion(gq);const yaw=Math.atan2(-gF.x,-gF.z)/DEG,pit=Math.asin(clamp(gF.y,-1,1))/DEG;
+  if(!g0)g0={yaw,pit};let dy=yaw-g0.yaw;dy=((dy+540)%360)-180;
+  inp.gyroYaw=clamp(dy*1.6,-100,100);inp.gyroPitch=clamp((pit-g0.pit)*1.3,-25,25)}
 // ---------- game state
 const st={t:0,run:false,errs:[],flags:{},inLeftT:0,overSp:0,stopped:false,done:false,lastLane:1};
 let sigT=0;
@@ -292,7 +299,7 @@ function render(){
   $('sigL').classList.toggle('on',inp.sig===-1&&st.t%0.8<0.4);$('sigR').classList.toggle('on',inp.sig===1&&st.t%0.8<0.4);
   const c=(n,t)=>`<span class="${checked(n,4)?'ok':'no'}">${checked(n,4)?'✓':'○'} ${t}</span>`;
   $('chk').innerHTML=`מבטים אחרונים<br>${c('C','מראה אמצעית')}<br>${c('L','מראה שמאלית / שטח מת')}<br>${c('R','מראה ימנית')}`;
-  $('lookHint').textContent=gyroOn?'📱 הטו את הטלפון כדי להסתכל במראות':'גררו על המסך כדי להסתכל במראות ובשטח המת';
+  $('lookHint').textContent=gyroOn?'📱 סובבו את הטלפון שמאלה/ימינה כדי להסתכל במראות':'גררו על המסך כדי להסתכל במראות ובשטח המת';
 }
 let prev=performance.now();
 function loop(now){const dt=Math.min(.05,(now-prev)/1000);prev=now;if(st.run){st.t+=dt;step(dt)}render();requestAnimationFrame(loop)}
