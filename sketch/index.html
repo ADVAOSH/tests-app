@@ -270,14 +270,16 @@ function step(dt){
   if(inp.lookYaw>75)mirrors[0].last=st.t;
   // segment switching at junctions
   if(g.jt&&ego.s>g.len-JW){const n=segs[ego.ci+1],[s2,d2]=loc(n,ego.x,ego.z);
-    if(s2>JW+.5&&Math.abs(d2)<JW+.5){ego.ci++;[ego.s,ego.d]=[s2,d2];st.lastLane=d2>0?1:-1;if(g.turn!=='S')inp.sig=0;
+    if(s2>JW+.5&&Math.abs(d2)<JW+.5){if(g.turn!=='S'){if(!g.sigSeen)err('ts'+ego.ci,'l','לא איתתת לפני הפנייה');if(!g.mirSeen)err('tm'+ego.ci,'l','לא הסתכלת במראה לפני הפנייה')}ego.ci++;[ego.s,ego.d]=[s2,d2];st.lastLane=d2>0?1:-1;if(g.turn!=='S')inp.sig=0;
       for(const o of onc){o.g=n;o.s=ego.s+rnd(120,200)+(o===onc[1]?120:0);o.d=-1.8}}
     else if((g.turn!=='S'&&((ego.s>g.len+JW+.5&&Math.abs(ego.d)<JW)||(s2<-JW-.5&&Math.abs(d2)<JW))))
       {err('wr','x','לא ביצעת את הוראת הבוחן (פנייה)');return}}
   const G=segs[ego.ci],box_=G.jt&&ego.s>G.len-JW-1,inStart=ego.ci>0&&ego.s<25;
   // npc
-  for(const o of onc){if(o.g!==G){o.g=G}o.s-=o.v*dt;if(o.s<ego.s-50||o.s<JW+2){const ns=ego.s+rnd(150,260);if(ns<G.len-25){o.s=ns;o.v=rnd(9,11)}else o.s=-999}o.m.visible=o.on=o.s>-900}
-  for(const c of crosses){const gg=c.g,egoIn=G===gg&&ego.s>gg.len-JW-2,go=(gg.jt==='stop'||lightState(gg)==='r')&&!(egoIn&&c.d<-5);if(go||Math.abs(c.d)>13||c.d>0)c.d+=c.v*dt;if(c.d>45)c.d=-rnd(40,60)}
+  for(const o of onc){if(o.g!==G){o.g=G}const gap=o.s-ego.s;if(!(ego.d<.5&&gap>0&&gap<14))o.s-=o.v*dt;if(o.s<ego.s-50||o.s<JW+2){const ns=ego.s+rnd(150,260);if(ns<G.len-25){o.s=ns;o.v=rnd(9,11)}else o.s=-999}o.m.visible=o.on=o.s>-900}
+  for(const c of crosses){const gg=c.g,egoIn=G===gg&&ego.s>gg.len-JW+.5,go=(gg.jt==='stop'||lightState(gg)==='r');
+    const waiting=!go&&c.d<=-JW-3&&c.d>-JW-5;const[cx,cz]=pos(c),h=gg.hd+c.ho,ahead=(ego.x-cx)*Math.sin(h)-(ego.z-cz)*Math.cos(h),side=Math.abs((ego.x-cx)*Math.cos(h)+(ego.z-cz)*Math.sin(h));
+    const aeb=ahead>0&&ahead<8&&side<2.4;c.moving=!waiting&&!aeb&&!(egoIn&&c.d<-JW&&c.d>-JW-6);if(c.moving)c.d+=c.v*dt;if(c.d>45)c.d=-rnd(40,60);c.m.visible=Math.abs(c.d)<44}
   for(const p of peds){if(p.state==='wait'&&G===p.g&&p.s-ego.s<45&&p.s>ego.s)p.state='walk';if(p.state==='walk'){p.d-=1.4*dt;if(p.d<-6.5)p.state='done'}}
   for(const tr of trucks){if(tr.on&&(G===tr.g&&tr.s-ego.s<70||tr.v>0)){tr.v=5.5;tr.s+=tr.v*dt;if(tr.s>tr.g.len-25){tr.on=false;tr.m.visible=false}}}
   for(const sc of scoots){if(sc.state==='wait'&&G===sc.g&&sc.s-ego.s<Math.max(8,ego.v*2.6)&&sc.s>ego.s)sc.state='go';if(sc.state==='go'){if(sc.d<2.1&&sc.d>1.8&&sc.pause<1.6)sc.pause+=dt;else sc.d-=3.6*dt;if(sc.d<-7)sc.state='done'}}
@@ -298,10 +300,9 @@ function step(dt){
   else st.lastLane=lane;
   if(G.jt){
     if(ego.s>G.line-10&&ego.s<G.line&&kmh<1)G.stopped=true;
-    if(!G.sigChk&&ego.s>G.len-14&&G.turn!=='S'){G.sigChk=1;const want=G.turn==='L'?-1:1;
-      if(inp.sig!==want)err('ts'+ego.ci,'l','לא איתתת לפני הפנייה');if(!checked(G.turn,8)&&!checked('C',8))err('tm'+ego.ci,'l','לא הסתכלת במראה לפני הפנייה')}
+    if(G.turn!=='S'&&ego.s>G.len-70&&ego.s<G.len-JW){if(inp.sig===(G.turn==='L'?-1:1))G.sigSeen=1;if(checked(G.turn,.5)||checked('C',.5))G.mirSeen=1}
     if(!G.passed&&ego.s>G.line+.3){G.passed=true;if(G.jt==='stop'&&!G.stopped)err('st'+ego.ci,'h','לא עצרת עצירה מלאה בתמרור עצור');if(G.jt==='light'&&lightState(G)==='r')err('rl'+ego.ci,'x','מעבר ברמזור אדום')}
-    if(box_&&ego.v>.5){const c=crosses.find(c=>c.g===G);if(c&&c.d<2&&c.d>-16&&(G.jt==='stop'||lightState(G)==='r'))err('yd'+ego.ci,'h','אי מתן זכות קדימה בצומת');if(G.turn!=='S'&&kmh>30)err('tv'+ego.ci,'l','מהירות גבוהה מדי בפנייה')}}
+    if(box_&&ego.v>.5){const c=crosses.find(c=>c.g===G);if(c&&c.moving&&c.d<2&&c.d>-12&&(G.jt==='stop'||lightState(G)==='r'))err('yd'+ego.ci,'h','אי מתן זכות קדימה בצומת');if(G.turn!=='S'&&kmh>30)err('tv'+ego.ci,'l','מהירות גבוהה מדי בפנייה')}}
   for(const p of peds)if(p.g===G&&Math.abs(ego.s-p.s)<2&&p.state==='walk'&&Math.abs(p.d)<5.6&&ego.v>.3)err('pd'+p.s,'x','לא נתת זכות קדימה להולך רגל');
   // collisions (world space)
   const ec=[-1.2,1.2].map(s=>[ego.x+Math.sin(ego.hd)*s,ego.z-Math.cos(ego.hd)*s]);
