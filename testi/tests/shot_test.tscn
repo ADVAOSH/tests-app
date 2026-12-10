@@ -1,0 +1,11 @@
+[gd_scene format=3]
+[sub_resource type="BoxMesh" id="1"]
+[node name="R" type="Node3D"]
+[node name="M" type="MeshInstance3D" parent="."]
+mesh = SubResource("1")
+[node name="C" type="Camera3D" parent="."]
+transform = Transform3D(1,0,0,0,1,0,0,0,1,0,0,3)
+[node name="L" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.7,0.5,-0.5,0,0.7,0.7,0.7,-0.5,0.5,0,0,0)
+[node name="T" type="Label" parent="."]
+text = "שלום טסטי"
