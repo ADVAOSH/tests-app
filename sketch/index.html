@@ -80,6 +80,7 @@ details{margin:8px 0}summary{cursor:pointer;font-weight:600;font-size:14px}
 .res{font-size:22px;font-weight:800;margin:2px 0 8px}
 .pass{color:#0a7a32}.fail{color:#c0271b}
 .e{display:flex;gap:10px;align-items:baseline;padding:6px 0;border-bottom:1px solid #eee;font-size:15px}
+.e small{display:block;font-size:12.5px;color:#555;line-height:1.4;margin-top:1px}
 .e b{flex:none;font-size:12px;font-weight:600;border-radius:5px;padding:1px 7px}
 .l{background:#fff0c2}.h{background:#ffd8c8}.x{background:#c0271b;color:#fff}
 .note{font-size:12px;color:#666}
@@ -307,7 +308,7 @@ function onOri(e){if(e.alpha==null)return;gyroOn=true;const so=(screen.orientati
 const st={t:0,run:false,errs:[],flags:{},inLeftT:0,overSp:0,done:false,lastLane:1,frame:0};
 const SEV={l:'קלה',h:'חמורה',x:'עצירת טסט'};
 function flash(txt,col='#f5a623'){const el=$('err');el.textContent=txt;el.style.borderColor=col;el.classList.add('on');clearTimeout(flash.tm);flash.tm=setTimeout(()=>el.classList.remove('on'),2600)}
-function err(k,sev,txt){if(st.flags[k])return;st.flags[k]=1;st.errs.push({sev,txt});flash(txt,sev==='l'?'#f5a623':'#e0301e');say(txt);if(sev==='x')finish()}
+function err(k,sev,txt){if(st.flags[k])return;st.flags[k]=1;st.errs.push({sev,txt,k:k.slice(0,2)});flash(txt,sev==='l'?'#f5a623':'#e0301e');say(txt);if(sev==='x')finish()}
 let lastSay='';function say(s){if(s===lastSay)return;lastSay=s;try{const u=new SpeechSynthesisUtterance(s);u.lang='he-IL';speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
 function instr(s){if($('instr').textContent!==s){$('instr').textContent=s;say(s)}}
 const checked=(n,s=5)=>st.t-mirrors.find(m=>m.name===n).last<s;
@@ -434,10 +435,22 @@ function step(dt){
   const nx=G.feats.find(f=>f.s>ego.s-4&&f.s<ego.s+60&&f.t!=='scoot');
   instr(!nx?'המשך ישר':{cw:'מעבר חצייה לפניך',dad:'רכב עומד לפניך. עקוף בבטחה',truck:'משאית איטית. אפשר להישאר מאחוריה או לעקוף כשבטוח',zone:'שים לב למהירות המותרת'}[nx.t]);
 }
+const TIPS={ts:'מפעילים איתות מספיק זמן לפני הפנייה, כדי שמי שסביבך יבין לאן אתה פונה.',tm:'לפני כל פנייה מעיפים מבט במראה של הצד שאליו פונים.',
+  sl:'כל מעבר נתיב מתחיל באיתות, ורק אחריו מזיזים את הרכב.',sr:'גם בחזרה לנתיב אחרי עקיפה מאותתים ימינה.',ul:'כל מעבר נתיב מתחיל באיתות, ורק אחריו מזיזים את הרכב.',ur:'כל מעבר נתיב מתחיל באיתות, ורק אחריו מזיזים את הרכב.',
+  ml:'לפני מעבר נתיב בודקים מראה פנימית, מראת צד ושטח מת.',mr:'לפני שחוזרים לנתיב מוודאים במראה שהרכב שעקפת נשאר מספיק מאחור.',um:'לפני מעבר נתיב בודקים מראה פנימית, מראת צד ושטח מת.',
+  so:'קו הפרדה רצוף לא חוצים. מחכים למקום שבו הקו מקווקו.',us:'קו רצוף בין נתיבים לא חוצים. בוחרים נתיב מוקדם, לפני שהקו נהיה רצוף.',oj:'אסור לעקוף במעבר חצייה ולפניו.',
+  lf:'אחרי עקיפה חוזרים לנתיב הימני ברגע שאפשר.',cb:'שומרים מרחק מהמדרכה. עלייה על שפת המדרכה היא איבוד שליטה ברכב.',
+  st:'בתמרור עצור עוצרים עצירה מלאה לפני קו העצירה, גם כשהצומת ריק.',rl:'באור אדום עוצרים לפני קו העצירה. מתחילים להאט כבר באור הצהוב.',
+  yd:'נכנסים לצומת רק כשאף רכב שיש לו זכות קדימה לא צריך לבלום בגללך.',tv:'מאטים לפני הפנייה ולא בתוכה.',pd:'הולך רגל שחוצה במעבר חצייה מקבל זכות קדימה. עוצרים ומחכים שיסיים.',
+  sp:'המהירות המותרת מסומנת בתמרור. שים לב למד המהירות, במיוחד אחרי תמרור 30.',wl:'החצים על הכביש מחייבים. בוחרים נתיב לפי הכיוון שאליו ממשיכים.',
+  mg:'כשנתיב מסתיים משתלבים מוקדם: איתות, מבט, ומעבר לנתיב שממשיך.',ry:'לרכב שכבר בתוך מעגל התנועה יש זכות קדימה. נכנסים רק כשיש רווח.',
+  rx:'ביציאה ממעגל תנועה מאותתים ימינה, כדי שמי שמחכה להיכנס יידע שאתה יוצא.',oc:'עוקפים רק כשהנתיב הנגדי פנוי למרחק גדול. אם רכב ממול נאלץ לבלום, העקיפה הייתה מסוכנת.',
+  cr:'שומרים מרחק מרכבים אחרים, מלפנים ומהצדדים.',sc:'רוכבי קורקינט ואופניים מופיעים בפתאומיות. מאטים כשרואים אותם בשולי הכביש.',ph:'ליד מעבר חצייה מאטים ומוכנים לעצור.',
+  ps:'לפני חנייה מאותתים ימינה.',pr:'לפני נסיעה לאחור מסתכלים במראות ואחורה.',pg:'מתכננים את החנייה מראש, כדי להיכנס עם מעט תיקונים.',np:'כשהבוחן מבקש לחנות, מאטים מוקדם ומחפשים את המקום.',wr:'מקשיבים להוראת הבוחן ומתארגנים אליה מוקדם.'};
 function finish(){if(st.done)return;st.done=true;st.run=false;const n={l:0,h:0,x:0};st.errs.forEach(e=>n[e.sev]++);const pass=!n.x&&!n.h&&n.l<=2&&(PARK?!!st.parked:!!st.lessonDone);
   const sv=store.get(),r=sv[MODE]||{n:0,pass:0};r.n++;if(pass){r.pass++;r.best=r.best==null?n.l:Math.min(r.best,n.l)}sv[MODE]=r;store.set(sv);
   $('endCard').innerHTML=`<h1>${MODE==='test'?'דוח הבוחן':LES[MODE][0]}</h1><div class="res ${pass?'pass':'fail'}">${pass?'עברת':'לא עברת'}</div><p>${st.parked?'החנייה הושלמה. ':''}${n.l} קלות · ${n.h} חמורות${n.x?' · הנסיעה נעצרה':''}</p>
-  ${st.errs.length?st.errs.map(e=>`<div class="e"><b class="${e.sev}">${SEV[e.sev]}</b>${e.txt}</div>`).join(''):'<p>נסיעה נקייה.</p>'}
+  ${st.errs.length?st.errs.map(e=>`<div class="e"><b class="${e.sev}">${SEV[e.sev]}</b><div>${e.txt}${TIPS[e.k]?`<small>${TIPS[e.k]}</small>`:''}</div></div>`).join(''):'<p>נסיעה נקייה.</p>'}
   <button class="btn" id="again">נסיעה חדשה</button><a class="btn alt" href="?">לתפריט</a><p class="note">עוברים עם עד 2 טעויות קלות, בלי טעות חמורה ובלי עצירת טסט.</p>`;
   $('end').hidden=false;$('again').onclick=()=>location.reload();try{speechSynthesis.cancel()}catch(e){}}
 // ---------- render
