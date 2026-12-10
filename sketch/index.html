@@ -3,7 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>סקיצה: סימולטור טסט</title>
+<title>טסטי: תרגול טסט בתלת מימד</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#111111">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="claude:search" content="סקיצה ניתנת למשחק של סימולטור נהיגה בתלת מימד לתרגול הטסט המעשי. בכל נסיעה נבנית עיר אחרת עם פניות לפי הוראות הבוחן, צמתים, רמזור, מעברי חצייה, משאית איטית, רכב שעוצר באמצע וקורקינט שמתפרץ. בוחן וירטואלי מזהה טעויות ומציג דוח בסוף. Driving test simulator prototype in three.js.">
 <style>
 /* VOICE: מכשיר נהיגה אמיתי, שקט ותכליתי
@@ -54,6 +57,25 @@ canvas{display:block;position:fixed;left:0;top:0}
 .card ul{padding-inline-start:18px;margin:6px 0}
 .btn{display:inline-block;margin-top:10px;background:#111;color:#fff;border:0;border-radius:10px;font:600 17px Heebo,system-ui;padding:11px 24px;cursor:pointer;min-height:44px}
 #modes{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}#modes a{flex:1;text-align:center;padding:9px 8px;border:1.5px solid #111;border-radius:9px;color:#111;text-decoration:none;font-weight:600;font-size:14px;white-space:nowrap}#modes a.on{background:#111;color:#fff}
+.scr{overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+#home{background:rgba(12,14,18,.82);align-items:stretch;justify-content:stretch;padding:0}
+#homeIn{width:100%;padding:max(14px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) 18px max(18px,env(safe-area-inset-left))}
+#homeIn header{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:12px}
+#homeIn h1{font-size:40px;font-weight:800;margin:0;line-height:1;color:#ffd54a;letter-spacing:-.5px}
+#homeIn header span{font-size:15px;opacity:.75}
+#homeIn h2{font-size:13px;font-weight:600;opacity:.6;margin:14px 0 6px}
+#tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.tile{display:block;text-decoration:none;color:#fff;background:rgba(255,255,255,.08);border:1.5px solid rgba(255,255,255,.18);border-radius:12px;padding:11px 13px;min-height:84px;position:relative}
+.tile b{display:block;font-size:16px;font-weight:600;margin-bottom:3px}
+.tile span{display:block;font-size:12.5px;line-height:1.35;opacity:.75}
+.tile i{position:absolute;top:10px;left:11px;font-style:normal;font-size:11px;font-weight:600;border-radius:20px;padding:1px 8px;background:rgba(255,255,255,.14)}
+.tile i.ok{background:#1f8f3a}.tile i.no{background:#8a3a2c}
+.tile.main{background:#ffd54a;border-color:#ffd54a;color:#111;grid-column:span 2}.tile.main i{background:rgba(0,0,0,.14)}.tile.main i.ok{background:#1f8f3a;color:#fff}
+@media (max-width:420px){.tile.main{grid-column:span 1}}
+#homeIn footer{font-size:11.5px;opacity:.5;margin-top:14px}
+#quit{top:max(10px,env(safe-area-inset-top));left:12px;width:40px;height:36px;font-size:18px}
+details{margin:8px 0}summary{cursor:pointer;font-weight:600;font-size:14px}
+.btn.alt{text-decoration:none;background:#fff;color:#111;border:1.5px solid #111;margin-inline-start:8px}
 .btn:focus-visible{outline:3px solid #0a5cff}
 .res{font-size:22px;font-weight:800;margin:2px 0 8px}
 .pass{color:#0a7a32}.fail{color:#c0271b}
@@ -80,21 +102,25 @@ canvas{display:block;position:fixed;left:0;top:0}
   <div class="c sig" id="sigL" aria-label="איתות שמאלה"><svg viewBox="0 0 24 24"><path d="M3 12l8-7v4h10v6H11v4z"/></svg></div>
   <div class="c sig" id="sigR" aria-label="איתות ימינה"><svg viewBox="0 0 24 24"><path d="M21 12l-8-7v4H3v6h10v4z"/></svg></div>
   <div class="c sig" id="gear" aria-label="הילוך"><span id="gD" class="on">D</span><span id="gR">R</span></div>
+  <div class="c sig" id="quit" aria-label="יציאה לתפריט">✕</div>
   <div class="c sig" id="rc" aria-label="מרכז מבט"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M11 2h2v4h-2zM11 18h2v4h-2zM2 11h4v2H2zM18 11h4v2h-4z"/></svg></div>
 </div>
-<div class="panel" id="start"><div class="card">
-  <h1>סימולטור טסט: סקיצה</h1>
-  <div id="modes"><a href="?" data-m="test">מבחן מלא</a><a href="?m=park" data-m="park">תרגול חנייה</a><a href="?m=rb" data-m="rb">תרגול מעגלי תנועה</a></div>
-  <button class="btn" id="go" style="margin:4px 0 6px">התחל נסיעה</button>
-  <p>נסיעה קצרה בעיר שנבנית מחדש בכל פעם. הבוחן אומר לאן לפנות, ורושם טעויות.</p>
-  <ul>
+<div class="panel" id="home" hidden><div id="homeIn" class="scr">
+  <header><h1>טסטי</h1><span>מתרגלים את הטסט המעשי עד שזה יושב.</span></header>
+  <div id="tiles"></div>
+  <footer>טסטי היא אפליקציית תרגול. היא לא קשורה למשרד התחבורה ולא מחליפה שיעורי נהיגה.</footer>
+</div></div>
+<div class="panel" id="start" hidden><div class="card">
+  <h1 id="lsT"></h1>
+  <p id="lsD"></p>
+  <button class="btn" id="go" style="margin:4px 0 6px">התחל נסיעה</button><a class="btn alt" href="?">חזרה לתפריט</a>
+  <p><label><input type="checkbox" id="asOn" checked> עזרה בנהיגה: הרכב שומר על הנתיב ופונה בצומת לבד. אתה אחראי על מהירות, איתות, מראות וזכות קדימה.</label></p>
+  <details><summary>איך נוהגים</summary><ul>
     <li>גז ובלם משמאל, ומעליהם הילוך D/R לרברס. הגה: שני כפתורים גדולים מימין.</li>
-    <li><b>עזרה בנהיגה:</b> הרכב שומר על הנתיב לבד, ובצומת פונה לכיוון שאיתתת. אתה אחראי על מהירות, איתות, מבט במראות וזכות קדימה. כדי לעקוף, מחזיקים את ההגה לכיוון הנתיב השני. בחנייה ההגה ידני.</li>
-    <li><label><input type="checkbox" id="asOn" checked> עזרה בנהיגה פועלת</label></li>
+    <li>כדי לעקוף או לעבור נתיב, מחזיקים את ההגה לכיוון הנתיב השני. בחנייה ההגה ידני.</li>
     <li>מראות: מסובבים את הטלפון שמאלה או ימינה. כפתור המרכז מאפס את המבט. אם החיישן לא זמין, גוררים על המסך.</li>
     <li>מחשב: חיצים לנהיגה, R רברס, Q/E איתות, Z/C/X מבט למראה שמאל/ימין/אמצע.</li>
-  </ul>
-  <p class="note">סקיצה בלבד, לא קשורה למשרד התחבורה.</p>
+  </ul></details>
 </div></div>
 <div class="panel" id="end" hidden><div class="card" id="endCard"></div></div>
 <script type="module">
@@ -105,20 +131,29 @@ const DEG=Math.PI/180,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rnd=(a,b)=>a+Math
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const angDiff=(a,b)=>{let d=a-b;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;return d};
 const JW=5.7,RW=12,RR=7.8; // half width of road / junction box; roundabout arm distance, ring lane radius
-const MODE=new URLSearchParams(location.search).get('m')||'test';
+const QM=new URLSearchParams(location.search).get('m'),HOME=!QM;
+const LES={test:['מבחן מלא','מסלול ארוך בעיר עם כל המצבים, ובסופו חנייה. הבוחן רושם כל טעות, כמו בטסט.'],
+  junc:['צמתים וזכות קדימה','תמרורי עצור, רמזורים, מעברי חצייה ואיתות לפני פנייה.'],
+  rb:['מעגלי תנועה','זכות קדימה למי שבמעגל, יציאה נכונה ואיתות ימינה ביציאה.'],
+  lanes:['נתיבים וחצים','בחירת נתיב לפי החצים, מעבר נתיב עם איתות ומבט, והשתלבות כשנתיב מסתיים.'],
+  ov:['עקיפה','רכב שעומד באמצע הכביש ומשאית איטית. עוקפים רק כשפנוי, עם איתות ומבט במראות.'],
+  ppar:['חנייה במקביל','חנייה ברברס בין שני רכבים, עם מצלמה אחורית.'],
+  pperp:['חנייה בניצב','כניסה למקום פנוי בחניון מימין.']};
+const MODE=LES[QM]?QM:QM==='park'?pick(['ppar','pperp']):'test',ISPARK=MODE==='ppar'||MODE==='pperp',PARK=ISPARK||MODE==='test';
+const store={get(){try{return JSON.parse(localStorage.getItem('testi1'))||{}}catch(e){return{}}},set(v){try{localStorage.setItem('testi1',JSON.stringify(v))}catch(e){}}};
 
 // ---------- random city route: straight segments joined by junctions (staircase, never crosses itself)
-let x3=pick(['L','R','S']);let turns=shuffle(['L','R',x3]);
-if(x3!=='S'){turns=x3==='L'?['L','R','L']:['R','L','R'];if(Math.random()<.5)turns.reverse()}
-if(MODE==='park')turns=[];
-const segs=[];{let ox=0,oz=30,hd=0;for(let i=0;i<=turns.length;i++){const len=MODE==='park'?150:MODE==='rb'?rnd(110,140):i===0?rnd(200,240):rnd(170,230);
-  const jt=i<turns.length?(MODE==='rb'?'rb':pick(['stop','light','light','rb'])):null;
+const NJ={test:5,junc:3,rb:3,lanes:3,ov:2,ppar:0,pperp:0}[MODE];
+let turns=[];{let d=pick(['L','R']),nS=0;for(let i=0;i<NJ;i++){if(i>0&&nS<(MODE==='test'?2:1)&&Math.random()<.22){turns.push('S');nS++}else{turns.push(d);d=d==='L'?'R':'L'}}}
+const segs=[];{let ox=0,oz=30,hd=0;for(let i=0;i<=turns.length;i++){const len=ISPARK?150:MODE==='rb'?rnd(110,140):i===turns.length&&!PARK?120:i===0?rnd(200,240):rnd(170,230);
+  const jt=i<turns.length?(MODE==='rb'?'rb':MODE==='test'?pick(['stop','light','light','rb']):pick(['stop','light'])):null;
   const g={i,ox,oz,hd,len,dx:Math.sin(hd),dz:-Math.cos(hd),rx:Math.cos(hd),rz:Math.sin(hd),turn:turns[i],jt,jw:jt==='rb'?RW:JW,j0:i?segs[i-1].jw:JW,feats:[]};segs.push(g);
   ox+=g.dx*len;oz+=g.dz*len;hd+=g.turn==='R'?Math.PI/2:g.turn==='L'?-Math.PI/2:0}}
-const PG=segs[segs.length-1],PS=PG.len-45,PT=Math.random()<.5?'par':'perp';
-segs.forEach((g,i)=>{if(g===PG||MODE!=='test')return;g.wide=Math.random()<.35;
+const PG=segs[segs.length-1],PS=PARK?PG.len-45:1e9,PT=!PARK?'none':MODE==='ppar'?'par':MODE==='pperp'?'perp':pick(['par','perp']);
+const PW={test:.35,lanes:.7,ov:.3}[MODE]||0,PP={test:.5,lanes:1}[MODE]||0;
+segs.forEach((g,i)=>{if(g===PG||!PW)return;g.wide=Math.random()<PW;
   if(g.wide&&i>0&&g.len>175&&Math.random()<.6)g.mg=rnd(70,Math.min(100,g.len-95));
-  if(g.jt&&g.jt!=='rb'&&(g.wide||Math.random()<.5)){g.pk=g.len-60;g.mv=pick([[['L'],['S','R']],[['L','S'],['R']],[['L','S'],['S','R']]])}});
+  if(g.jt&&g.jt!=='rb'&&(MODE!=='ov'&&(g.wide||Math.random()<PP))){g.pk=g.len-60;g.mv=pick([[['L'],['S','R']],[['L','S'],['R']],[['L','S'],['S','R']]])}});
 if(MODE==='test'&&!segs.some(g=>g.pk)){const g=segs.find(g=>g.jt&&g.jt!=='rb');if(g){g.pk=g.len-60;g.mv=[['L'],['S','R']]}}
 segs.forEach((g,i)=>{const n=segs[i+1];if(g.pk!=null&&g.mv[1].includes('S')&&n&&!n.wide){n.wide=true;n.mg=n.j0+45}});
 const two=(g,s)=>(g.wide&&(!g.mg||s<g.mg+3))||(g.pk!=null&&s>g.pk);
@@ -128,7 +163,7 @@ const lot=(g,s,sx)=>PT==='perp'&&g===PG&&sx>0&&Math.abs(s-PS)<16;
 const W=(g,s,d)=>[g.ox+g.dx*s+g.rx*d,g.oz+g.dz*s+g.rz*d];
 const loc=(g,x,z)=>[(x-g.ox)*g.dx+(z-g.oz)*g.dz,(x-g.ox)*g.rx+(z-g.oz)*g.rz];
 // features on segments
-const pool=shuffle(['cw','dad','truck','scoot','zone','cw','dad','scoot']);
+const pool=shuffle({test:['cw','dad','truck','scoot','zone','cw','dad','scoot','cw','zone','truck'],junc:['cw','cw','zone','scoot','cw'],rb:['cw','zone','scoot'],lanes:['cw','zone','dad','truck','dad'],ov:['dad','truck','dad','truck','dad','truck']}[MODE]||[]);
 segs.forEach((g,i)=>{const n=i===0?2:pick([1,2]);let s=i===0?100:50;for(let k=0;k<n&&pool.length;k++){if(s>g.len-(i===segs.length-1?110:75))break;g.feats.push({t:pool.pop(),s,g});s+=rnd(65,90)}});
 const feats=segs.flatMap(g=>g.feats);
 if(MODE==='test'){const c=segs.filter(g=>g!==PG&&!g.wide&&!g.feats.some(f=>f.t==='dad'||f.t==='truck'));if(c.length&&Math.random()<.7)pick(c).noov=true}
@@ -198,7 +233,7 @@ const obs=[];const addV=(m,g,s,d,ho,v,kind,len=4.2)=>{const o={m,g,s,d,ho,v,kind
 const pal=[0x8a8f96,0x2f5f9a,0x555a60,0xa33030,0xe8e8e8,0x30343a,0x6b7f5a];
 const busy=(g,s,r)=>g.feats.some(f=>Math.abs(s-f.s)<r);
 segs.forEach((g,i)=>{for(const sx of[-1,1])for(let s=i===0?-30:22;s<g.len-20;s+=rnd(7,22)){if(busy(g,s,10)||Math.random()<.4||(sx>0&&(two(g,s)||two(g,s+12)||(g.mg&&Math.abs(s-g.mg)<16)))||(g.jt==='rb'&&s>g.len-RW-14)||(i===0&&sx>0&&Math.abs(s)<8)||(i===segs.length-1&&sx>0&&s>g.len-75))continue;addV(carMesh(pick(pal)),g,s,sx*4.65,sx>0?0:Math.PI,0,'parked')}});
-if(PT==='par'){addV(carMesh(pick(pal)),PG,PS+6.1,4.65,0,0,'parked');addV(carMesh(pick(pal)),PG,PS-6.1,4.65,0,0,'parked')}
+if(PT==='none'){}else if(PT==='par'){addV(carMesh(pick(pal)),PG,PS+6.1,4.65,0,0,'parked');addV(carMesh(pick(pal)),PG,PS-6.1,4.65,0,0,'parked')}
 else{gbox(PG,5.4,.17,32,0x45474a,PS,.085,8.4);for(let k=-3.5;k<=3.5;k++)gbox(PG,5,.02,.12,0xffffff,PS+k*2.7,.18,8.6);
   for(const k of[-3,-2,-1,1,2,3])if(Math.abs(k)===1||Math.random()<.6)addV(carMesh(pick(pal)),PG,PS+k*2.7,8.6,Math.random()<.5?Math.PI/2:-Math.PI/2,0,'parked')}
 const park={zone:false,sig:false,gears:0,revChk:false,still:0};
@@ -249,7 +284,7 @@ const inp={gas:0,brake:0,steer:0,lookYaw:0,lookPitch:0,dragYaw:0,dragPitch:0,gyr
 addEventListener('keydown',e=>{keys[e.code]=1;if(e.code==='KeyQ')toggleSig(-1);if(e.code==='KeyE')toggleSig(1);if(e.code==='KeyR')gear()});addEventListener('keyup',e=>{keys[e.code]=0});
 const hold=(el,k)=>{const on=e=>{e.preventDefault();inp[k]=1;el.classList.add('on')},off=()=>{inp[k]=0;el.classList.remove('on')};['pointerup','pointercancel'].forEach(t=>el.addEventListener(t,off));el.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')off()});el.addEventListener('pointerdown',e=>{try{el.setPointerCapture(e.pointerId)}catch(_){}on(e)})};
 ['gesturestart','gesturechange','dblclick'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
-document.addEventListener('touchmove',e=>{if(!e.target.closest('.card'))e.preventDefault()},{passive:false});
+document.addEventListener('touchmove',e=>{if(!e.target.closest('.card,.scr'))e.preventDefault()},{passive:false});
 document.addEventListener('touchstart',e=>{if(e.target.closest('.c'))e.preventDefault()},{passive:false});
 hold($('gas'),'gas');hold($('brake'),'brake');
 function gear(){if(Math.abs(ego.v)>.4){flash('עצור לגמרי לפני החלפת הילוך');return}ego.gear*=-1;if(park.zone){park.gears++;park.revChk=false}$('gD').classList.toggle('on',ego.gear>0);$('gR').classList.toggle('on',ego.gear<0)}
@@ -340,7 +375,7 @@ function step(dt){
     if(cf&&ga<.7&&o.rg===G&&ego.v>.5&&Math.abs(angDiff(ringRem(G).ph,G.hd+Math.PI))<.7&&ringRem(G).r<RW+2)err('ry'+ego.ci,'h','לא נתת זכות קדימה לרכב בתוך מעגל התנועה');o.s=RR*Math.cos(o.ph);o.d=RR*Math.sin(o.ph);o.ho=o.ph-Math.PI/2}
   for(const c of crosses){const gg=c.g,egoIn=G===gg&&ego.s>gg.len-JW+.5,go=(gg.jt==='stop'||lightState(gg)==='r');
     const waiting=!go&&c.d<=-JW-3&&c.d>-JW-5;const[cx,cz]=pos(c),h=gg.hd+c.ho,ahead=(ego.x-cx)*Math.sin(h)-(ego.z-cz)*Math.cos(h),side=Math.abs((ego.x-cx)*Math.cos(h)+(ego.z-cz)*Math.sin(h));
-    const aeb=ahead>0&&ahead<8&&side<2.4;c.moving=!waiting&&!aeb&&!(egoIn&&c.d<-JW&&c.d>-JW-6);if(c.moving)c.d+=c.v*dt;if(c.d>45)c.d=-rnd(40,60);c.m.visible=c.on=Math.abs(c.d)<44}
+    const aeb=ahead>0&&ahead<8&&side<2.4;c.aeb=aeb&&c.v>0;c.moving=!waiting&&!aeb&&!(egoIn&&c.d<-JW&&c.d>-JW-6);if(c.moving)c.d+=c.v*dt;if(c.d>45)c.d=-rnd(40,60);c.m.visible=c.on=Math.abs(c.d)<44}
   for(const p of peds){if(p.state==='wait'&&G===p.g&&p.s-ego.s<45&&p.s>ego.s)p.state='walk';if(p.state==='walk'){p.d-=1.4*dt;if(p.d<-6.5)p.state='done'}}
   for(const tr of trucks){if(tr.on&&(G===tr.g&&tr.s-ego.s<70||tr.v>0)){tr.v=5.5;tr.s+=tr.v*dt;const td=nearest(tr.g.wide||tr.g.pk!=null?lanesAt(tr.g,tr.s+12):[1.8],tr.d);if(td!==tr.d&&!(G===tr.g&&Math.abs(ego.s-tr.s)<11&&ego.d>-.5&&ego.d<3))tr.d+=clamp(td-tr.d,-dt*.9,dt*.9);if(tr.s>tr.g.len-25){tr.on=false;tr.m.visible=false}}}
   for(const sc of scoots){if(sc.state==='wait'&&G===sc.g&&sc.s-ego.s<Math.max(8,ego.v*2.6)&&sc.s>ego.s)sc.state='go';if(sc.state==='go'){if(sc.d<2.1&&sc.d>1.8&&sc.pause<1.6)sc.pause+=dt;else sc.d-=3.6*dt;if(sc.d<-7)sc.state='done'}}
@@ -371,7 +406,7 @@ function step(dt){
     if(!G.passed&&ego.s>G.line+.3){G.passed=true;if(G.jt==='stop'&&!G.stopped)err('st'+ego.ci,'h','לא עצרת עצירה מלאה בתמרור עצור');if(G.jt==='light'&&lightState(G)==='r')err('rl'+ego.ci,'x','מעבר ברמזור אדום');
       if(G.mv&&!G.mv[ego.d>2.85?1:0].includes(G.turn))err('wl'+ego.ci,'h','נסיעה בנתיב שלא מתאים לכיוון שלך (לפי החצים)');
 }
-    if(box_&&ego.v>.5){const c=crosses.find(c=>c.g===G);if(c&&c.moving&&c.d<2&&c.d>-12&&(G.jt==='stop'||lightState(G)==='r'))err('yd'+ego.ci,'h','אי מתן זכות קדימה בצומת');if(G.turn!=='S'&&kmh>30)err('tv'+ego.ci,'l','מהירות גבוהה מדי בפנייה')}}
+    if(box_&&ego.v>.5){const c=crosses.find(c=>c.g===G);if(c&&c.aeb&&c.d<2&&c.d>-16&&(G.jt==='stop'||lightState(G)==='r'))err('yd'+ego.ci,'h','אי מתן זכות קדימה בצומת');if(G.turn!=='S'&&kmh>30)err('tv'+ego.ci,'l','מהירות גבוהה מדי בפנייה')}}
   for(const p of peds)if(p.g===G&&Math.abs(ego.s-p.s)<2&&p.state==='walk'&&Math.abs(p.d)<5.6&&ego.v>.3)err('pd'+p.s,'x','לא נתת זכות קדימה להולך רגל');
   // collisions (world space)
   for(const o of obs){if(!o.on)continue;const[px,pz]=pos(o);if(Math.abs(px-ego.x)+Math.abs(pz-ego.z)>14)continue;
@@ -380,6 +415,7 @@ function step(dt){
   for(const p of peds)if(p.state==='walk'){const[x,z]=pos(p);if(Math.hypot(x-ego.x,z-ego.z)<1.6)err('ph','x','פגיעה בהולך רגל')}
   if(st.done)return;
   // examiner
+  if(!PARK&&G===PG&&ego.s>G.j0+45){st.lessonDone=true;finish();return}
   if(G===PG&&ego.s>PS-40){park.zone=true;
     if(!park.sig&&ego.d>3.4){park.sig=true;if(inp.sig!==1)err('ps','l','לא איתתת ימינה לפני החנייה')}
     if(ego.v<-.3&&!park.revChk){park.revChk=true;if(!checked('C',4)&&!checked('R',4)&&!checked('L',4))err('pr'+park.gears,'l','רברס בלי הסתכלות לאחור')}
@@ -398,10 +434,11 @@ function step(dt){
   const nx=G.feats.find(f=>f.s>ego.s-4&&f.s<ego.s+60&&f.t!=='scoot');
   instr(!nx?'המשך ישר':{cw:'מעבר חצייה לפניך',dad:'רכב עומד לפניך. עקוף בבטחה',truck:'משאית איטית. אפשר להישאר מאחוריה או לעקוף כשבטוח',zone:'שים לב למהירות המותרת'}[nx.t]);
 }
-function finish(){if(st.done)return;st.done=true;st.run=false;const n={l:0,h:0,x:0};st.errs.forEach(e=>n[e.sev]++);const pass=!n.x&&!n.h&&n.l<=2;
-  $('endCard').innerHTML=`<h1>דוח הבוחן</h1><div class="res ${pass?'pass':'fail'}">${pass?'עברת':'לא עברת'}</div><p>${st.parked?'החנייה הושלמה. ':''}${n.l} קלות · ${n.h} חמורות${n.x?' · הטסט נעצר':''}</p>
+function finish(){if(st.done)return;st.done=true;st.run=false;const n={l:0,h:0,x:0};st.errs.forEach(e=>n[e.sev]++);const pass=!n.x&&!n.h&&n.l<=2&&(PARK?!!st.parked:!!st.lessonDone);
+  const sv=store.get(),r=sv[MODE]||{n:0,pass:0};r.n++;if(pass){r.pass++;r.best=r.best==null?n.l:Math.min(r.best,n.l)}sv[MODE]=r;store.set(sv);
+  $('endCard').innerHTML=`<h1>${MODE==='test'?'דוח הבוחן':LES[MODE][0]}</h1><div class="res ${pass?'pass':'fail'}">${pass?'עברת':'לא עברת'}</div><p>${st.parked?'החנייה הושלמה. ':''}${n.l} קלות · ${n.h} חמורות${n.x?' · הנסיעה נעצרה':''}</p>
   ${st.errs.length?st.errs.map(e=>`<div class="e"><b class="${e.sev}">${SEV[e.sev]}</b>${e.txt}</div>`).join(''):'<p>נסיעה נקייה.</p>'}
-  <button class="btn" id="again">נסיעה חדשה</button><p class="note">בסקיצה: טעות חמורה אחת או עצירת טסט = כישלון.</p>`;
+  <button class="btn" id="again">נסיעה חדשה</button><a class="btn alt" href="?">לתפריט</a><p class="note">עוברים עם עד 2 טעויות קלות, בלי טעות חמורה ובלי עצירת טסט.</p>`;
   $('end').hidden=false;$('again').onclick=()=>location.reload();try{speechSynthesis.cancel()}catch(e){}}
 // ---------- render
 function render(){
@@ -431,9 +468,13 @@ function fit(){const vv=window.visualViewport,w=Math.round(vv?vv.width:innerWidt
 ['resize','orientationchange'].forEach(t=>addEventListener(t,()=>{if(t==='orientationchange')g0=null;fit();setTimeout(fit,300);setTimeout(fit,900)}));visualViewport?.addEventListener('resize',fit);visualViewport?.addEventListener('scroll',fit);fit();
 $('go').onclick=async()=>{try{if(typeof DeviceOrientationEvent!=='undefined'&&DeviceOrientationEvent.requestPermission)await DeviceOrientationEvent.requestPermission()}catch(e){}
   addEventListener('deviceorientation',onOri);try{document.documentElement.requestFullscreen?.()?.then(()=>screen.orientation?.lock?.('landscape')).catch(()=>{})}catch(e){}
-  assist=$('asOn').checked;$('assist').textContent=assist?'עזרה בנהיגה פועלת':'';$('start').hidden=true;st.run=true;prev=performance.now()};
-$('instr').textContent='מוכן?';document.querySelectorAll('#modes a').forEach(a=>a.classList.toggle('on',a.dataset.m===MODE));
-window.__sim={MODE,rings,ringRem,lanesAt,park,PG,PS,PT,ego,inp,st,keys,step,finish,segs,onc,crosses,peds,scoots,dads,trucks,lightState};
+  assist=$('asOn').checked;{const sv=store.get();sv.assist=assist;store.set(sv)}$('assist').textContent=assist?'עזרה בנהיגה פועלת':'';$('start').hidden=true;st.run=true;prev=performance.now()};
+$('instr').textContent=HOME?'':'מוכן?';$('quit').addEventListener('pointerdown',e=>{e.preventDefault();location.href='?'});
+{const sv=store.get();if(sv.assist===false)$('asOn').checked=false;
+  if(HOME){$('hud').style.visibility='hidden';$('home').hidden=false;
+    $('tiles').innerHTML=Object.entries(LES).map(([k,[t,d]])=>{const r=sv[k];const chip=!r?'':r.pass?`<i class="ok">עברת ${r.pass}/${r.n}</i>`:`<i class="no">${r.n} ניסיונות</i>`;return `<a class="tile${k==='test'?' main':''}" href="?m=${k}"><b>${t}</b><span>${d}</span>${chip}</a>`}).join('')}
+  else{$('start').hidden=false;$('lsT').textContent=LES[MODE][0];$('lsD').textContent=LES[MODE][1]}}
+window.__sim={MODE,HOME,store,rings,ringRem,lanesAt,park,PG,PS,PT,ego,inp,st,keys,step,finish,segs,onc,crosses,peds,scoots,dads,trucks,lightState};
 requestAnimationFrame(loop);
 }
 </script>

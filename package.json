@@ -1,0 +1,17 @@
+{
+  "name": "testi",
+  "version": "0.1.0",
+  "private": true,
+  "description": "טסטי: תרגול הטסט המעשי בתלת מימד",
+  "scripts": {
+    "android": "cap add android && cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.0.0",
+    "@capacitor/core": "^9.0.0",
+    "@capacitor/ios": "^9.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.0.0"
+  }
+}
