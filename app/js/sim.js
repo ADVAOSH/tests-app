@@ -62,7 +62,7 @@ export function createDrive(cfg, hooks = {}) {
   const limitAt = g => g.limit;
   // הפתעות: מחלקים אירועים למקומות פנויים לאורך המסלול
   const pool = shuffle([...(cfg.events || [])]);
-  const okEvent = (t, g, s) => t === 'cyc' ? (!g.wide && g.pk == null && s < g.len - 90) : t === 'pull' ? (!g.wide && !two(g, s)) : true;
+  const okEvent = (t, g, s) => t === 'cyc' ? (!g.wide && g.pk == null && s < g.len - 90) : t === 'pull' ? (!g.wide && !two(g, s)) : t === 'dad' ? !(g.pk != null && s > g.len - 115) : true;
   segs.forEach((g, i) => {
     const stat = g.feats[0]; let slots = [];
     if (g === PG || g.mg) slots = [];
@@ -330,7 +330,7 @@ export function createDrive(cfg, hooks = {}) {
     if (g.jt === 'rb') { const A = armFrame(g, { L: -1, S: 0, R: 1 }[k]); pts = [W(g, g.len - RW - 2, o.d)]; let ph = g.hd + Math.PI - .45; const end = g.hd + RTURN[k] + .45; while (angDiff(ph, end) > 0 || pts.length < 3) { pts.push([g.c[0] + RR * Math.sin(ph), g.c[1] - RR * Math.cos(ph)]); ph -= .18; if (pts.length > 60) break } for (let q = RW + 2; q < 130; q += 3) pts.push(W(A, q, 1.8)) }
     else pts = turnPath(g, k === 'L' ? -1 : 1, o.d, 1.8, 130).filter((p, i, a) => { const [s] = loc(g, p[0], p[1]); return s > o.s });
     o.path = pts; o.pi = 0; o.nextG = k === g.turn ? segs[g.i + 1] : null; const [x, z] = pos(o); o.g = IDF; o.s = -z; o.d = x; o.ho = g.hd; return true }
-  function followPath(o, dt) { let move = o.v * dt; while (move > 0 && o.pi < o.path.length) { const p = o.path[o.pi], dx = p[0] - o.d, dz = p[1] + o.s, L = Math.hypot(dx, dz); if (L < .01) { o.pi++; continue } const k = Math.min(1, move / L); o.d += dx * k; o.s -= dz * k; const th = Math.atan2(dx, -dz); o.ho += angDiff(th, o.ho) * Math.min(1, dt * 6); if (k >= 1) o.pi++; move -= L * k }
+  function followPath(o, dt) { let move = o.v * dt; while (move > 1e-4 && o.pi < o.path.length) { const p = o.path[o.pi], dx = p[0] - o.d, dz = p[1] + o.s, L = Math.hypot(dx, dz); if (L < .01) { o.pi++; continue } const k = Math.min(1, move / L); o.d += dx * k; o.s -= dz * k; const th = Math.atan2(dx, -dz); o.ho += angDiff(th, o.ho) * Math.min(1, dt * 6); if (k >= 1) o.pi++; move -= L * k }
     if (o.nextG) { const n = o.nextG, [ns, nd] = loc(n, o.d, -o.s); if (ns > n.j0 + 14 && Math.abs(angDiff(o.ho, n.hd)) < .25) { o.g = n; o.s = ns; o.d = nd; o.ho = 0; o.path = null; o.nextG = null; o.thru = false; o.state = 'run'; return } }
     if (o.pi >= o.path.length || Math.hypot(o.d - ego.x, -o.s - ego.z) > 170) { o.on = false; o.m.visible = false } }
 
@@ -534,18 +534,20 @@ export function createDrive(cfg, hooks = {}) {
     for (const b of balls) if (b.g === G && b.s > ego.s - 2 && b.state === 'roll' && b.t < 7) { v = Math.min(v, 12); if (b.kd > -2.4 && b.t > 1) stopFor(b.s - 5) }
     // עקיפה ומעבר נתיב
     const Ls = lanesAt(G, ego.s), all = [...dads, ...leads, ...cycs].filter(o => o.on && o.g === G);
+    for (const o of leads) if (o.on && o.path) { const [ls, ld] = loc(G, o.d, -o.s); if (ls > ego.s && ls - ego.s < 70 && Math.abs(ld) < 8) all.push({ s: ls, d: ego.d, v: o.v, len: o.len, kind: o.kind, state: 'run' }) }
     const blk = all.filter(o => o.s > ego.s - 8 && o.d < 5.6).sort((a, b) => a.s - b.s)[0];
     if (G.jt === 'rb' && (G.inRing || ego.s > G.len - RW - 8)) v = Math.min(v, 22);
     for (const o of leads) if (o.on && o.g === G && o.s > ego.s && (o.state === 'sig' || (o.state === 'out' && o.d > nearest(Ls, Math.min(o.d, 4.3)) + .5)) && o.s - ego.s < 60 && !(Ls.length === 2 && ego.d < 2.85 && o.d > 3.6)) stopFor(o.s - o.len / 2 - 17);
-    if (bs.ch) { const c = bs.ch; c.t += dt; inp.sig = c.dir; if (c.t < 1) keys[c.dir < 0 ? 'KeyZ' : 'KeyC'] = 1; if (!c.done && c.t > 1.1) { st.tgt = c.want; st.opp = false; c.done = 1 } if (c.done && (Math.abs(ego.d - c.want) < .5 || c.t > 6)) { bs.ch = null; if (!(G.jt && ego.s > G.len - 62)) inp.sig = 0 } }
+    if (bs.ch) { const c = bs.ch; c.t += dt; inp.sig = c.dir; if (c.t < 1) keys[c.dir < 0 ? 'KeyZ' : 'KeyC'] = 1; if (!c.done && c.t > (G.pk != null && ego.s > G.len - 110 ? .45 : 1.1)) { st.tgt = c.want; st.opp = false; c.done = 1 } if (c.done && (Math.abs(ego.d - c.want) < .5 || c.t > 6)) { bs.ch = null; if (!(G.jt && ego.s > G.len - 62)) inp.sig = 0 } }
     else if (Ls.length === 2 && !bs.ov) { let want = 4.3; if (G.pk != null && ego.s > G.len - 110) want = G.mv[1].includes(G.turn) ? 4.3 : 1.45; else if (G.jt && G.turn === 'L' && G.pk == null && ego.s > G.len - 90) want = 1.45; if (G.mg && ego.s < G.mg + 5) want = 1.45;
       if (blk && blk.d > 3 && (blk.kind === 'dad' || blk.v < 1) && blk.state !== 'sig' && blk.s - ego.s < 60 && !(G.pk != null && ego.s > G.len - 110)) want = 1.45;
       const cur = ego.d > 2.85 ? 4.3 : 1.45, occ = all.some(o => (want > 3 ? o.d > 3 : o.d < 3) && o.s - ego.s > -14 && o.s - ego.s < 55);
-      if (want !== cur && !occ && !(G.pk != null && ego.s > G.len - 50) && (G.mg ? lanesAt(G, ego.s + 3).length === 2 : ego.s > G.j0 + 22 && lanesAt(G, ego.s + 25).length === 2)) bs.ch = { dir: want < cur ? -1 : 1, want, t: 0 } }
+      if (want !== cur && !occ && !(G.pk != null && ego.s > G.len - 54) && (G.mg ? lanesAt(G, ego.s + 3).length === 2 : ego.s > G.j0 + 22 && lanesAt(G, ego.s + 25).length === 2)) bs.ch = { dir: want < cur ? -1 : 1, want, t: 0 } }
     else if (blk && blk.kind === 'dad' && !bs.ov && blk.s - ego.s < 30 && blk.s > ego.s) { v = Math.min(v, 14); const clear = !onc.some(o => o.on && o.s > ego.s - 6 && o.s - ego.s < 125) && !solid(G, ego.s) && !solid(G, ego.s + 12); if (clear) bs.ov = { o: blk, t: 0, ph: 0 }; else stopFor(blk.s - 11) }
-    if (blk && !bs.ov && Math.abs(blk.d - ego.d) < 1.9 && blk.s > ego.s) { const gap = blk.s - ego.s - blk.len / 2 - 2.1, away = st.tgt != null && Math.abs(st.tgt - blk.d) > 2; if (gap < 9 + ego.v * 1.2) v = Math.min(v, away ? (gap < 5 ? 5 : 14) : Math.max(0, blk.v * 3.6 - (gap < 6 ? 12 : 2))); if (gap < (away ? 1.2 : 4)) stopFor(ego.s + 2.1) }
+    const fr = all.filter(o => o.s > ego.s && Math.abs(o.d - ego.d) < 1.9).sort((a, b) => a.s - b.s)[0];
+    if (fr && !bs.ov) { const blk = fr, gap = blk.s - ego.s - blk.len / 2 - 2.1, aim = st.tgt != null ? st.tgt : nearest(Ls, Math.max(ego.d, .5)), away = Math.abs(aim - blk.d) > 2; if (gap < 9 + ego.v * 1.2) v = Math.min(v, away ? (gap < 5 ? 5 : 14) : Math.max(0, blk.v * 3.6 - (gap < 6 ? 12 : 2))); if (gap < (away ? 1.2 : 4)) stopFor(ego.s + 2.1) }
     if (bs.ov) { const o = bs.ov; o.t += dt; if (o.ph === 0) { inp.sig = -1; keys.KeyZ = 1; v = Math.min(v, 12); if (o.t > .9) { laneShift(-1); o.ph = 1 } }
-      else if (o.ph === 1) { v = 34; if (ego.s > o.o.s + 9) { const nx = dads.find(d => d.on && d.g === G && d !== o.o && d.s > o.o.s && d.s - o.o.s < 62); if (nx) o.o = nx; else { o.ph = 2; o.t = 0 } } } else if (o.ph === 2) { inp.sig = 1; keys.KeyC = 1; v = 30; if (o.t > .9) { laneShift(1); o.ph = 3 } } else if (ego.d > 1.2) { bs.ov = null; inp.sig = 0 } }
+      else if (o.ph === 1) { v = 34; if (ego.s > o.o.s + 9) { const nx = all.find(d => d !== o.o && d.d > 0 && d.s > o.o.s && d.s > ego.s - 12 && d.s - ego.s < 34); if (nx) o.o = nx; else { o.ph = 2; o.t = 0 } } } else if (o.ph === 2) { inp.sig = 1; keys.KeyC = 1; v = 30; if (o.t > .9) { laneShift(1); o.ph = 3 } } else { inp.sig = 1; if (ego.d > 1.2) { bs.ov = null; inp.sig = 0 } } }
     if (G === PG && PARK && ego.s > PS - 50) v = Math.min(v, 15);
     const dStop = stopAt - front, vStop = dStop < 60 ? Math.sqrt(Math.max(0, 2 * 3.2 * (dStop - .4))) * 3.6 : 999; v = Math.min(v, vStop);
     inp.gas = kmh < v - 1 ? 1 : 0; inp.brake = kmh > v + 2 || (dStop < .6) ? 1 : 0 }
