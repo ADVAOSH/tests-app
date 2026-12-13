@@ -49,7 +49,7 @@ export function createDrive(cfg, hooks = {}) {
       const A = ['L', 'S', 'R'].filter(k => g.arms[k] && !g.arms[k].noentry);
       g.mv = A.length === 3 ? pick([[['L'], ['S', 'R']], [['L', 'S'], ['R']], [['L', 'S'], ['S', 'R']]])
         : A.length === 2 ? (A.includes('L') && A.includes('R') ? [['L'], ['R']] : A.includes('L') ? pick([[['L'], ['S']], [['L', 'S'], ['S']]]) : pick([[['S'], ['R']], [['S'], ['S', 'R']]])) : null;
-      if (g.mv) g.pk = g.len - 60;
+      if (g.mv) g.pk = g.len - 85;
     }
   });
   segs.forEach((g, i) => { const n = segs[i + 1]; if (g.pk != null && g.turn === 'S' && g.mv[1].includes('S') && n && !n.wide && n !== PG) { n.wide = true; n.mg = n.j0 + 45 } });
@@ -157,7 +157,7 @@ export function createDrive(cfg, hooks = {}) {
       if (!g.wide) for (let s = a + 2; s < b; s += 3) if (!(sx > 0 && two(g, s)) && !lot(g, s, sx)) C.gb(g, s, sx * 3.6, .011, .1, .02, 1.4, COL.white);
     }
     for (const [r0, r1, v] of runs(a, b, 1.5, s => solid(g, s))) { if (v) C.gb(g, (r0 + r1) / 2, 0, .011, .14, .02, r1 - r0, COL.white); else for (let s = r0; s < r1 - 2; s += 6) C.gb(g, s + 1.5, 0, .011, .14, .02, 3, COL.white) }
-    for (const [r0, r1, v] of runs(a, b, 1.5, s => !two(g, s) || (g.mg && s > g.mg - 1) ? 0 : g.pk != null && s > g.len - 30 ? 2 : 1)) { if (v === 2) C.gb(g, (r0 + r1) / 2, 2.85, .011, .13, .02, r1 - r0, COL.white); else if (v === 1) for (let s = r0; s < r1 - 2; s += 4.5) C.gb(g, s + 1.5, 2.85, .011, .13, .02, 3, COL.white) }
+    for (const [r0, r1, v] of runs(a, b, 1.5, s => !two(g, s) || (g.mg && s > g.mg - 1) ? 0 : g.pk != null && s > g.len - 25 ? 2 : 1)) { if (v === 2) C.gb(g, (r0 + r1) / 2, 2.85, .011, .13, .02, r1 - r0, COL.white); else if (v === 1) for (let s = r0; s < r1 - 2; s += 4.5) C.gb(g, s + 1.5, 2.85, .011, .13, .02, 3, COL.white) }
     // תשתית קבועה: מעבר חצייה, פס האטה, תחנת אוטובוס
     for (const f of g.feats) {
       if (f.t === 'cw') for (let i = 0; i < 7; i++) C.gb(g, f.s, -4.8 + i * 1.6, .012, .9, .03, 3.6, COL.white);
@@ -222,7 +222,7 @@ export function createDrive(cfg, hooks = {}) {
     if (g.mg) { sign('merge', g, Math.max(g.mg - 45, g.j0 + 4), 6.2); for (let k = 0; k < 6; k++) { const [x, z] = W(g, g.mg + 1 + k * 2.2, 3.2 + k * .45); box(.25, .03, 2.2, COL.white, x, .012, z, S, -g.hd) } }
     if (!g.jt) return;
     const n = segs[i + 1]; sign(nameTex(n.edge.name), g, g.len + g.jw + 1.4, (g.turn === 'L' ? -1 : 1) * (g.jw + 1.4), 1.5, .38, 2.9);
-    if (g.pk != null) { sign(laneSign(g.mv), g, g.pk, 6.4, 1.3, .86); g.mv.forEach((set, k) => { for (const ss of [g.len - 16, g.len - 40]) { const m = new T.Mesh(new T.PlaneGeometry(1.6, 4), new T.MeshBasicMaterial({ map: roadArrow(set.join('')), transparent: true, depthWrite: false })); const [x, z] = W(g, ss, k ? 4.3 : 1.45); m.position.set(x, .025, z); m.rotation.set(-Math.PI / 2, -g.hd, 0, 'YXZ'); S.add(m) } }) }
+    if (g.pk != null) { sign(laneSign(g.mv), g, g.pk, 6.4, 1.3, .86); g.mv.forEach((set, k) => { for (const ss of [g.len - 16, g.len - 40, g.len - 66]) { const m = new T.Mesh(new T.PlaneGeometry(1.6, 4), new T.MeshBasicMaterial({ map: roadArrow(set.join('')), transparent: true, depthWrite: false })); const [x, z] = W(g, ss, k ? 4.3 : 1.45); m.position.set(x, .025, z); m.rotation.set(-Math.PI / 2, -g.hd, 0, 'YXZ'); S.add(m) } }) }
     const stopLine = () => { const [x, z] = W(g, g.line, g.pk != null ? 2.85 : 1.8); box(g.pk != null ? 5.6 : 3.4, .03, .45, COL.white, x, .012, z, S, -g.hd) };
     if (g.jt === 'rb') { sign('yield', g, g.line, 6.2); sign('rb', g, g.line - .01, 6.2, .8, .8, 1.75); for (let d = .5; d < JW; d += 1) { const [x, z] = W(g, g.line, d); box(.5, .03, .5, COL.white, x, .012, z, S, -g.hd) }
       const fr = { ox: g.c[0], oz: g.c[1], hd: 0, dx: 0, dz: -1, rx: 1, rz: 0 }, nc = 1 + (Math.random() < .6);
@@ -436,7 +436,7 @@ export function createDrive(cfg, hooks = {}) {
       const Ls = lanesAt(G, ego.s); if (lane > 0 && Ls.length === 2) { const si = ego.d > 2.85 ? 1 : 0;
         if (st.subN === 2 && si !== st.sub) { const zz = zk + 's' + si; if (si === 0) { if (inp.sig !== -1) err('ul' + zz, 'l', 'מעבר נתיב שמאלה בלי איתות'); if (!checked('L') && !checked('C')) err('um' + zz, 'l', 'מעבר נתיב בלי מבט במראה') }
           else { if (inp.sig !== 1) err('ur' + zz, 'l', 'מעבר נתיב ימינה בלי איתות'); if (!checked('R') && !checked('C')) err('um' + zz, 'l', 'מעבר נתיב בלי מבט במראה') }
-          if (G.pk != null && ego.s > G.len - 30) err('us' + zz, 'h', 'חציית קו רצוף בין נתיבים') }
+          if (G.pk != null && ego.s > G.len - 25) err('us' + zz, 'h', 'חציית קו רצוף בין נתיבים') }
         st.sub = si; st.subN = 2 } else st.subN = 0;
       if (G.mg && ego.s > G.mg + 2 && ego.s < G.mg + 25 && ego.d > 3.4) err('mg' + ego.ci, 'h', 'לא השתלבת בנתיב השמאלי לפני שהנתיב הסתיים');
       if (lane > 0 && Ls.length === 2 && ego.d < 2.85) { const need = (G.pk != null && ego.s > G.len - 95 && G.mv[0].includes(G.turn)) || (G.jt && G.turn === 'L' && ego.s > G.len - 95) || (G.mg && ego.s > G.mg - 55) || slow.some(o => o.on && o.g === G && o.d > 3 && o.s - ego.s > -14 && o.s - ego.s < 70) || G.feats.some(f => f.t === 'bus' && f.s - ego.s > -10 && f.s - ego.s < 60) || ego.s < G.j0 + 18;
@@ -535,19 +535,19 @@ export function createDrive(cfg, hooks = {}) {
     // עקיפה ומעבר נתיב
     const Ls = lanesAt(G, ego.s), all = [...dads, ...leads, ...cycs].filter(o => o.on && o.g === G);
     for (const o of leads) if (o.on && o.path) { const [ls, ld] = loc(G, o.d, -o.s); if (ls > ego.s && ls - ego.s < 70 && Math.abs(ld) < 8) all.push({ s: ls, d: ego.d, v: o.v, len: o.len, kind: o.kind, state: 'run' }) }
-    const blk = all.filter(o => o.s > ego.s - 8 && o.d < 5.6).sort((a, b) => a.s - b.s)[0];
+    const blk = all.filter(o => o.s > ego.s - (o.v > 1 ? 0 : 8) && o.d < 5.6).sort((a, b) => a.s - b.s)[0];
     if (G.jt === 'rb' && (G.inRing || ego.s > G.len - RW - 8)) v = Math.min(v, 22);
     for (const o of leads) if (o.on && o.g === G && o.s > ego.s && (o.state === 'sig' || (o.state === 'out' && o.d > nearest(Ls, Math.min(o.d, 4.3)) + .5)) && o.s - ego.s < 60 && !(Ls.length === 2 && ego.d < 2.85 && o.d > 3.6)) stopFor(o.s - o.len / 2 - 17);
     if (bs.ch) { const c = bs.ch; c.t += dt; inp.sig = c.dir; if (c.t < 1) keys[c.dir < 0 ? 'KeyZ' : 'KeyC'] = 1; if (!c.done && c.t > (G.pk != null && ego.s > G.len - 110 ? .45 : 1.1)) { st.tgt = c.want; st.opp = false; c.done = 1 } if (c.done && (Math.abs(ego.d - c.want) < .5 || c.t > 6)) { bs.ch = null; if (!(G.jt && ego.s > G.len - 62)) inp.sig = 0 } }
     else if (Ls.length === 2 && !bs.ov) { let want = 4.3; if (G.pk != null && ego.s > G.len - 110) want = G.mv[1].includes(G.turn) ? 4.3 : 1.45; else if (G.jt && G.turn === 'L' && G.pk == null && ego.s > G.len - 90) want = 1.45; if (G.mg && ego.s < G.mg + 5) want = 1.45;
       if (blk && blk.d > 3 && (blk.kind === 'dad' || blk.v < 1) && blk.state !== 'sig' && blk.s - ego.s < 60 && !(G.pk != null && ego.s > G.len - 110)) want = 1.45;
       const cur = ego.d > 2.85 ? 4.3 : 1.45, occ = all.some(o => (want > 3 ? o.d > 3 : o.d < 3) && o.s - ego.s > -14 && o.s - ego.s < 55);
-      if (want !== cur && !occ && !(G.pk != null && ego.s > G.len - 54) && (G.mg ? lanesAt(G, ego.s + 3).length === 2 : ego.s > G.j0 + 22 && lanesAt(G, ego.s + 25).length === 2)) bs.ch = { dir: want < cur ? -1 : 1, want, t: 0 } }
+      if (want !== cur && !occ && !(G.pk != null && ego.s > G.len - 48) && (G.mg ? lanesAt(G, ego.s + 3).length === 2 : ego.s > G.j0 + 22 && lanesAt(G, ego.s + 25).length === 2)) bs.ch = { dir: want < cur ? -1 : 1, want, t: 0 } }
     else if (blk && blk.kind === 'dad' && !bs.ov && blk.s - ego.s < 30 && blk.s > ego.s) { v = Math.min(v, 14); const clear = !onc.some(o => o.on && o.s > ego.s - 6 && o.s - ego.s < 125) && !solid(G, ego.s) && !solid(G, ego.s + 12); if (clear) bs.ov = { o: blk, t: 0, ph: 0 }; else stopFor(blk.s - 11) }
     const fr = all.filter(o => o.s > ego.s && Math.abs(o.d - ego.d) < 1.9).sort((a, b) => a.s - b.s)[0];
     if (fr && !bs.ov) { const blk = fr, gap = blk.s - ego.s - blk.len / 2 - 2.1, aim = st.tgt != null ? st.tgt : nearest(Ls, Math.max(ego.d, .5)), away = Math.abs(aim - blk.d) > 2; if (gap < 9 + ego.v * 1.2) v = Math.min(v, away ? (gap < 5 ? 5 : 14) : Math.max(0, blk.v * 3.6 - (gap < 6 ? 12 : 2))); if (gap < (away ? 1.2 : 4)) stopFor(ego.s + 2.1) }
     if (bs.ov) { const o = bs.ov; o.t += dt; if (o.ph === 0) { inp.sig = -1; keys.KeyZ = 1; v = Math.min(v, 12); if (o.t > .9) { laneShift(-1); o.ph = 1 } }
-      else if (o.ph === 1) { v = 34; if (ego.s > o.o.s + 9) { const nx = all.find(d => d !== o.o && d.d > 0 && d.s > o.o.s && d.s > ego.s - 12 && d.s - ego.s < 34); if (nx) o.o = nx; else { o.ph = 2; o.t = 0 } } } else if (o.ph === 2) { inp.sig = 1; keys.KeyC = 1; v = 30; if (o.t > .9) { laneShift(1); o.ph = 3 } } else { inp.sig = 1; if (ego.d > 1.2) { bs.ov = null; inp.sig = 0 } } }
+      else if (o.ph === 1) { v = 34; if (ego.s > o.o.s + o.o.len / 2 + 7) { const rt = all.filter(d => d !== o.o && d.d > 0 && d.d < 4 && d.s > ego.s - 11), nx = rt.find(d => !(d.v > 1) && d.s - ego.s < 38), mv = rt.find(d => d.v > 1 && d.s - ego.s < 17); if (nx) o.o = nx; else if (mv) v = Math.max(8, mv.v * 3.6 - 10); else { o.ph = 2; o.t = 0 } } } else if (o.ph === 2) { inp.sig = 1; keys.KeyC = 1; v = 30; if (o.t > .9) { laneShift(1); o.ph = 3 } } else { inp.sig = 1; if (ego.d > 1.2) { bs.ov = null; inp.sig = 0 } } }
     if (G === PG && PARK && ego.s > PS - 50) v = Math.min(v, 15);
     const dStop = stopAt - front, vStop = dStop < 60 ? Math.sqrt(Math.max(0, 2 * 3.2 * (dStop - .4))) * 3.6 : 999; v = Math.min(v, vStop);
     inp.gas = kmh < v - 1 ? 1 : 0; inp.brake = kmh > v + 2 || (dStop < .6) ? 1 : 0 }
