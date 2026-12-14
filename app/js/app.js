@@ -76,7 +76,7 @@ function drawHome() {
 $('btnGo').onclick = () => { const nx = nextLesson(); nx ? openLesson(nx.id) : openTest() };
 $('btnTest').onclick = () => openTest();
 $('btnProgress').onclick = () => show('progress');
-$('btnSettings').onclick = () => { $('setDate').value = store.d.testDate || ''; $('setAssist').checked = store.d.assist; $('setVoice').checked = store.d.voice; $('setGyro').checked = store.d.gyro; $('resetAsk').hidden = true; show('settings') };
+$('btnSettings').onclick = () => { $('setDate').value = store.d.testDate || ''; $('setAssist').checked = store.d.assist; $('setVoice').checked = store.d.voice; $('setGyro').checked = store.d.gyro; $('setBig').checked = !!store.d.big; $('resetAsk').hidden = true; show('settings') };
 
 // ---------- שיעור
 function openLesson(id) { state.lesson = L(id); $('lAssist').checked = store.d.assist; show('lesson') }
@@ -176,8 +176,13 @@ $('factList').innerHTML = FACTS.map(([t, x]) => `<li><b>${t}</b><span>${x}</span
 // ---------- הגדרות ופתיחה
 $('setDate').onchange = e => { store.d.testDate = e.target.value || null; store.save() };
 for (const [id, k] of [['setAssist', 'assist'], ['setVoice', 'voice'], ['setGyro', 'gyro']]) $(id).onchange = e => { store.d[k] = e.target.checked; store.save() };
+const applyBig = () => document.body.classList.toggle('bigtxt', !!store.d.big); applyBig();
+$('setBig').onchange = e => { store.d.big = e.target.checked; store.save(); applyBig() };
+// עזרה תוך כדי נסיעה: עוצר את הסימולציה ומציג שוב את "איך נוהגים"
+$('help').onclick = () => { if (!state.drive || !$('howto').hidden) return; state.drive.pause(true); $('howto').hidden = false; $('btnHowGo').onclick = () => { $('howto').hidden = true; state.drive && state.drive.pause(false) } };
+$('btnHow2').onclick = () => { store.d.seenHow = 0; store.save(); $('btnHow2').textContent = 'איך נוהגים: יוצג בתחילת הנסיעה הבאה' };
 $('btnReset').onclick = () => { $('resetAsk').hidden = false }; $('btnResetNo').onclick = () => { $('resetAsk').hidden = true };
-$('btnResetYes').onclick = () => { const keep = { testDate: store.d.testDate, onboarded: 1 }; try { localStorage.removeItem(KEY) } catch (e) { } store.load(); Object.assign(store.d, keep); store.save(); show('home') };
+$('btnResetYes').onclick = () => { const keep = { onboarded: 1 }; try { localStorage.removeItem(KEY) } catch (e) { } store.load(); Object.assign(store.d, keep); store.save(); show('home') };
 $('btnStart').onclick = () => { store.d.onboarded = 1; store.d.testDate = $('obDate').value || null; store.save(); show('home') };
 
 (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(() => show(store.d.onboarded ? 'home' : 'onboard'));

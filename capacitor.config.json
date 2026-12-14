@@ -2,6 +2,16 @@
   "appId": "app.testi.drive",
   "appName": "טסטי",
   "webDir": "app",
-  "android": { "backgroundColor": "#F7F1E3" },
-  "ios": { "backgroundColor": "#F7F1E3" }
+  "android": {
+    "backgroundColor": "#F7F1E3",
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false
+  },
+  "ios": {
+    "backgroundColor": "#F7F1E3"
+  },
+  "server": {
+    "androidScheme": "https",
+    "cleartext": false
+  }
 }

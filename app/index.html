@@ -8,6 +8,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="img/icon-32.png">
 <link rel="apple-touch-icon" href="img/icon-180.png">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-GqsWfEjHm73zbHa7lGbVXfv95jxypKuCtjd6kntjIRA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#EFE6CF">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -20,7 +22,7 @@
   <div class="mapwrap" id="homeMap"></div>
   <img class="logo" src="img/testi-logo-plate.svg" alt="טסטי">
   <button class="circ tl" id="btnSettings" aria-label="הגדרות"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M18.5 5.5l-1.8 1.8M7.3 16.7l-1.8 1.8"/></svg></button>
-  <button class="chip" id="btnProgress"><i></i><span id="pctTxt"></span></button>
+  <button class="chip" id="btnProgress" aria-label="המפה שלי: ההתקדמות"><i></i><span id="pctTxt"></span></button>
   <div class="sheet" id="homeSheet">
     <div class="grab"></div>
     <div class="row between"><span class="kick" id="hKick">היעד הבא</span><span class="kick ink" id="hDays"></span></div>
@@ -43,7 +45,7 @@
     <span class="kick" id="lKick"></span>
     <h1 class="big" id="lTitle"></h1>
     <ol class="rules" id="lRules"></ol>
-    <label class="toggle"><span><b>עזר נהיגה</b> · שומר נתיב ופונה לבד</span><input type="checkbox" id="lAssist"><i></i></label>
+    <label class="toggle"><span><b>עזר נהיגה</b> · שומר נתיב. פונים ועוברים נתיב בלחיצה על ההגה</span><input type="checkbox" id="lAssist"><i></i></label>
     <div class="flex1"></div>
     <button class="pill green wide" id="btnDrive">יוצאים<svg viewBox="0 0 24 24"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg></button>
   </div>
@@ -67,34 +69,37 @@
 <section class="screen" id="drive">
   <div id="simRoot"></div>
   <div id="hud">
-    <div id="ex"><small>הבוחן אומר</small><span id="instr"></span></div>
+    <div id="ex" role="status" aria-live="polite"><small>הבוחן אומר</small><span id="instr"></span></div>
     <div id="street"></div>
-    <div id="err"></div>
+    <div id="err" role="alert"></div>
     <div id="clu"><div id="lim">50</div><div id="spd"><b id="kmh">0</b><small>קמ"ש</small></div></div>
     <button class="c hb" id="quit" aria-label="יציאה">✕</button>
+    <button class="c hb" id="help" aria-label="עזרה: איך נוהגים">?</button>
     <button class="c hb" id="rc" aria-label="מרכוז המבט"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
-    <div class="c ped" id="brake">בלם</div>
-    <div class="c ped" id="gas">גז</div>
-    <div class="c" id="gear" aria-label="הילוך"><span id="gD" class="on">D</span><span id="gR">R</span></div>
-    <div class="c st" id="stL" aria-label="הגה שמאלה"><svg viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8z"/></svg></div>
-    <div class="c st" id="stR" aria-label="הגה ימינה"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8z"/></svg></div>
-    <div class="c sig" id="sigL" aria-label="איתות שמאלה"><svg viewBox="0 0 24 24"><path d="M3 12l8-7v4h10v6H11v4z"/></svg></div>
-    <div class="c sig" id="sigR" aria-label="איתות ימינה"><svg viewBox="0 0 24 24"><path d="M21 12l-8-7v4H3v6h10v4z"/></svg></div>
-    <div class="c" id="pdone" hidden>סיימתי לחנות</div>
-    <div class="c" id="belt" hidden>חגור חגורת בטיחות</div>
+    <div class="c ped" id="brake" role="button" aria-label="בלם">בלם</div>
+    <div class="c ped" id="gas" role="button" aria-label="גז">גז</div>
+    <div class="c" id="gear" role="button" aria-label="החלפת הילוך: קדימה או רוורס"><span id="gD" class="on">D</span><span id="gR">R</span></div>
+    <div class="c st" id="stL" role="button" aria-label="הגה שמאלה"><svg viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8z"/></svg><small>הגה</small></div>
+    <div class="c st" id="stR" role="button" aria-label="הגה ימינה"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8z"/></svg><small>הגה</small></div>
+    <div class="c sig" id="sigL" role="button" aria-label="איתות שמאלה"><svg viewBox="0 0 24 24"><path d="M3 12l8-7v4h10v6H11v4z"/></svg><small>איתות</small></div>
+    <div class="c sig" id="sigR" role="button" aria-label="איתות ימינה"><svg viewBox="0 0 24 24"><path d="M21 12l-8-7v4H3v6h10v4z"/></svg><small>איתות</small></div>
+    <div class="c" id="pdone" role="button" hidden>סיימתי לחנות</div>
+    <div class="c" id="belt" role="button" hidden>חגור חגורת בטיחות</div>
     <div id="rcam" hidden><svg viewBox="0 0 160 90" preserveAspectRatio="none"><path d="M40 90 L62 40 M120 90 L98 40" stroke="#FFC917" stroke-width="2" fill="none"/><path d="M50 68h60" stroke="#E8452C" stroke-width="2"/><path d="M57 52h46" stroke="#FFC917" stroke-width="2"/><path d="M62 40h36" stroke="#23A55A" stroke-width="2"/></svg><b>מצלמה אחורית</b></div>
   </div>
   <div id="rot"><img src="img/testi-mascot-look.svg" alt=""><h2>מסובבים את הטלפון לרוחב</h2><p>הנסיעה מתחילה כשהטלפון שוכב. אם המסך לא מסתובב, מבטלים את נעילת הסיבוב.</p><button class="lnk" id="rotQuit">חזרה למפה</button></div>
   <div id="howto" hidden><div class="card scr">
     <h2>איך נוהגים</h2>
-    <ul>
-      <li><b>גז ובלם</b> בצד שמאל, ומעליהם ההילוך: D קדימה, R רוורס.</li>
-      <li><b>הגה</b>: שני העיגולים מימין. עם עזר נהיגה הרכב שומר נתיב, אבל לא פונה לבד. לפני צומת לוחצים על ההגה לצד שאליו פונים, ובלי לחיצה הרכב ממשיך ישר. בדרך, לחיצה אחת מעבירה נתיב אחד. בחניה מסובבים לבד.</li>
-      <li><b>איתות</b>: שני החצים מעל ההגה.</li>
-      <li><b>מראות</b>: מזיזים את הטלפון לצדדים או גוררים את המסך, והמבט זז. הבוחן רואה אם הסתכלת.</li>
-      <li><b>חגורה</b>: לפני שזזים לוחצים על הכפתור הצהוב "חגור חגורת בטיחות".</li>
+    <ol>
+      <li><b>חגורה</b>: לוחצים על הכפתור הצהוב "חגור חגורת בטיחות".</li>
+      <li><b>נוסעים</b>: גז ובלם בצד שמאל. מעליהם ההילוך: D קדימה, R רוורס.</li>
+      <li><b>מקשיבים לבוחן</b>: ההוראה מופיעה בכחול למעלה, ובשיעורים הוא גם מסביר מה לעשות.</li>
+      <li><b>איתות</b>: שני החצים הקטנים מימין. לוחצים לפני פנייה ולפני מעבר נתיב.</li>
+      <li><b>מראות</b>: מזיזים את הטלפון לצדדים או גוררים את המסך. הבוחן רואה אם הסתכלת.</li>
+      <li><b>הגה</b>: שני העיגולים הגדולים מימין. הרכב שומר נתיב לבד, אבל לא פונה לבד: לפני צומת לוחצים לצד שאליו פונים. בדרך, לחיצה אחת מעבירה נתיב. בחניה מסובבים לבד.</li>
       <li class="kb"><b>במחשב</b>: חצים לנהיגה, Q ו-E לאיתות, Z C X למראות, R לרוורס, B לחגורה.</li>
-    </ul>
+    </ol>
+    <p class="hint">אפשר לפתוח את המסך הזה שוב בכל רגע עם כפתור ה"?" בצד שמאל.</p>
     <button class="pill green wide" id="btnHowGo">הבנתי, נוסעים</button>
   </div></div>
   <div id="loading" hidden><img src="img/testi-mascot-happy.svg" alt=""><span>בונה את השכונה…</span></div>
@@ -177,13 +182,17 @@
   <div class="page scr">
     <h1 class="big">הגדרות</h1>
     <label class="field"><span>תאריך הטסט</span><input type="date" id="setDate"></label>
-    <label class="toggle"><span><b>עזר נהיגה</b> · שומר נתיב ופונה לבד</span><input type="checkbox" id="setAssist"><i></i></label>
+    <label class="toggle"><span><b>עזר נהיגה</b> · שומר נתיב. פונים ועוברים נתיב בלחיצה על ההגה</span><input type="checkbox" id="setAssist"><i></i></label>
     <label class="toggle"><span><b>קול הבוחן</b> · מקריא את ההוראות</span><input type="checkbox" id="setVoice"><i></i></label>
     <label class="toggle"><span><b>מבט בהזזת הטלפון</b> · למראות ולשטח המת</span><input type="checkbox" id="setGyro"><i></i></label>
+    <label class="toggle"><span><b>טקסט גדול</b> · מגדיל את הכתב במסכים ובהוראות הבוחן</span><input type="checkbox" id="setBig"><i></i></label>
+    <button class="lnk" id="btnHow2">איך נוהגים</button>
     <button class="lnk" id="btnRules2">כל חוקי הטסט</button>
     <button class="lnk" id="btnFacts2">מה קורה בטסט האמיתי</button>
-    <button class="lnk dangr" id="btnReset">איפוס ההתקדמות</button>
-    <div id="resetAsk" hidden class="ask"><span>למחוק את כל ההתקדמות?</span><button class="pill ink sm" id="btnResetYes">למחוק</button><button class="lnk" id="btnResetNo">ביטול</button></div>
+    <a class="lnk" href="privacy.html">פרטיות / Privacy</a>
+    <button class="lnk dangr" id="btnReset">מחיקת כל הנתונים שלי</button>
+    <div id="resetAsk" hidden class="ask"><span>למחוק מהמכשיר את ההתקדמות, הטעויות ותאריך הטסט? אי אפשר לשחזר.</span><button class="pill ink sm" id="btnResetYes">למחוק</button><button class="lnk" id="btnResetNo">ביטול</button></div>
+    <p class="muted small">טסטי לא אוספת מידע ולא שולחת שום דבר לשרת. ההתקדמות נשמרת רק במכשיר הזה.</p>
     <p class="muted small">טסטי היא אפליקציית תרגול. היא לא קשורה למשרד התחבורה ולא מחליפה שיעורי נהיגה. את חוקי הבוחן עדיין צריך לאשר מול מורה נהיגה מוסמך.</p>
   </div>
 </section>
@@ -195,6 +204,7 @@
     <h1 class="huge inkc">היי,<br>אני טסטי.</h1>
     <p>נוסעים יחד בשכונה עד שהטסט כבר לא מפחיד. כל רחוב שעוברים בלי טעות נצבע בירוק.</p>
     <label class="field onGreen"><span>מתי הטסט שלך? (לא חובה)</span><input type="date" id="obDate"></label>
+    <p class="obNote">הכול נשמר רק במכשיר שלך. <a href="privacy.html">פרטיות</a></p>
     <button class="pill ink wide" id="btnStart">למפה<span class="dot"><svg viewBox="0 0 24 24"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg></span></button>
   </div>
 </section>

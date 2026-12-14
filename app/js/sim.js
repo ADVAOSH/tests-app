@@ -594,7 +594,8 @@ export function createDrive(cfg, hooks = {}) {
   $('gD').classList.add('on'); $('gR').classList.remove('on'); $('instr').textContent = 'מוכן?'; $('err').classList.remove('on'); fit(); render();
   raf = requestAnimationFrame(loop);
   const api = {
-    start() { st.run = true; $('belt').hidden = st.belt; prev = performance.now(); fit() },
+    start() { st.run = true; st.started = true; $('belt').hidden = st.belt; prev = performance.now(); fit() },
+    pause(b) { if (st.done || !st.started) return; st.run = !b; if (b) { inp.gas = 0; inp.brake = 0 } else prev = performance.now() },
     setAssist(v) { assist = v },
     dispose() { if (disposed) return; disposed = true; $('belt').hidden = true; cancelAnimationFrame(raf); ac.abort(); clearTimeout(flash.tm); try { speechSynthesis.cancel() } catch (e) { }
       S.traverse(o => { if (o.geometry && o.geometry !== UB) o.geometry.dispose(); const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach(x => { if (x.map) x.map.dispose(); x.dispose() }) }); UB.dispose();
