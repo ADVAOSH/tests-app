@@ -81,6 +81,7 @@
     <div class="c sig" id="sigL" aria-label="איתות שמאלה"><svg viewBox="0 0 24 24"><path d="M3 12l8-7v4h10v6H11v4z"/></svg></div>
     <div class="c sig" id="sigR" aria-label="איתות ימינה"><svg viewBox="0 0 24 24"><path d="M21 12l-8-7v4H3v6h10v4z"/></svg></div>
     <div class="c" id="pdone" hidden>סיימתי לחנות</div>
+    <div class="c" id="belt" hidden>חגור חגורת בטיחות</div>
     <div id="rcam" hidden><svg viewBox="0 0 160 90" preserveAspectRatio="none"><path d="M40 90 L62 40 M120 90 L98 40" stroke="#FFC917" stroke-width="2" fill="none"/><path d="M50 68h60" stroke="#E8452C" stroke-width="2"/><path d="M57 52h46" stroke="#FFC917" stroke-width="2"/><path d="M62 40h36" stroke="#23A55A" stroke-width="2"/></svg><b>מצלמה אחורית</b></div>
   </div>
   <div id="rot"><img src="img/testi-mascot-look.svg" alt=""><h2>מסובבים את הטלפון לרוחב</h2><p>הנסיעה מתחילה כשהטלפון שוכב. אם המסך לא מסתובב, מבטלים את נעילת הסיבוב.</p><button class="lnk" id="rotQuit">חזרה למפה</button></div>
@@ -91,7 +92,8 @@
       <li><b>הגה</b>: שני העיגולים מימין. עם עזר נהיגה הרכב שומר נתיב ופונה לבד. לחיצה אחת על ההגה מעבירה נתיב אחד, ובחניה אתה מסובב בעצמך.</li>
       <li><b>איתות</b>: שני החצים מעל ההגה.</li>
       <li><b>מראות</b>: מזיזים את הטלפון לצדדים או גוררים את המסך, והמבט זז. הבוחן רואה אם הסתכלת.</li>
-      <li class="kb"><b>במחשב</b>: חצים לנהיגה, Q ו-E לאיתות, Z C X למראות, R לרוורס.</li>
+      <li><b>חגורה</b>: לפני שזזים לוחצים על הכפתור הצהוב "חגור חגורת בטיחות".</li>
+      <li class="kb"><b>במחשב</b>: חצים לנהיגה, Q ו-E לאיתות, Z C X למראות, R לרוורס, B לחגורה.</li>
     </ul>
     <button class="pill green wide" id="btnHowGo">הבנתי, נוסעים</button>
   </div></div>
@@ -140,7 +142,21 @@
     <ul class="weak" id="pWeak"></ul>
     <div class="flex1"></div>
     <button class="pill ink wide" id="btnWeak"></button>
+    <button class="lnk center" id="btnRules">כל חוקי הטסט</button>
     <button class="lnk center" id="btnFacts">מה קורה בטסט האמיתי</button>
+  </div>
+</section>
+
+<!-- ספר החוקים -->
+<section class="screen paper" id="rules">
+  <button class="circ tr back" data-back="progress" aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg></button>
+  <div class="page scr">
+    <span class="kick">על מה הבוחן מסתכל</span>
+    <h1 class="big">כל חוקי הטסט</h1>
+    <p class="rsum" id="ruleSum"></p>
+    <div class="rkey"><span><i class="sv l"></i>קלה: מותר עד 2</span><span><i class="sv h"></i>חמורה: אחת מכשילה</span><span><i class="sv x"></i>עצירת טסט</span></div>
+    <div id="ruleList"></div>
+    <p class="muted small">החומרה היא לפי טסטי, ולא לפי טופס רשמי. הטופס של הבוחן לא מתפרסם, ולכן כדאי לעבור על החוקים עם מורה הנהיגה.</p>
   </div>
 </section>
 
@@ -164,6 +180,7 @@
     <label class="toggle"><span><b>עזר נהיגה</b> · שומר נתיב ופונה לבד</span><input type="checkbox" id="setAssist"><i></i></label>
     <label class="toggle"><span><b>קול הבוחן</b> · מקריא את ההוראות</span><input type="checkbox" id="setVoice"><i></i></label>
     <label class="toggle"><span><b>מבט בהזזת הטלפון</b> · למראות ולשטח המת</span><input type="checkbox" id="setGyro"><i></i></label>
+    <button class="lnk" id="btnRules2">כל חוקי הטסט</button>
     <button class="lnk" id="btnFacts2">מה קורה בטסט האמיתי</button>
     <button class="lnk dangr" id="btnReset">איפוס ההתקדמות</button>
     <div id="resetAsk" hidden class="ask"><span>למחוק את כל ההתקדמות?</span><button class="pill ink sm" id="btnResetYes">למחוק</button><button class="lnk" id="btnResetNo">ביטול</button></div>

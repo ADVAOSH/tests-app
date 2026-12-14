@@ -1,6 +1,6 @@
 // מעטפת האפליקציה: מפת הבית, שיעורים, טסט, דוח, התקדמות והגדרות.
 import { NODES, EDGES, BOUNDS, mapSvg, pin, stroke, pathD, ptsD, boundsOf, nodePt, edgeBetween, describeRoute, routeLen, genRoute, MAPC } from './map.js';
-import { LESSONS, TEST, RULES, CATS, FACTS, lessonMinutes } from './content.js';
+import { LESSONS, TEST, RULES, CATS, FACTS, BOOK, lessonMinutes } from './content.js';
 
 const $ = id => document.getElementById(id);
 const KEY = 'testi2';
@@ -167,6 +167,10 @@ function drawProgress() {
     for (const [, w] of weak) s += pin('weak', w.x, w.z, '', u * .8); return s });
 }
 $('btnFacts').onclick = () => { state.factsFrom = 'progress'; show('facts') }; $('btnFacts2').onclick = () => { state.factsFrom = 'settings'; show('facts') };
+function drawRules() { const w = store.d.weak || {}, by = {}; for (const r of BOOK) (by[RULES[r[0][0]][0]] ||= []).push(r);
+  $('ruleSum').textContent = `${BOOK.length} חוקים שהבוחן של טסטי בודק בכל נסיעה, לפי הסעיפים של טופס הבוחן. עוברים עם עד 2 טעויות קלות, בלי חמורה ובלי עצירת טסט.`;
+  $('ruleList').innerHTML = Object.keys(CATS).filter(c => by[c]).map(c => `<h2>${CATS[c]}</h2><ul>` + by[c].map(([ks, t, sv]) => { const n = ks.reduce((a, k) => a + ((w[k] && w[k].n) || 0), 0); return `<li><i class="sv ${sv}"></i><div><b>${t}</b><span class="t">${RULES[ks[0]][1]}</span>${n ? `<small>קרה לך ${n === 1 ? 'פעם אחת' : n + ' פעמים'}</small>` : ''}</div></li>` }).join('') + '</ul>').join('') }
+$('btnRules').onclick = () => { state.factsFrom = 'progress'; drawRules(); show('rules') }; $('btnRules2').onclick = () => { state.factsFrom = 'settings'; drawRules(); show('rules') };
 $('factList').innerHTML = FACTS.map(([t, x]) => `<li><b>${t}</b><span>${x}</span></li>`).join('');
 
 // ---------- הגדרות ופתיחה

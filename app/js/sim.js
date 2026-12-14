@@ -292,6 +292,7 @@ export function createDrive(cfg, hooks = {}) {
   on($('sigL'), 'pointerdown', e => { e.preventDefault(); toggleSig(-1) }); on($('sigR'), 'pointerdown', e => { e.preventDefault(); toggleSig(1) });
   on($('rc'), 'pointerdown', e => { e.preventDefault(); gy0 = null; inp.dragYaw = inp.dragPitch = 0 });
   on($('pdone'), 'pointerdown', e => { e.preventDefault(); parkDone() });
+  const beltOn = () => { st.belt = true; $('belt').hidden = true }; on($('belt'), 'pointerdown', e => { e.preventDefault(); beltOn() }); on(window, 'keydown', e => { if (e.code === 'KeyB') beltOn() });
   on($('quit'), 'pointerdown', e => { e.preventDefault(); st.run = false; try { speechSynthesis.cancel() } catch (_) { } hooks.onQuit && hooks.onQuit() });
   let lId = null, lx = 0, ly = 0;
   on(R.domElement, 'pointerdown', e => { lId = e.pointerId; lx = e.clientX; ly = e.clientY });
@@ -306,7 +307,7 @@ export function createDrive(cfg, hooks = {}) {
   if (cfg.gyro !== false) on(window, 'deviceorientation', onOri);
 
   // ---------- מצב הנסיעה, הבוחן והחוקים
-  const st = { t: 0, run: false, errs: [], flags: {}, inLeftT: 0, overSp: 0, done: false, lastLane: 1, frame: 0, path: [[ego.x, ego.z]], dist: 0, bad: new Set(), mo: startParked ? 0 : 2, slowT: 0, hesT: 0, stillT: 0 };
+  const st = { t: 0, run: false, errs: [], flags: {}, inLeftT: 0, overSp: 0, done: false, lastLane: 1, frame: 0, path: [[ego.x, ego.z]], dist: 0, bad: new Set(), mo: startParked ? 0 : 2, slowT: 0, hesT: 0, stillT: 0, belt: !startParked || !!cfg.bot, sig0: 0, sigT: -9 };
   function flash(txt, col = '#FFC917') { const el = $('err'); el.textContent = txt; el.style.setProperty('--c', col); el.classList.add('on'); clearTimeout(flash.tm); flash.tm = setTimeout(() => el.classList.remove('on'), 2800) }
   function err(k, sev, txt) { if (st.flags[k] || st.done) return; st.flags[k] = 1; const G = segs[ego.ci]; st.errs.push({ sev, txt, k: k.slice(0, 2), t: st.t, x: ego.x, z: ego.z, edge: G.edge.id, street: G.node && G.node.name && ego.s > G.len - 30 ? G.node.name : G.edge.name }); st.bad.add(G.edge.id);
     if (COACH || sev === 'x') { flash(txt, sev === 'l' ? '#FFC917' : '#E8452C'); say(txt) } if (sev === 'x') finish() }
@@ -381,6 +382,15 @@ export function createDrive(cfg, hooks = {}) {
         if (side && side !== g.turn) { const a = g.arms[side]; if (a && a.noentry) err('ne', 'x', 'נכנסת לרחוב שהכניסה אליו אסורה (תמרור אין כניסה)'); else err('wr', 'x', a ? 'לא ביצעת את הוראת הבוחן (פנית במקום הלא נכון)' : 'ירדת מהכביש'); return }
         if (g.turn !== 'S' && offS) { err('wr', 'x', g.jt === 'bend' || !g.arms.S ? 'ירדת מהכביש בעקומה' : 'לא ביצעת את הוראת הבוחן (פנייה)'); return } } }
     const G = segs[ego.ci], box_ = G.jt && (ego.s > G.len - G.jw - 1 || G.inRing), inStart = ego.ci > 0 && ego.s < G.j0 + 20, front = ego.s + 2.1, kmh = Math.abs(ego.v) * 3.6, lim = limitAt(G);
+    // ---- חוקים כלליים: חגורה, איתות, מראות, רוורס, עקיפה בצומת, מהירות לפני צומת
+    if (!st.belt && kmh > 2) { st.belt = true; $('belt').hidden = true; err('bt', 'h', 'התחלת לנסוע בלי חגורת בטיחות') }
+    if (inp.sig !== st.sig0) { st.sig0 = inp.sig; st.sigT = st.t }
+    { const turnSoon = G.jt && G.turn !== 'S' && ego.s > G.len - 95;
+      if (inp.sig !== 0 && st.t - st.sigT > 15 && !turnSoon && !box_ && !park.zone && st.mo >= 2 && ego.d > 0 && kmh > 8) err('sn' + ego.ci, 'l', 'שכחת איתות דלוק');
+      const lastMir = Math.max(st.mcT || 0, ...mirrors.map(m => m.last || 0)); if (st.mo >= 2 && !park.zone && kmh > 15 && st.t - lastMir > 40) { err('mc' + Math.min(st.mcN = (st.mcN || 0) + 1, 2), 'l', 'נסעת זמן רב בלי מבט במראות'); st.mcT = st.t }
+      if (ego.v < -2.6) err('rf', 'l', 'נסיעה לאחור מהירה מדי');
+      if (G.jt && G.jt !== 'bend' && !box_ && !park.zone && ego.d < -.6 && ego.s > G.len - G.jw - 16 && kmh > 5) err('ox' + ego.ci, 'h', 'עקיפה בצומת או ממש לפניו');
+      if ((G.jt === 'yield' || G.jt === 'open') && front > G.line - 9 && front < G.line && kmh > 33) err('ja' + ego.ci, 'l', 'התקרבת לצומת מהר מדי') }
     // ---- תנועה אחרת
     const slow = [...dads, ...leads.filter(o => o.state !== 'wait' || o.kind === 'truck'), ...cycs];
     for (const o of onc) { if (o.g !== G) o.g = G; const gap = o.s - ego.s - 4.2;
@@ -429,13 +439,13 @@ export function createDrive(cfg, hooks = {}) {
     if (st.sigOffAt && st.t > st.sigOffAt) { if (inp.sig === -1) inp.sig = 0; st.sigOffAt = 0 }
     if (!box_ && !inStart && ego.v > 0) {
       if (lane !== st.lastLane) {
-        if (lane < 0) { st.ovN = (st.ovN || 0) + 1; if (inp.sig !== -1) err('sl' + zk, 'l', 'מעבר נתיב בלי איתות'); if (!checked('L') && !checked('C')) err('ml' + zk, 'l', 'מעבר נתיב בלי מבט במראות');
+        if (lane < 0) { st.ovN = (st.ovN || 0) + 1; if (inp.sig !== -1) err('sl' + zk, 'l', 'מעבר נתיב בלי איתות'); else if (st.t - st.sigT < .7) err('sq' + zk, 'l', 'אותתת ומיד סטית. מאותתים לפני, לא תוך כדי'); if (!checked('L') && !checked('C')) err('ml' + zk, 'l', 'מעבר נתיב בלי מבט במראות');
           if (solid(G, ego.s)) err('so' + zk, 'h', 'חציית קו הפרדה רצוף'); if (nearCw(G, ego.s, 6)) err('oj' + zk, 'h', 'עקיפה במעבר חצייה') }
         else { if (inp.sig !== 1) err('sr' + zk, 'l', 'חזרה לנתיב בלי איתות'); if (!checked('C', 6) && !checked('R', 6)) err('mr' + zk, 'l', 'חזרה לנתיב בלי מבט במראה') }
         st.lastLane = lane }
       const Ls = lanesAt(G, ego.s); if (lane > 0 && Ls.length === 2) { const si = ego.d > 2.85 ? 1 : 0;
-        if (st.subN === 2 && si !== st.sub) { const zz = zk + 's' + si; if (si === 0) { if (inp.sig !== -1) err('ul' + zz, 'l', 'מעבר נתיב שמאלה בלי איתות'); if (!checked('L') && !checked('C')) err('um' + zz, 'l', 'מעבר נתיב בלי מבט במראה') }
-          else { if (inp.sig !== 1) err('ur' + zz, 'l', 'מעבר נתיב ימינה בלי איתות'); if (!checked('R') && !checked('C')) err('um' + zz, 'l', 'מעבר נתיב בלי מבט במראה') }
+        if (st.subN === 2 && si !== st.sub) { const zz = zk + 's' + si; if (si === 0) { if (inp.sig !== -1) err('ul' + zz, 'l', 'מעבר נתיב שמאלה בלי איתות'); else if (st.t - st.sigT < .7) err('sq' + zz, 'l', 'אותתת ומיד סטית. מאותתים לפני, לא תוך כדי'); if (!checked('L') && !checked('C')) err('um' + zz, 'l', 'מעבר נתיב בלי מבט במראה') }
+          else { if (inp.sig !== 1) err('ur' + zz, 'l', 'מעבר נתיב ימינה בלי איתות'); else if (st.t - st.sigT < .7) err('sq' + zz, 'l', 'אותתת ומיד סטית. מאותתים לפני, לא תוך כדי'); if (!checked('R') && !checked('C')) err('um' + zz, 'l', 'מעבר נתיב בלי מבט במראה') }
           if (G.pk != null && ego.s > G.len - 25) err('us' + zz, 'h', 'חציית קו רצוף בין נתיבים') }
         st.sub = si; st.subN = 2 } else st.subN = 0;
       if (G.mg && ego.s > G.mg + 2 && ego.s < G.mg + 25 && ego.d > 3.4) err('mg' + ego.ci, 'h', 'לא השתלבת בנתיב השמאלי לפני שהנתיב הסתיים');
@@ -483,7 +493,7 @@ export function createDrive(cfg, hooks = {}) {
       if (park.gears > 8) err('pg', 'l', 'יותר מדי תיקונים בחניה');
       if (ego.s > G.len - 25) { err('np', 'h', 'לא ביצעת את החניה'); finish(); return }
       instr((PT === 'par' ? (ego.s < PS - 12 ? 'חנה במקביל בין שני הרכבים מימין' : 'חנה בחניה. אפשר לתקן כמה שצריך') : 'חנה בניצב במקום הפנוי מימין') + '. בסיום לחץ "סיימתי לחנות"'); return }
-    if (st.mo < 2) { instr(COACH ? 'אותת שמאלה, הבט במראה השמאלית, וצא מהחניה' : 'צא לדרך כשאפשר'); return }
+    if (st.mo < 2) { instr(!st.belt ? 'חגור חגורת בטיחות' : COACH ? 'אותת שמאלה, הבט במראה השמאלית, וצא מהחניה' : 'צא לדרך כשאפשר'); return }
     if (st.t < 4) { instr('צא לדרך בזהירות'); return }
     if (lane < 0 && !passing && !box_) { instr('חזור לנתיב הימני'); return }
     const exists = k => G.arms && G.arms[k];
@@ -515,7 +525,7 @@ export function createDrive(cfg, hooks = {}) {
   // ---------- נהג אוטומטי לבדיקות (cfg.bot)
   const bs = { lc: 0 };
   function bot(dt) { const G = segs[ego.ci], kmh = ego.v * 3.6, front = ego.s + 2.1; let v = limitAt(G) - 5, stopAt = 1e9; keys.KeyZ = keys.KeyC = keys.KeyX = 0; inp.stL = inp.stR = 0;
-    const stopFor = s => { stopAt = Math.min(stopAt, s) };
+    const stopFor = s => { stopAt = Math.min(stopAt, s) }; if (st.t % 18 < .4) keys.KeyX = 1; if ((G.jt === 'yield' || G.jt === 'open') && ego.s > G.len - 50) v = Math.min(v, 26);
     if (st.mo < 2) { inp.sig = -1; keys.KeyZ = st.t < 1.2 ? 1 : 0; if (st.t < 1.4) { inp.gas = 0; inp.brake = 1; return } }
     if (park.zone) { inp.gas = 0; inp.brake = 1; if (ego.v < .1 && !st.done) { st.parked = true; finish() } return }
     if (G.jt) { const ls = G.jt === 'light' ? lightState(G) : null, dl = G.line - front;
@@ -538,7 +548,7 @@ export function createDrive(cfg, hooks = {}) {
     const blk = all.filter(o => o.s > ego.s - (o.v > 1 ? 0 : 8) && o.d < 5.6).sort((a, b) => a.s - b.s)[0];
     if (G.jt === 'rb' && (G.inRing || ego.s > G.len - RW - 8)) v = Math.min(v, 22);
     for (const o of leads) if (o.on && o.g === G && o.s > ego.s && (o.state === 'sig' || (o.state === 'out' && o.d > nearest(Ls, Math.min(o.d, 4.3)) + .5)) && o.s - ego.s < 60 && !(Ls.length === 2 && ego.d < 2.85 && o.d > 3.6)) stopFor(o.s - o.len / 2 - 17);
-    if (bs.ch) { const c = bs.ch; c.t += dt; inp.sig = c.dir; if (c.t < 1) keys[c.dir < 0 ? 'KeyZ' : 'KeyC'] = 1; if (!c.done && c.t > (G.pk != null && ego.s > G.len - 110 ? .45 : 1.1)) { st.tgt = c.want; st.opp = false; c.done = 1 } if (c.done && (Math.abs(ego.d - c.want) < .5 || c.t > 6)) { bs.ch = null; if (!(G.jt && ego.s > G.len - 62)) inp.sig = 0 } }
+    if (bs.ch) { const c = bs.ch; c.t += dt; inp.sig = c.dir; if (c.t < 1) keys[c.dir < 0 ? 'KeyZ' : 'KeyC'] = 1; if (!c.done && c.t > (G.pk != null && ego.s > G.len - 110 ? .85 : 1.1)) { st.tgt = c.want; st.opp = false; c.done = 1 } if (c.done && (Math.abs(ego.d - c.want) < .5 || c.t > 6)) { bs.ch = null; if (!(G.jt && ego.s > G.len - 62)) inp.sig = 0 } }
     else if (Ls.length === 2 && !bs.ov) { let want = 4.3; if (G.pk != null && ego.s > G.len - 110) want = G.mv[1].includes(G.turn) ? 4.3 : 1.45; else if (G.jt && G.turn === 'L' && G.pk == null && ego.s > G.len - 90) want = 1.45; if (G.mg && ego.s < G.mg + 5) want = 1.45;
       if (blk && blk.d > 3 && (blk.kind === 'dad' || blk.v < 1) && blk.state !== 'sig' && blk.s - ego.s < 60 && !(G.pk != null && ego.s > G.len - 110)) want = 1.45;
       const cur = ego.d > 2.85 ? 4.3 : 1.45, occ = all.some(o => (want > 3 ? o.d > 3 : o.d < 3) && o.s - ego.s > -14 && o.s - ego.s < 55);
@@ -581,9 +591,9 @@ export function createDrive(cfg, hooks = {}) {
   $('gD').classList.add('on'); $('gR').classList.remove('on'); $('instr').textContent = 'מוכן?'; $('err').classList.remove('on'); fit(); render();
   raf = requestAnimationFrame(loop);
   const api = {
-    start() { st.run = true; prev = performance.now(); fit() },
+    start() { st.run = true; $('belt').hidden = st.belt; prev = performance.now(); fit() },
     setAssist(v) { assist = v },
-    dispose() { if (disposed) return; disposed = true; cancelAnimationFrame(raf); ac.abort(); clearTimeout(flash.tm); try { speechSynthesis.cancel() } catch (e) { }
+    dispose() { if (disposed) return; disposed = true; $('belt').hidden = true; cancelAnimationFrame(raf); ac.abort(); clearTimeout(flash.tm); try { speechSynthesis.cancel() } catch (e) { }
       S.traverse(o => { if (o.geometry && o.geometry !== UB) o.geometry.dispose(); const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach(x => { if (x.map) x.map.dispose(); x.dispose() }) }); UB.dispose();
       mirrors.forEach(m => m.rt.dispose()); rcamT.dispose(); R.dispose(); try { R.forceContextLoss() } catch (e) { } R.domElement.remove() },
     debug: { ego, inp, st, segs, keys, step, finish, park, PG, PS, PT, obs, onc, crosses, opps, peds, leads, cycs, scoots, jays, balls, dads, rings, mirrors, lightState, lanesAt, R, S, info: () => R.info.render }
