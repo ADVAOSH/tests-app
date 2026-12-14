@@ -1,7 +1,17 @@
 {
   "appId": "app.testi.drive",
   "appName": "טסטי",
-  "webDir": "sketch",
-  "android": { "backgroundColor": "#111111" },
-  "ios": { "backgroundColor": "#111111" }
+  "webDir": "app",
+  "android": {
+    "backgroundColor": "#F7F1E3",
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false
+  },
+  "ios": {
+    "backgroundColor": "#F7F1E3"
+  },
+  "server": {
+    "androidScheme": "https",
+    "cleartext": false
+  }
 }
