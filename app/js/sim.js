@@ -342,14 +342,14 @@ export function createDrive(cfg, hooks = {}) {
     const sT = (inp.stR || kr ? 1 : 0) - (inp.stL || kl ? 1 : 0);
     const g = segs[ego.ci], inBox = !!g.jt && (ego.s > g.len - g.jw - (g.jt === 'rb' ? 7 : 1) || g.inRing);
     // עם עזר נהיגה, לחיצה על ההגה מעבירה נתיב אחד לאותו צד. בלי עזר, ובחניה, ההגה ידני
-    const laneMode = assist && !park.zone && ego.gear > 0; if (laneMode) { if (sT && !st.prevST && !inBox) laneShift(sT); inp.steer = 0 } else inp.steer = sT ? clamp(inp.steer + sT * dt * 2.2, -1, 1) : 0; st.prevST = sT; let sIn = inp.steer;
+    const laneMode = assist && !park.zone && ego.gear > 0; if (laneMode) { if (sT && !st.prevST) { if (g.jt && g.jt !== 'rb' && g.jt !== 'bend' && ego.s > g.len - 32) turnReq(g, sT); else if (!inBox) laneShift(sT) } inp.steer = 0 } else inp.steer = sT ? clamp(inp.steer + sT * dt * 2.2, -1, 1) : 0; st.prevST = sT; let sIn = inp.steer;
     let cap = .62 / (1 + Math.abs(ego.v) / 6);
     if (assist && Math.abs(sIn) < .05 && ego.gear > 0 && ego.v > .3 && !park.zone) {
       let aim; const nx = segs[ego.ci + 1], armD = t => nx && lanesAt(nx, 14).length > 1 ? (t > 0 ? 4.3 : 1.45) : 1.8;
       if (g.jt === 'rb' && (ego.s > g.len - RW - 6 || g.inRing)) { const r = ringRem(g); cap = Math.max(cap, .45); if (r.rem > .5) aim = [g.c[0] + RR * Math.sin(r.ph - .55), g.c[1] - RR * Math.cos(r.ph - .55)]; else aim = W(nx, 14, 1.8) }
       else if (g.jt && ego.s > g.len - 14) {
-        if (g.intent == null) { g.intent = { L: -1, R: 1, S: 0 }[g.turn] || 0; if (g.trap && inp.sig === (g.trap === 'L' ? -1 : 1)) { g.intent = g.trap === 'L' ? -1 : 1; g.trapped = true } g.dIn = ego.d > 2.85 ? 4.3 : lanesAt(g, ego.s).length > 1 ? 1.45 : 1.8 }
-        if (g.intent) { if (!g.path) g.path = turnPath(g, g.intent, g.dIn, g.trapped ? 1.8 : armD(g.intent)); aim = pursue(g.path, 4.5); cap = .62 } else aim = W(g, ego.s + 8, ego.d > 2.85 ? 4.3 : 1.8)
+        if (g.jt === 'bend' && g.intent == null) g.intent = { L: -1, R: 1 }[g.turn] || 0; // עקומה בכביש: שמירת הנתיב ממשיכה. בצומת פונים רק אם הנהג סובב את ההגה
+        if (g.intent) { if (!g.path) { g.dIn = ego.d > 2.85 ? 4.3 : lanesAt(g, ego.s).length > 1 ? 1.45 : 1.8; g.path = turnPath(g, g.intent, g.dIn, g.trapped ? 1.8 : armD(g.intent)) } aim = pursue(g.path, 4.5); cap = .62 } else aim = W(g, ego.s + 8, ego.d > 2.85 ? 4.3 : 1.8)
       }
       else { const Ls = lanesAt(g, ego.s + 4); if (st.tgt != null && (Math.abs(ego.d - st.tgt) < .35 || (st.tgt > 0 && !Ls.includes(st.tgt)))) st.tgt = null; aim = W(g, ego.s + Math.max(8, ego.v * 1.3), st.tgt != null ? st.tgt : st.opp ? -1.8 : nearest(Ls, Math.max(ego.d, .5))) }
       const er = angDiff(Math.atan2(aim[0] - ego.x, -(aim[1] - ego.z)), ego.hd), dist = Math.max(3, Math.hypot(aim[0] - ego.x, aim[1] - ego.z)); sIn = clamp(Math.atan(5.2 * Math.sin(er) / dist) / cap, -1, 1)
@@ -380,7 +380,7 @@ export function createDrive(cfg, hooks = {}) {
       else if (g.jt === 'rb') { if (g.inRing && ringRem(g).r > RW + 3) { err('wr', 'x', 'יצאת מהכיכר ביציאה הלא נכונה'); return } }
       else { const offS = ego.s > g.len + JW + .5 && Math.abs(ego.d) < JW, side = ego.s > g.len - JW && ego.s < g.len + JW && Math.abs(ego.d) > JW + 1.5 ? (ego.d > 0 ? 'R' : 'L') : null;
         if (side && side !== g.turn) { const a = g.arms[side]; if (a && a.noentry) err('ne', 'x', 'נכנסת לרחוב שהכניסה אליו אסורה (תמרור אין כניסה)'); else err('wr', 'x', a ? 'לא ביצעת את הוראת הבוחן (פנית במקום הלא נכון)' : 'ירדת מהכביש'); return }
-        if (g.turn !== 'S' && offS) { err('wr', 'x', g.jt === 'bend' || !g.arms.S ? 'ירדת מהכביש בעקומה' : 'לא ביצעת את הוראת הבוחן (פנייה)'); return } } }
+        if (g.turn !== 'S' && offS) { err('wr', 'x', g.jt === 'bend' ? 'ירדת מהכביש בעקומה' : !g.arms.S ? 'לא סובבת את ההגה, והרכב המשיך ישר אל מחוץ לכביש' : 'לא פנית כמו שהבוחן ביקש. הרכב לא פונה לבד'); return } } }
     const G = segs[ego.ci], box_ = G.jt && (ego.s > G.len - G.jw - 1 || G.inRing), inStart = ego.ci > 0 && ego.s < G.j0 + 20, front = ego.s + 2.1, kmh = Math.abs(ego.v) * 3.6, lim = limitAt(G);
     // ---- חוקים כלליים: חגורה, איתות, מראות, רוורס, עקיפה בצומת, מהירות לפני צומת
     if (!st.belt && kmh > 2) { st.belt = true; $('belt').hidden = true; err('bt', 'h', 'התחלת לנסוע בלי חגורת בטיחות') }
@@ -503,12 +503,15 @@ export function createDrive(cfg, hooks = {}) {
     if (st.krT > 3 && COACH) { instr('חזור לנתיב הימני'); return }
     if (G.trap && ego.s > G.j0 + 12) { instr('פנה ' + TW[G.trap] + ' באפשרות הראשונה'); return }
     if (G.jt && ego.s > G.len - 80) { const prev = segs[ego.ci - 1], cont = prev && prev.trap === G.turn; let s = G.turn === 'S' ? 'בצומת הבא סע ישר' : cont ? 'פנה ' + TW[G.turn] + ' באפשרות הראשונה' : 'בצומת הבא פנה ' + TW[G.turn];
-      if (COACH) s += G.jt === 'stop' ? '. תמרור עצור: עצירה מלאה' : G.jt === 'yield' ? '. תן זכות קדימה' : G.jt === 'open' ? '. אין תמרורים: ימין קודם' : G.turn !== 'S' ? ' (איתות ומראה)' : ''; if (G.mv && COACH) s += '. בחר נתיב לפי החצים'; instr(s); return }
+      if (COACH) s += G.jt === 'stop' ? '. תמרור עצור: עצירה מלאה' : G.jt === 'yield' ? '. תן זכות קדימה' : G.jt === 'open' ? '. אין תמרורים: ימין קודם' : G.turn !== 'S' ? ' (איתות ומראה)' : ''; if (G.mv && COACH) s += '. בחר נתיב לפי החצים'; if (COACH && assist && G.turn !== 'S' && G.jt !== 'rb' && G.jt !== 'bend' && ego.s > G.len - 32 && !G.intent) s = 'עכשיו סובב את ההגה ' + TW[G.turn] + ' כדי לפנות'; instr(s); return }
     if (G.noov && ego.s < G.j0 + 40 && COACH) { instr('תמרור אין עקיפה'); return }
     if (G === PG && PARK && ego.s > PS - 90) { instr(PT === 'par' ? 'בהמשך תחנה במקביל בצד ימין' : 'בהמשך תחנה בניצב בחניון מימין'); return }
     const nx = COACH && G.feats.find(f => f.s > ego.s - 4 && f.s < ego.s + 60 && !'scoot jay ball pull'.includes(f.t));
     instr(!nx ? 'המשך ישר' : { cw: 'מעבר חצייה לפניך', dad: 'רכב עומד לפניך. עקוף בבטחה', truck: 'משאית איטית. אפשר להישאר מאחוריה או לעקוף כשבטוח', bump: 'פס האטה לפניך. האט', bus: 'תחנת אוטובוס. אם האוטובוס מאותת, תן לו לצאת', cyc: 'רוכב אופניים. עוקפים רק עם מטר וחצי מרווח' }[nx.t] || 'המשך ישר');
   }
+  // בקשת פנייה: הנהג סובב את ההגה לפני הצומת. בלי זה הרכב ממשיך ישר
+  function turnReq(g, dir) { const k = dir < 0 ? 'L' : 'R'; if (g.path || ego.s > g.len - g.jw + 2.5) return; if (!g.arms[k]) { flash('אין פנייה ' + (dir < 0 ? 'שמאלה' : 'ימינה') + ' בצומת הזה'); return }
+    g.intent = dir; g.trapped = k !== g.turn; flash(dir < 0 ? 'פונים שמאלה' : 'פונים ימינה', '#23A55A') }
   function laneShift(dir) { const G = segs[ego.ci], Ls = [-1.8, ...lanesAt(G, ego.s + 6)], cur = st.tgt != null ? st.tgt : st.opp ? -1.8 : nearest(lanesAt(G, ego.s), Math.max(ego.d, .5)); const i = clamp(Ls.indexOf(nearest(Ls, cur)) + dir, 0, Ls.length - 1); st.tgt = Ls[i]; st.opp = st.tgt < 0 }
   function parkDone() { if (!park.zone || st.done) return; if (Math.abs(ego.v) > .3) { flash('עצור לגמרי ואז לחץ'); return }
     const ds = Math.abs(ego.s - PS), a = PT === 'par' ? Math.abs(angDiff(ego.hd, PG.hd)) : Math.min(Math.abs(angDiff(ego.hd, PG.hd + Math.PI / 2)), Math.abs(angDiff(ego.hd, PG.hd - Math.PI / 2)));
@@ -525,7 +528,7 @@ export function createDrive(cfg, hooks = {}) {
   // ---------- נהג אוטומטי לבדיקות (cfg.bot)
   const bs = { lc: 0 };
   function bot(dt) { const G = segs[ego.ci], kmh = ego.v * 3.6, front = ego.s + 2.1; let v = limitAt(G) - 5, stopAt = 1e9; keys.KeyZ = keys.KeyC = keys.KeyX = 0; inp.stL = inp.stR = 0;
-    const stopFor = s => { stopAt = Math.min(stopAt, s) }; if (st.t % 18 < .4) keys.KeyX = 1; if ((G.jt === 'yield' || G.jt === 'open') && ego.s > G.len - 50) v = Math.min(v, 26);
+    const stopFor = s => { stopAt = Math.min(stopAt, s) }; if (G.jt && G.jt !== 'rb' && G.jt !== 'bend' && G.turn !== 'S' && ego.s > G.len - 26 && !G.intent) turnReq(G, G.turn === 'L' ? -1 : 1); if (st.t % 18 < .4) keys.KeyX = 1; if ((G.jt === 'yield' || G.jt === 'open') && ego.s > G.len - 50) v = Math.min(v, 26);
     if (st.mo < 2) { inp.sig = -1; keys.KeyZ = st.t < 1.2 ? 1 : 0; if (st.t < 1.4) { inp.gas = 0; inp.brake = 1; return } }
     if (park.zone) { inp.gas = 0; inp.brake = 1; if (ego.v < .1 && !st.done) { st.parked = true; finish() } return }
     if (G.jt) { const ls = G.jt === 'light' ? lightState(G) : null, dl = G.line - front;
@@ -548,7 +551,7 @@ export function createDrive(cfg, hooks = {}) {
     const blk = all.filter(o => o.s > ego.s - (o.v > 1 ? 0 : 8) && o.d < 5.6).sort((a, b) => a.s - b.s)[0];
     if (G.jt === 'rb' && (G.inRing || ego.s > G.len - RW - 8)) v = Math.min(v, 22);
     for (const o of leads) if (o.on && o.g === G && o.s > ego.s && (o.state === 'sig' || (o.state === 'out' && o.d > nearest(Ls, Math.min(o.d, 4.3)) + .5)) && o.s - ego.s < 60 && !(Ls.length === 2 && ego.d < 2.85 && o.d > 3.6)) stopFor(o.s - o.len / 2 - 17);
-    if (bs.ch) { const c = bs.ch; c.t += dt; inp.sig = c.dir; if (c.t < 1) keys[c.dir < 0 ? 'KeyZ' : 'KeyC'] = 1; if (!c.done && c.t > (G.pk != null && ego.s > G.len - 110 ? .85 : 1.1)) { st.tgt = c.want; st.opp = false; c.done = 1 } if (c.done && (Math.abs(ego.d - c.want) < .5 || c.t > 6)) { bs.ch = null; if (!(G.jt && ego.s > G.len - 62)) inp.sig = 0 } }
+    if (bs.ch) { const c = bs.ch; c.t += dt; inp.sig = c.dir; if (c.t < 1) keys[c.dir < 0 ? 'KeyZ' : 'KeyC'] = 1; if (!c.done && c.t > (G.pk != null && ego.s > G.len - 110 ? .85 : 1.1)) { st.tgt = c.want; st.opp = false; c.done = 1 } if (c.done && (Math.abs(ego.d - c.want) < .5 || c.t > 6)) { bs.ch = null; if (!(G.jt && G.turn !== 'S' && ego.s > G.len - 62)) inp.sig = 0 } }
     else if (Ls.length === 2 && !bs.ov) { let want = 4.3; if (G.pk != null && ego.s > G.len - 110) want = G.mv[1].includes(G.turn) ? 4.3 : 1.45; else if (G.jt && G.turn === 'L' && G.pk == null && ego.s > G.len - 90) want = 1.45; if (G.mg && ego.s < G.mg + 5) want = 1.45;
       if (blk && blk.d > 3 && (blk.kind === 'dad' || blk.v < 1) && blk.state !== 'sig' && blk.s - ego.s < 60 && !(G.pk != null && ego.s > G.len - 110)) want = 1.45;
       const cur = ego.d > 2.85 ? 4.3 : 1.45, occ = all.some(o => (want > 3 ? o.d > 3 : o.d < 3) && o.s - ego.s > -14 && o.s - ego.s < 55);
