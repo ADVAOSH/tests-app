@@ -1,6 +1,7 @@
 // מעטפת האפליקציה: מפת הבית, שיעורים, טסט, דוח, התקדמות והגדרות.
-import { NODES, EDGES, BOUNDS, mapSvg, pin, stroke, pathD, ptsD, boundsOf, nodePt, edgeBetween, describeRoute, routeLen, genRoute, MAPC } from './map.js';
-import { LESSONS, TEST, RULES, CATS, FACTS, BOOK, lessonMinutes } from './content.js';
+import { NODES, EDGES, BOUNDS, XS, YS, NC, NR, mapSvg, pin, stroke, pathD, ptsD, boundsOf, nodePt, edgeBetween, describeRoute, routeLen, genRoute, nearNodes, MAPC } from './map.js';
+import { LESSONS, TESTS, WEAK2F, RULES, CATS, FACTS, BOOK, lessonMinutes, testMinutes, lessonOpt, lessonIntro } from './content.js';
+import * as V from './voice.js';
 
 const $ = id => document.getElementById(id);
 const KEY = 'testi2';
@@ -10,20 +11,20 @@ const store = {
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.d)) } catch (e) { } }
 };
 store.load();
-const K2L = { mo: 'start', mm: 'start', kr: 'lanes', wl: 'lanes', mg: 'lanes', cb: 'curve', lf: 'pass', sl: 'pass', sr: 'pass', ul: 'lanes', ur: 'lanes', ml: 'pass', mr: 'pass', um: 'lanes', so: 'pass', us: 'lanes', ts: 'stop', tm: 'stop', tv: 'curve', wr: 'trap', rx: 'rb', rv: 'rb', st: 'stop', rl: 'light', yl: 'light', ne: 'trap', sp: 'school', bp: 'school', sw: 'start', hs: 'right', fd: 'pass', oc: 'pass', oj: 'pass', cy: 'pass', bs: 'surprise', yd: 'stop', yr: 'right', lo: 'light', ry: 'rb', pd: 'start', pj: 'surprise', pb: 'school', pc: 'ppar', pn: 'ppar', ps: 'ppar', pg: 'ppar', np: 'ppar', pw: 'start', pr: 'ppar', cr: 'surprise', sc: 'surprise', ph: 'school' };
+const K2L = { mo: 'start', mm: 'start', kr: 'lanes', wl: 'lanes', mg: 'merge', cb: 'curve', lf: 'pass', sl: 'pass', sr: 'pass', ul: 'change', ur: 'change', ml: 'pass', mr: 'pass', um: 'change', so: 'solid', us: 'rb2', sq: 'change', sn: 'change', mc: 'change', ts: 'turnR', tm: 'turnL', tv: 'curve', wr: 'trap', rx: 'rb', rv: 'rb', st: 'stop', rl: 'light', yl: 'light', ne: 'trap', sp: 'school', bp: 'bump', sw: 'pace', hs: 'pace', ja: 'yield', fd: 'gap', oc: 'pass', oj: 'pass', ox: 'pass', cy: 'cyc', bs: 'bus', yd: 'stop', yr: 'right', lo: 'lightL', ry: 'rb', pd: 'ped', pj: 'ped', pb: 'school', pc: 'ppar', pn: 'ppar', ps: 'ppar', pg: 'ppar', np: 'pdrive', pw: 'ped', pr: 'ppar', rf: 'ppar', bt: 'start', cr: 'surprise', sc: 'scoot', ph: 'ped' };
 const L = id => LESSONS.find(l => l.id === id);
 const mmss = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
 const times = n => n === 1 ? 'פעם אחת' : n === 2 ? 'פעמיים' : n + ' פעמים';
 const midPt = (a, b) => [(NODES[a].x + NODES[b].x) / 2, (NODES[a].y + NODES[b].y) / 2];
 const lessonPin = l => midPt(l.route[0], l.route[1]);
-const TEST_PIN = [NODES['23'].x, (NODES['23'].y + NODES['24'].y) / 2];
+const TEST_PIN = (() => { const cx = XS[NC - 1] / 2, cy = YS[NR - 1] / 2; let b = null, bd = 1e9; for (const n of Object.values(NODES)) { const d = Math.hypot(n.x - cx, n.y - cy); if (d < bd) { bd = d; b = n } } return [b.x, b.y] })();
 function lessonPath(route, park) { const n = route.length, pts = route.slice(0, n - 1).map(nodePt), a = NODES[route[n - 2]], b = NODES[route[n - 1]], k = park ? .55 : .5; pts.push([a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k]);
   const f = NODES[route[0]], s = NODES[route[1]], u = 22 / Math.hypot(s.x - f.x, s.y - f.y); pts[0] = [f.x + (s.x - f.x) * u, f.y + (s.y - f.y) * u]; return pts }
 const nextLesson = () => LESSONS.find(l => !(store.d.lessons[l.id] && store.d.lessons[l.id].pass)) || null;
 const drivable = Object.values(EDGES).filter(e => !e.oneway);
 const pctGreen = () => Math.round(100 * drivable.filter(e => store.d.edges[e.id] === 1).length / drivable.length);
 function daysTxt() { const s = store.d.testDate; if (!s) return ''; const d = Math.ceil((new Date(s + 'T00:00:00') - new Date(new Date().toDateString())) / 864e5); return d > 1 ? d + ' ימים לטסט' : d === 1 ? 'הטסט מחר' : d === 0 ? 'הטסט היום' : '' }
-function lessonMeta(l) { const d = describeRoute(l.route), min = lessonMinutes(l.route, d.len); let what = l.kind === 'park' ? 'חניה אחת' : d.rb > 1 ? d.rb + ' כיכרות' : d.light ? (d.light > 1 ? d.light + ' רמזורים' : 'רמזור אחד') : d.stop ? (d.stop > 1 ? d.stop + ' תמרורי עצור' : 'תמרור עצור') : d.bend ? (d.bend > 1 ? d.bend + ' עקומות' : 'עקומה אחת') : d.streets.length + ' רחובות'; return { min, what } }
+function lessonMeta(l) { const d = describeRoute(l.route), min = lessonMinutes(l.route, d.len); const rbs = d.rb + d.rb2; let what = l.park && l.n <= 2 ? 'חניה אחת' : rbs > 1 ? rbs + ' כיכרות' : d.light ? (d.light > 1 ? d.light + ' רמזורים' : 'רמזור אחד') : d.stop ? (d.stop > 1 ? d.stop + ' תמרורי עצור' : 'תמרור עצור') : d.bend ? (d.bend > 1 ? d.bend + ' עקומות' : 'עקומה אחת') : d.streets.length + ' רחובות'; return { min, what } }
 
 // ---------- רכיב המפה: גרירה, זום, שכבת סימונים בגודל קבוע על המסך
 class MapView {
@@ -31,7 +32,7 @@ class MapView {
   size() { const r = this.el.getBoundingClientRect(); return [r.width || 1, r.height || 1] }
   upp() { return this.vb[2] / this.size()[0] }
   set(vb) { const [W, H] = this.size(); vb[3] = vb[2] * H / W; this.vb = vb; this.svg.setAttribute('viewBox', vb.map(v => v.toFixed(1)).join(' ')); if (!this.raf) this.raf = requestAnimationFrame(() => { this.raf = 0; this.redraw() }) }
-  fit(b, vis) { const [W, H] = this.size(), v = vis || { x: 0, y: 0, w: W, h: H }, k = Math.min(v.w / b[2], v.h / b[3]); this.set([b[0] + b[2] / 2 - (v.x + v.w / 2) / k, b[1] + b[3] / 2 - (v.y + v.h / 2) / k, W / k, H / k]) }
+  fit(b, vis) { const [W, H] = this.size(); if (W < 2 || H < 2 || (vis && (vis.w <= 0 || vis.h <= 0))) return; const v = vis || { x: 0, y: 0, w: W, h: H }, k = Math.min(v.w / b[2], v.h / b[3]); this.set([b[0] + b[2] / 2 - (v.x + v.w / 2) / k, b[1] + b[3] / 2 - (v.y + v.h / 2) / k, W / k, H / k]) }
   overlay(fn) { this.fn = fn; this.redraw() }
   redraw() { if (this.fn) this.ov.innerHTML = this.fn(this.upp()) }
   bind() { const P = new Map(); let moved = 0, tgt = null, d0 = 0;
@@ -43,12 +44,12 @@ class MapView {
     this.el.addEventListener('pointerup', up); this.el.addEventListener('pointercancel', up);
     this.el.addEventListener('wheel', e => { e.preventDefault(); this.zoom(e.deltaY > 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY) }, { passive: false }) }
   clampVb(vb) { const cx = vb[0] + vb[2] / 2, [W, H] = this.size(), h = vb[2] * H / W, cy = vb[1] + h / 2; const nx = Math.max(BOUNDS.x0, Math.min(BOUNDS.x1, cx)), ny = Math.max(BOUNDS.y0, Math.min(BOUNDS.y1, cy)); return [vb[0] + nx - cx, vb[1] + ny - cy, vb[2], 0] }
-  zoom(f, px, py) { const r = this.el.getBoundingClientRect(), u = this.upp(), w = Math.max(260, Math.min(2600, this.vb[2] * f)), k = w / this.vb[2], mx = this.vb[0] + (px - r.left) * u, my = this.vb[1] + (py - r.top) * u; this.set(this.clampVb([mx - (mx - this.vb[0]) * k, my - (my - this.vb[1]) * k, w, 0])) }
+  zoom(f, px, py) { const r = this.el.getBoundingClientRect(), u = this.upp(), w = Math.max(260, Math.min(BOUNDS.x1 - BOUNDS.x0 + 400, this.vb[2] * f)), k = w / this.vb[2], mx = this.vb[0] + (px - r.left) * u, my = this.vb[1] + (py - r.top) * u; this.set(this.clampVb([mx - (mx - this.vb[0]) * k, my - (my - this.vb[1]) * k, w, 0])) }
 }
 function visRect(mapEl, sheetEl, top = 70) { const m = mapEl.getBoundingClientRect(), s = sheetEl.getBoundingClientRect(); return s.width < m.width * .9 ? { x: 70, y: 20, w: Math.max(80, s.left - m.left - 90), h: m.height - 40 } : { x: 24, y: top, w: m.width - 48, h: Math.max(80, s.top - m.top - top - 24) } }
 const puck = (x, y, u, mood = 'happy') => { const r = 29 * u; return `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" stroke="${MAPC.ink}" stroke-width="${3 * u}"/><image href="img/testi-mascot-${mood}.svg" x="${x - r * .94}" y="${y - r * 1.0}" width="${r * 1.88}" height="${r * 1.88}"/>` };
 const signSvg = (kind, label) => `<svg viewBox="-34 -34 68 68" aria-hidden="true">${pin(kind, 0, 0, label)}</svg>`;
-function pinKind(l, i) { const done = store.d.lessons[l.id] && store.d.lessons[l.id].pass, nx = nextLesson(); return done ? ['done', ''] : nx && nx.id === l.id ? ['now', i + 1] : l.kind === 'park' ? ['park', ''] : ['open', i + 1] }
+function pinKind(l, i) { const done = store.d.lessons[l.id] && store.d.lessons[l.id].pass, nx = nextLesson(); return done ? ['done', ''] : nx && nx.id === l.id ? ['now', i + 1] : l.park && l.n <= 2 ? ['park', ''] : ['open', i + 1] }
 
 // ---------- ניווט בין מסכים
 const state = { screen: null, lesson: null, cfg: null, ctx: null, res: null, drive: null };
@@ -61,9 +62,9 @@ addEventListener('resize', () => { clearTimeout(state.rz); state.rz = setTimeout
 // ---------- בית
 function drawHome() {
   const nx = nextLesson(), d = store.d; maps.home = maps.home || new MapView($('homeMap'), id => id === 'test' ? openTest() : openLesson(id));
-  $('hDays').textContent = daysTxt(); $('pctTxt').textContent = pctGreen() + '% מהשכונה ירוקה';
+  $('hDays').textContent = daysTxt(); $('pctTxt').textContent = pctGreen() + '% מהעיר ירוקה';
   if (nx) { const m = lessonMeta(nx), i = LESSONS.indexOf(nx); $('hKick').textContent = d.drives ? 'היעד הבא' : 'מתחילים כאן'; $('hTitle').textContent = nx.title; $('hMeta').textContent = `${m.min} דקות · ${m.what} · שיעור ${i + 1} מתוך ${LESSONS.length}` }
-  else { $('hKick').textContent = 'סיימת את כל השיעורים'; $('hTitle').textContent = 'טסט מלא'; $('hMeta').textContent = 'מסלול אקראי בכל השכונה, עם חניה בסוף' }
+  else { $('hKick').textContent = 'סיימת את כל השיעורים'; $('hTitle').textContent = 'טסט מלא'; $('hMeta').textContent = 'מסלול אקראי בכל העיר, עם חניה בסוף' }
   $('hMore').innerHTML = LESSONS.filter(l => l !== nx).map(l => { const [k, lab] = pinKind(l, LESSONS.indexOf(l)); return `<button data-l="${l.id}">${signSvg(k, lab)}${l.title}</button>` }).join('');
   $('hMore').querySelectorAll('button').forEach(b => b.onclick = () => openLesson(b.dataset.l));
   const sheet = $('homeSheet'), vis = visRect($('homeMap'), sheet), c = nx ? lessonPin(nx) : TEST_PIN, start = nx ? nodePt(nx.route[0]) : TEST_PIN;
@@ -79,22 +80,36 @@ $('btnProgress').onclick = () => show('progress');
 $('btnSettings').onclick = () => { $('setDate').value = store.d.testDate || ''; $('setAssist').checked = store.d.assist; $('setVoice').checked = store.d.voice; $('setGyro').checked = store.d.gyro; $('setBig').checked = !!store.d.big; $('resetAsk').hidden = true; show('settings') };
 
 // ---------- שיעור
-function openLesson(id) { state.lesson = L(id); $('lAssist').checked = store.d.assist; show('lesson') }
+// בכל פתיחה של שיעור מוגרל מסלול חדש באותו אזור, עם אותן דרישות. אם אין כזה, נשארים עם מסלול ברירת המחדל
+function freshRoute(l) { const r = genRoute(l.n, { ...lessonOpt(l), starts: nearNodes(l.route[0], 2), tries: 260 }); return r && !r.miss ? [...r] : l.route }
+function openLesson(id) { state.lesson = L(id); state.lroute = freshRoute(state.lesson); $('lAssist').checked = store.d.assist; show('lesson') }
 function drawLesson() {
-  const l = state.lesson, i = LESSONS.indexOf(l), m = lessonMeta(l), pts = lessonPath(l.route, l.park);
+  const l = state.lesson, route = state.lroute || l.route, i = LESSONS.indexOf(l), m = lessonMeta(l), pts = lessonPath(route, l.park);
   $('lKick').textContent = `שיעור ${i + 1} · ${m.min} דקות`; $('lTitle').textContent = l.title; $('lRules').innerHTML = l.rules.map(r => `<li>${r}</li>`).join('');
   maps.lesson = maps.lesson || new MapView($('lessonMap')); maps.lesson.fit(boundsOf(pts, 110), visRect($('lessonMap'), $('lessonSheet')));
-  maps.lesson.overlay(u => { let s = stroke(ptsD(pts), MAPC.blue, 9 * u); l.route.slice(1, -1).forEach(n => { s += `<circle cx="${NODES[n].x}" cy="${NODES[n].y}" r="${5.5 * u}" fill="#fff" stroke="${MAPC.ink}" stroke-width="${2.5 * u}"/>` });
+  maps.lesson.overlay(u => { let s = stroke(ptsD(pts), MAPC.blue, 9 * u); route.slice(1, -1).forEach(n => { s += `<circle cx="${NODES[n].x}" cy="${NODES[n].y}" r="${5.5 * u}" fill="#fff" stroke="${MAPC.ink}" stroke-width="${2.5 * u}"/>` });
     const e = pts[pts.length - 1]; return s + pin(l.park ? 'park' : 'end', e[0], e[1], '', u * (l.park ? .62 : .8)) + puck(pts[0][0], pts[0][1], u * .9, 'look') });
 }
 $('lAssist').onchange = e => { store.d.assist = e.target.checked; store.save() };
-$('btnDrive').onclick = () => { const l = state.lesson; goFull(); startDrive({ mode: 'lesson', route: l.route, park: l.park || 'none', events: l.events, quiet: l.quiet, arrows: l.arrows, bus: l.bus }, { lesson: l, title: l.title }) };
+$('btnDrive').onclick = () => { const l = state.lesson; goFull(); startDrive({ mode: 'lesson', route: state.lroute || l.route, park: l.park || 'none', events: l.events, quiet: l.quiet, arrows: l.arrows, bus: l.bus, merge: l.merge, noov: l.noov, intro: lessonIntro(l) }, { lesson: l, title: l.title }) };
 
 // ---------- טסט
-function openTest() { $('tAssist').checked = store.d.assist; const t = store.d.tests[store.d.tests.length - 1], b = $('tLast'); b.hidden = !(t && store.d.last && store.d.last.mode === 'test'); if (t) b.textContent = 'הטסט האחרון: ' + (t.pass ? 'עברת' : 'לא עברת'); show('test') }
+// סוג הטסט נבחר בשורת הכפתורים. "הגרלה" בוחרת סוג אקראי בכל התנעה
+const TTYPES = [...TESTS, { id: 'rand', title: 'הגרלה', sub: 'סוג טסט אקראי בכל פעם', n: 13, park: 'any' }];
+const ttype = () => TTYPES.find(t => t.id === store.d.ttype) || TTYPES[0];
+function drawTestType() { const t = ttype(); $('tKick').textContent = t.title; $('tMin').textContent = testMinutes(t); $('tSub').textContent = t.sub;
+  $('tTypes').querySelectorAll('button').forEach(b => { const on = b.dataset.t === t.id; b.classList.toggle('on', on); b.setAttribute('aria-checked', on) }) }
+$('tTypes').innerHTML = TTYPES.map(t => `<button role="radio" data-t="${t.id}">${t.title}</button>`).join('');
+$('tTypes').querySelectorAll('button').forEach(b => b.onclick = () => { store.d.ttype = b.dataset.t; store.save(); drawTestType(); b.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }) });
+function openTest() { $('tAssist').checked = store.d.assist; const t = store.d.tests[store.d.tests.length - 1], b = $('tLast'); b.hidden = !(t && store.d.last && store.d.last.mode === 'test'); if (t) b.textContent = 'הטסט האחרון: ' + (t.pass ? 'עברת' : 'לא עברת'); drawTestType(); show('test') }
 $('tAssist').onchange = e => { store.d.assist = e.target.checked; store.save() };
-$('tLast').onclick = () => { state.res = store.d.last.res; state.ctx = { title: 'טסט מלא', mode: 'test', when: store.d.last.when }; show('report') };
-function startTest() { goFull(); const route = genRoute(TEST.nodes); startDrive({ mode: 'test', route, park: Math.random() < .5 ? 'par' : 'perp', events: TEST.events }, { title: 'טסט מלא' }) }
+$('tLast').onclick = () => { state.res = store.d.last.res; state.ctx = { title: store.d.last.title || 'טסט מלא', mode: 'test', when: store.d.last.when }; show('report') };
+function testCfg() { let t = ttype(); if (t.id === 'rand') { const c = TESTS.filter(x => x.id !== 'weak' && x.id !== 'long'); t = c[Math.floor(Math.random() * c.length)] }
+  const opt = { need: t.need, max: t.max, w: t.w };
+  if (t.id === 'weak') { const top = Object.entries(store.d.weak).sort((a, b) => b[1].n - a[1].n).map(([k]) => WEAK2F[k]).filter(Boolean).slice(0, 4); if (top.length) { opt.w = { S: [.3, 3] }; for (const f of top) opt.w[f] = [5, 4] } }
+  const route = genRoute(t.n, opt), park = t.park === 'any' ? (Math.random() < .5 ? 'par' : 'perp') : t.park;
+  return { cfg: { mode: 'test', route: [...route], park, events: t.events, bus: t.bus, arrows: t.arrows, dense: t.dense }, title: t.title } }
+function startTest() { goFull(); const t = testCfg(); startDrive(t.cfg, { title: t.title }) }
 { const b = $('btnIgnite'); let t0 = 0, raf = 0; const stop = () => { cancelAnimationFrame(raf); t0 = 0; b.style.setProperty('--p', 0) };
   const tick = () => { const p = Math.min(1, (performance.now() - t0) / 650); b.style.setProperty('--p', p); if (p >= 1) { stop(); startTest() } else raf = requestAnimationFrame(tick) };
   b.addEventListener('pointerdown', e => { e.preventDefault(); t0 = performance.now(); tick() }); ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => b.addEventListener(t, stop));
@@ -185,5 +200,6 @@ $('btnReset').onclick = () => { $('resetAsk').hidden = false }; $('btnResetNo').
 $('btnResetYes').onclick = () => { const keep = { onboarded: 1 }; try { localStorage.removeItem(KEY) } catch (e) { } store.load(); Object.assign(store.d, keep); store.save(); show('home') };
 $('btnStart').onclick = () => { store.d.onboarded = 1; store.d.testDate = $('obDate').value || null; store.save(); show('home') };
 
+addEventListener('pointerdown', V.unlock, true); addEventListener('keydown', V.unlock, true); V.init();
 (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(() => show(store.d.onboarded ? 'home' : 'onboard'));
-window.__app = { store, show, openLesson, openTest, startDrive, state, genRoute };
+window.__app = { store, show, openLesson, openTest, startDrive, startTest, testCfg, freshRoute, state, genRoute, LESSONS, TESTS };
