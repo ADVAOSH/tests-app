@@ -191,7 +191,7 @@ export function pin(kind, x, y, label = '', k = 1, attr = '') {
   else if (kind === 'halo') s = `<circle cx="${x}" cy="${y}" r="${60 * k}" fill="${C.blue}" opacity=".18"/>`;
   else if (kind === 'start') s = `<circle cx="${x}" cy="${y}" r="${13 * k}" fill="#fff" stroke="${C.ink}" stroke-width="${5 * k}"/>`;
   else if (kind === 'end') s = `<circle cx="${x}" cy="${y}" r="${13 * k}" fill="${C.ink}" stroke="#fff" stroke-width="${5 * k}"/>`;
-  return attr ? `<g ${attr}>${s}</g>` : s;
+  return attr ? `<g ${attr}><circle cx="${x}" cy="${y}" r="${30 * k}" fill="transparent"/>${s}</g>` : s;
 }
 export function mapSvg(overlay = '', vb = null) {
   const b = vb || [BOUNDS.x0, BOUNDS.y0, BOUNDS.x1 - BOUNDS.x0, BOUNDS.y1 - BOUNDS.y0];

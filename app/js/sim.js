@@ -282,18 +282,20 @@ export function createDrive(cfg, hooks = {}) {
   // ---------- קלט
   const inp = { gas: 0, brake: 0, steer: 0, lookYaw: 0, lookPitch: 0, dragYaw: 0, dragPitch: 0, gyroYaw: 0, gyroPitch: 0, sig: 0 }; const keys = {};
   on(window, 'keydown', e => { keys[e.code] = 1; if (e.repeat) return; if (e.code === 'KeyQ') toggleSig(-1); if (e.code === 'KeyE') toggleSig(1); if (e.code === 'KeyR') gear(); if (e.code === 'Enter' && park.zone) parkDone() }); on(window, 'keyup', e => { keys[e.code] = 0 });
-  const hold = (el, k) => { const dn = e => { e.preventDefault(); inp[k] = 1; el.classList.add('on') }, off = () => { inp[k] = 0; el.classList.remove('on') };['pointerup', 'pointercancel'].forEach(t => on(el, t, off)); on(el, 'pointerleave', e => { if (e.pointerType === 'mouse') off() }); on(el, 'pointerdown', e => { try { el.setPointerCapture(e.pointerId) } catch (_) { } dn(e) }) };
+  const buzz = n => { try { navigator.vibrate && navigator.vibrate(n) } catch (_) { } };
+  const hold = (el, k) => { const dn = e => { e.preventDefault(); inp[k] = 1; el.classList.add('on'); buzz(8) }, off = () => { inp[k] = 0; el.classList.remove('on') };['pointerup', 'pointercancel'].forEach(t => on(el, t, off)); on(el, 'pointerleave', e => { if (e.pointerType === 'mouse') off() }); on(el, 'pointerdown', e => { try { el.setPointerCapture(e.pointerId) } catch (_) { } dn(e) }) };
   ['gesturestart', 'gesturechange', 'dblclick'].forEach(t => on(document, t, e => e.preventDefault(), { passive: false }));
   on(document, 'touchmove', e => { if (!e.target.closest('.scr')) e.preventDefault() }, { passive: false });
   hold($('gas'), 'gas'); hold($('brake'), 'brake'); hold($('stL'), 'stL'); hold($('stR'), 'stR');
-  function gear() { if (Math.abs(ego.v) > .4) { flash('עצור לגמרי לפני החלפת הילוך'); return } ego.gear *= -1; if (park.zone) { park.gears++; park.revChk = false } $('gD').classList.toggle('on', ego.gear > 0); $('gR').classList.toggle('on', ego.gear < 0) }
+  function gear() { if (Math.abs(ego.v) > .4) { flash('עצור לגמרי לפני החלפת הילוך'); return } ego.gear *= -1; if (park.zone) { park.gears++; park.revChk = false } $('gD').classList.toggle('on', ego.gear > 0); $('gR').classList.toggle('on', ego.gear < 0); $('gear').setAttribute('aria-label', 'הילוך: ' + (ego.gear > 0 ? 'קדימה' : 'רוורס') + '. לחיצה מחליפה'); buzz(12) }
   on($('gear'), 'pointerdown', e => { e.preventDefault(); gear() });
-  function toggleSig(d) { inp.sig = inp.sig === d ? 0 : d }
+  function toggleSig(d) { inp.sig = inp.sig === d ? 0 : d; $('sigL').setAttribute('aria-pressed', inp.sig < 0); $('sigR').setAttribute('aria-pressed', inp.sig > 0); buzz(12) }
+  let glance = null; for (const [id, y, p] of [['mirL', 43, 0], ['mirC', -27, 20], ['mirR', -63, 0]]) { const el = $(id); if (el) { on(el, 'pointerdown', e => { e.preventDefault(); glance = { y, p, until: performance.now() + 1200, el }; el.classList.add('on'); buzz(8) }); on(el, 'contextmenu', e => e.preventDefault()) } }
   on($('sigL'), 'pointerdown', e => { e.preventDefault(); toggleSig(-1) }); on($('sigR'), 'pointerdown', e => { e.preventDefault(); toggleSig(1) });
   on($('rc'), 'pointerdown', e => { e.preventDefault(); gy0 = null; inp.dragYaw = inp.dragPitch = 0 });
-  on($('pdone'), 'pointerdown', e => { e.preventDefault(); parkDone() });
-  const beltOn = () => { st.belt = true; $('belt').hidden = true }; on($('belt'), 'pointerdown', e => { e.preventDefault(); beltOn() }); on(window, 'keydown', e => { if (e.code === 'KeyB') beltOn() });
-  on($('quit'), 'pointerdown', e => { e.preventDefault(); st.run = false; try { speechSynthesis.cancel() } catch (_) { } hooks.onQuit && hooks.onQuit() });
+  on($('pdone'), 'click', () => parkDone());
+  const beltOn = () => { st.belt = true; $('belt').hidden = true }; on($('belt'), 'click', () => beltOn()); on(window, 'keydown', e => { if (e.code === 'KeyB') beltOn() });
+  on($('quit'), 'click', () => { hooks.onQuit && hooks.onQuit() });
   let lId = null, lx = 0, ly = 0;
   on(R.domElement, 'pointerdown', e => { lId = e.pointerId; lx = e.clientX; ly = e.clientY });
   on(window, 'pointermove', e => { if (e.pointerId !== lId) return; inp.dragYaw = clamp(inp.dragYaw + (e.clientX - lx) * .25, -100, 100); inp.dragPitch = clamp(inp.dragPitch + (e.clientY - ly) * .15, -25, 25); lx = e.clientX; ly = e.clientY });
@@ -308,9 +310,9 @@ export function createDrive(cfg, hooks = {}) {
 
   // ---------- מצב הנסיעה, הבוחן והחוקים
   const st = { t: 0, run: false, errs: [], flags: {}, inLeftT: 0, overSp: 0, done: false, lastLane: 1, frame: 0, path: [[ego.x, ego.z]], dist: 0, bad: new Set(), mo: startParked ? 0 : 2, slowT: 0, hesT: 0, stillT: 0, belt: !startParked || !!cfg.bot, sig0: 0, sigT: -9 };
-  function flash(txt, col = '#FFC917') { const el = $('err'); el.textContent = txt; el.style.setProperty('--c', col); el.classList.add('on'); clearTimeout(flash.tm); flash.tm = setTimeout(() => el.classList.remove('on'), 2800) }
+  function flash(txt, col = '#FFC917') { const el = $('err'); el.textContent = txt; el.style.setProperty('--c', col); el.classList.add('on'); clearTimeout(flash.tm); flash.tm = setTimeout(() => el.classList.remove('on'), 4500) }
   function err(k, sev, txt) { if (st.flags[k] || st.done) return; st.flags[k] = 1; const G = segs[ego.ci]; st.errs.push({ sev, txt, k: k.slice(0, 2), t: st.t, x: ego.x, z: ego.z, edge: G.edge.id, street: G.node && G.node.name && ego.s > G.len - 30 ? G.node.name : G.edge.name }); st.bad.add(G.edge.id);
-    if (COACH || sev === 'x') { flash(txt, sev === 'l' ? '#FFC917' : '#E8452C'); say(txt) } if (sev === 'x') finish() }
+    buzz(sev === 'l' ? 40 : [60, 60, 60]); if (COACH || sev === 'x') { flash(txt, sev === 'l' ? '#FFC917' : '#E8452C'); say(txt) } if (sev === 'x') finish() }
   let lastSay = ''; function say(s) { if (!cfg.voice || s === lastSay) return; lastSay = s; try { const u = new SpeechSynthesisUtterance(s); u.lang = 'he-IL'; speechSynthesis.cancel(); speechSynthesis.speak(u) } catch (e) { } }
   function instr(s) { if ($('instr').textContent !== s) { $('instr').textContent = s; say(s) } }
   const checked = (n, s = 5) => st.t - mirrors.find(m => m.name === n).last < s;
@@ -362,7 +364,8 @@ export function createDrive(cfg, hooks = {}) {
     [ego.s, ego.d] = loc(g, ego.x, ego.z);
     { const p = st.path[st.path.length - 1]; if (Math.hypot(ego.x - p[0], ego.z - p[1]) > 10) st.path.push([ego.x, ego.z]) }
     // מבט: ג'ירו, גרירה או מקלדת
-    const ky = keys.KeyZ ? 43 : keys.KeyC ? -63 : keys.KeyX ? -27 : 0, kp = keys.KeyX ? 20 : 0;
+    if (glance && performance.now() > glance.until) { glance.el.classList.remove('on'); glance = null }
+    const ky = keys.KeyZ ? 43 : keys.KeyC ? -63 : keys.KeyX ? -27 : glance ? glance.y : 0, kp = keys.KeyX ? 20 : glance ? glance.p : 0;
     if (lId == null) { inp.dragYaw *= Math.pow(.15, dt); inp.dragPitch *= Math.pow(.15, dt) }
     const ty = ky || (-inp.dragYaw) || inp.gyroYaw, tp = kp || (-inp.dragPitch) || inp.gyroPitch;
     inp.lookYaw += (ty - inp.lookYaw) * Math.min(1, dt * 10); inp.lookPitch += (tp - inp.lookPitch) * Math.min(1, dt * 10);
@@ -585,7 +588,7 @@ export function createDrive(cfg, hooks = {}) {
       const b = $('rcam').getBoundingClientRect(), c = R.domElement.getBoundingClientRect(), Wd = c.width, Hd = c.height; ocam.right = Wd; ocam.top = Hd; ocam.updateProjectionMatrix(); rq.scale.set(b.width, b.height, 1); rq.position.set(b.left - c.left + b.width / 2, Hd - (b.top - c.top + b.height / 2), 0);
       R.autoClear = false; R.clearDepth(); R.render(hud, ocam); R.autoClear = true }
     $('kmh').textContent = Math.round(Math.abs(ego.v) * 3.6); const G = segs[ego.ci]; $('lim').textContent = limitAt(G); $('street').textContent = G.edge.name;
-    const bl = st.t % .8 < .4; $('sigL').classList.toggle('on', inp.sig === -1 && bl); $('sigR').classList.toggle('on', inp.sig === 1 && bl); $('sigL').classList.toggle('act', inp.sig === -1); $('sigR').classList.toggle('act', inp.sig === 1);
+    const bl = st.t % .8 < .4; $('sigL').classList.toggle('on', inp.sig === -1 && bl); $('sigR').classList.toggle('on', inp.sig === 1 && bl); $('sigL').classList.toggle('act', inp.sig === -1); $('sigR').classList.toggle('act', inp.sig === 1); if (st.sigA !== inp.sig) { st.sigA = inp.sig; $('sigL').setAttribute('aria-pressed', inp.sig < 0); $('sigR').setAttribute('aria-pressed', inp.sig > 0) }
   }
   let prev = performance.now();
   function loop(now) { if (disposed) return; const dt = Math.min(.05, (now - prev) / 1000); prev = now; if (st.run && !st.done) { st.t += dt; step(dt) } render(); raf = requestAnimationFrame(loop) }
