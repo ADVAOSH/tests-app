@@ -40,8 +40,9 @@ class MapView {
     this.el.addEventListener('pointermove', e => { const p = P.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; P.set(e.pointerId, [e.clientX, e.clientY]); moved += Math.abs(dx) + Math.abs(dy); const u = this.upp();
       if (P.size === 1) this.set(this.clampVb([this.vb[0] - dx * u, this.vb[1] - dy * u, this.vb[2], 0]));
       else if (P.size === 2) { const a = [...P.values()], d = Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]); if (d0 > 0 && d > 0) this.zoom(d0 / d, (a[0][0] + a[1][0]) / 2, (a[0][1] + a[1][1]) / 2); d0 = d } });
-    const up = e => { if (!P.has(e.pointerId)) return; P.delete(e.pointerId); if (!P.size && moved < 8 && e.type === 'pointerup' && tgt && this.onTap) { const t = tgt.closest && tgt.closest('[data-lesson]'); if (t) this.onTap(t.getAttribute('data-lesson')) } };
+    const up = e => { if (!P.has(e.pointerId)) return; P.delete(e.pointerId); if (!P.size && moved < 20 && e.type === 'pointerup' && tgt && this.onTap) { const t = tgt.closest && tgt.closest('[data-lesson]'); if (t) this.onTap(t.getAttribute('data-lesson')) } };
     this.el.addEventListener('pointerup', up); this.el.addEventListener('pointercancel', up);
+    this.el.addEventListener('keydown', e => { const t = e.target.closest && e.target.closest('[data-lesson]'); if (t && this.onTap && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); this.onTap(t.getAttribute('data-lesson')) } });
     this.el.addEventListener('wheel', e => { e.preventDefault(); this.zoom(e.deltaY > 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY) }, { passive: false }) }
   clampVb(vb) { const cx = vb[0] + vb[2] / 2, [W, H] = this.size(), h = vb[2] * H / W, cy = vb[1] + h / 2; const nx = Math.max(BOUNDS.x0, Math.min(BOUNDS.x1, cx)), ny = Math.max(BOUNDS.y0, Math.min(BOUNDS.y1, cy)); return [vb[0] + nx - cx, vb[1] + ny - cy, vb[2], 0] }
   zoom(f, px, py) { const r = this.el.getBoundingClientRect(), u = this.upp(), w = Math.max(260, Math.min(BOUNDS.x1 - BOUNDS.x0 + 400, this.vb[2] * f)), k = w / this.vb[2], mx = this.vb[0] + (px - r.left) * u, my = this.vb[1] + (py - r.top) * u; this.set(this.clampVb([mx - (mx - this.vb[0]) * k, my - (my - this.vb[1]) * k, w, 0])) }
@@ -62,21 +63,26 @@ addEventListener('resize', () => { clearTimeout(state.rz); state.rz = setTimeout
 // ---------- בית
 function drawHome() {
   const nx = nextLesson(), d = store.d; maps.home = maps.home || new MapView($('homeMap'), id => id === 'test' ? openTest() : openLesson(id));
-  $('hDays').textContent = daysTxt(); $('pctTxt').textContent = pctGreen() + '% מהעיר ירוקה';
+  $('hDays').textContent = daysTxt(); $('pctTxt').textContent = pctGreen() + '% ירוק'; $('lesTxt').textContent = LESSONS.filter(l => d.lessons[l.id] && d.lessons[l.id].pass).length + ' מתוך ' + LESSONS.length;
   if (nx) { const m = lessonMeta(nx), i = LESSONS.indexOf(nx); $('hKick').textContent = d.drives ? 'היעד הבא' : 'מתחילים כאן'; $('hTitle').textContent = nx.title; $('hMeta').textContent = `${m.min} דקות · ${m.what} · שיעור ${i + 1} מתוך ${LESSONS.length}` }
   else { $('hKick').textContent = 'סיימת את כל השיעורים'; $('hTitle').textContent = 'טסט מלא'; $('hMeta').textContent = 'מסלול אקראי בכל העיר, עם חניה בסוף' }
-  $('hMore').innerHTML = LESSONS.filter(l => l !== nx).map(l => { const [k, lab] = pinKind(l, LESSONS.indexOf(l)); return `<button data-l="${l.id}">${signSvg(k, lab)}${l.title}</button>` }).join('');
-  $('hMore').querySelectorAll('button').forEach(b => b.onclick = () => openLesson(b.dataset.l));
   const sheet = $('homeSheet'), vis = visRect($('homeMap'), sheet), c = nx ? lessonPin(nx) : TEST_PIN, start = nx ? nodePt(nx.route[0]) : TEST_PIN;
-  const chip = $('btnProgress'); chip.style.top = (sheet.getBoundingClientRect().top - 58) + 'px';
   const w = Math.max(430, Math.min(640, vis.w * 1.25)); maps.home.fit([c[0] - w / 2, c[1] - w * vis.h / vis.w / 2, w, w * vis.h / vis.w], vis);
-  maps.home.overlay(u => { const k = u * .7; let s = pin('halo', start[0], start[1], '', u * .75);
-    LESSONS.forEach((l, i) => { const [kind, lab] = pinKind(l, i), p = lessonPin(l); s += pin(kind, p[0], p[1], lab, k, `data-lesson="${l.id}"`) });
-    s += pin('test', TEST_PIN[0], TEST_PIN[1], 'טסט', k, 'data-lesson="test"'); return s + puck(start[0], start[1], u) });
+  maps.home.overlay(u => { const k = u; let s = pin('halo', start[0], start[1], '', u * .75);
+    LESSONS.forEach((l, i) => { const [kind, lab] = pinKind(l, i), p = lessonPin(l); s += pin(kind, p[0], p[1], lab, k, `data-lesson="${l.id}" role="button" tabindex="0" aria-label="שיעור ${i + 1}: ${l.title}${kind === 'done' ? ' (הושלם)' : ''}"`) });
+    s += pin('test', TEST_PIN[0], TEST_PIN[1], 'טסט', k, 'data-lesson="test" role="button" tabindex="0" aria-label="טסט מלא"'); return s + puck(start[0], start[1], u) });
 }
 $('btnGo').onclick = () => { const nx = nextLesson(); nx ? openLesson(nx.id) : openTest() };
 $('btnTest').onclick = () => openTest();
 $('btnProgress').onclick = () => show('progress');
+// כל השיעורים: רשימה אנכית, כל שורה עם מצב כתוב במילים
+function drawLessons() { const d = store.d, nx = nextLesson(), done = LESSONS.filter(l => d.lessons[l.id] && d.lessons[l.id].pass).length;
+  $('lesKick').textContent = `${done} מתוך ${LESSONS.length} הושלמו`;
+  $('lesList').innerHTML = LESSONS.map((l, i) => { const [k, lab] = pinKind(l, i), m = lessonMeta(l), stt = k === 'done' ? 'הושלם' : nx && nx.id === l.id ? 'הבא בתור' : ''; return `<li><button data-l="${l.id}">${signSvg(k, lab)}<span><b>${l.title}</b><small>${m.min} דקות · ${m.what}</small></span>${stt ? `<em class="${k}">${stt}</em>` : ''}</button></li>` }).join('');
+  $('lesList').querySelectorAll('button').forEach(b => b.onclick = () => openLesson(b.dataset.l)) }
+$('btnLessons').onclick = () => { drawLessons(); show('lessons'); document.querySelector('#lessons .page').scrollTop = 0 };
+$('btnTest2').onclick = () => openTest();
+$('btnRules0').onclick = () => { state.factsFrom = 'home'; drawRules(); show('rules') };
 $('btnSettings').onclick = () => { $('setDate').value = store.d.testDate || ''; $('setAssist').checked = store.d.assist; $('setVoice').checked = store.d.voice; $('setGyro').checked = store.d.gyro; $('setBig').checked = !!store.d.big; $('resetAsk').hidden = true; show('settings') };
 
 // ---------- שיעור
@@ -112,7 +118,7 @@ function testCfg() { let t = ttype(); if (t.id === 'rand') { const c = TESTS.fil
 function startTest() { goFull(); const t = testCfg(); startDrive(t.cfg, { title: t.title }) }
 { const b = $('btnIgnite'); let t0 = 0, raf = 0; const stop = () => { cancelAnimationFrame(raf); t0 = 0; b.style.setProperty('--p', 0) };
   const tick = () => { const p = Math.min(1, (performance.now() - t0) / 650); b.style.setProperty('--p', p); if (p >= 1) { stop(); startTest() } else raf = requestAnimationFrame(tick) };
-  b.addEventListener('pointerdown', e => { e.preventDefault(); t0 = performance.now(); tick() }); ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => b.addEventListener(t, stop));
+  b.addEventListener('pointerdown', e => { e.preventDefault(); b.classList.remove('nudge'); t0 = performance.now(); tick() }); ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => b.addEventListener(t, () => { if (t0 && t === 'pointerup') { void b.offsetWidth; b.classList.add('nudge'); try { navigator.vibrate && navigator.vibrate(30) } catch (_) { } } stop() }));
   b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); startTest() } }) }
 
 // ---------- נהיגה
@@ -125,13 +131,25 @@ async function startDrive(cfg, ctx) {
   await new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)));
   const { createDrive } = await import('./sim.js'); if (state.drive) state.drive.dispose();
   const q = new URLSearchParams(location.search);
-  state.drive = createDrive({ ...cfg, assist: store.d.assist, voice: store.d.voice, gyro: store.d.gyro, bot: q.has('bot') }, { onFinish: finishDrive, onQuit: quitDrive }); window.__drive = state.drive;
+  state.drive = createDrive({ ...cfg, assist: store.d.assist, voice: store.d.voice, gyro: store.d.gyro, bot: q.has('bot') }, { onFinish: finishDrive, onQuit: () => pauseDrive(true) }); window.__drive = state.drive;
   $('loading').hidden = true;
   const begin = () => { if (!state.drive) return; if (portraitMq.matches) { const h = () => { if (!portraitMq.matches) { portraitMq.removeEventListener('change', h); setTimeout(begin, 500) } }; portraitMq.addEventListener('change', h); return } state.drive.start() };
-  if (!store.d.seenHow) { $('howto').hidden = false; $('btnHowGo').onclick = () => { store.d.seenHow = 1; store.save(); $('howto').hidden = true; begin() } } else begin();
+  $('pause').hidden = true;
+  if (!store.d.seenHow) openHow(() => { store.d.seenHow = 1; store.save(); begin() }); else begin();
 }
+// "איך נוהגים" נפתח מכל מקום: בתחילת נסיעה, מכפתור העזרה, מההפסקה ומההגדרות
+function openHow(then) { const h = $('howto'); h.hidden = false; h.querySelector('ol').scrollTop = 0; $('btnHowGo').textContent = state.screen === 'drive' ? 'הבנתי, נוסעים' : 'הבנתי'; $('btnHowGo').onclick = () => { h.hidden = true; then && then() }; $('btnHowGo').focus({ preventScroll: true }) }
+// הפסקה: עוצרת את הסימולציה. יציאה למפה רק אחרי אישור, כדי שלחיצה בטעות לא תמחק נסיעה
+function pauseDrive(showCard) { if (!state.drive || state.screen !== 'drive') return; state.drive.pause(true); if (showCard && $('howto').hidden) { $('pause').hidden = false; $('btnResume').focus({ preventScroll: true }) } }
+function resumeDrive() { $('pause').hidden = true; if (state.drive && !portraitMq.matches) state.drive.pause(false) }
+$('btnResume').onclick = resumeDrive;
+$('btnPauseHow').onclick = () => { $('pause').hidden = true; openHow(resumeDrive) };
+$('btnPauseQuit').onclick = () => { $('pause').hidden = true; quitDrive() };
+portraitMq.addEventListener('change', () => { if (!state.drive || state.screen !== 'drive') return; if (portraitMq.matches) state.drive.pause(true); else if ($('pause').hidden && $('howto').hidden) state.drive.pause(false) });
+document.addEventListener('visibilitychange', () => { if (document.hidden) pauseDrive(true) });
+addEventListener('contextmenu', e => { if (!e.target.closest('input,a,.page')) e.preventDefault() });
 function endDrive() { if (state.drive) { state.drive.dispose(); state.drive = null; window.__drive = null } exitFull() }
-function quitDrive() { endDrive(); show('home') }
+function quitDrive() { $('pause').hidden = true; $('howto').hidden = true; endDrive(); show('home') }
 $('rotQuit').onclick = quitDrive;
 function finishDrive(res) {
   endDrive(); const d = store.d, ctx = state.ctx; d.drives++;
@@ -184,7 +202,7 @@ function drawProgress() {
 $('btnFacts').onclick = () => { state.factsFrom = 'progress'; show('facts') }; $('btnFacts2').onclick = () => { state.factsFrom = 'settings'; show('facts') };
 function drawRules() { const w = store.d.weak || {}, by = {}; for (const r of BOOK) (by[RULES[r[0][0]][0]] ||= []).push(r);
   $('ruleSum').textContent = `${BOOK.length} חוקים שהבוחן של טסטי בודק בכל נסיעה, לפי הסעיפים של טופס הבוחן. עוברים עם עד 2 טעויות קלות, בלי חמורה ובלי עצירת טסט.`;
-  $('ruleList').innerHTML = Object.keys(CATS).filter(c => by[c]).map(c => `<h2>${CATS[c]}</h2><ul>` + by[c].map(([ks, t, sv]) => { const n = ks.reduce((a, k) => a + ((w[k] && w[k].n) || 0), 0); return `<li><i class="sv ${sv}"></i><div><b>${t}</b><span class="t">${RULES[ks[0]][1]}</span>${n ? `<small>קרה לך ${n === 1 ? 'פעם אחת' : n + ' פעמים'}</small>` : ''}</div></li>` }).join('') + '</ul>').join('') }
+  $('ruleList').innerHTML = Object.keys(CATS).filter(c => by[c]).map(c => `<h2>${CATS[c]}</h2><ul>` + by[c].map(([ks, t, sv]) => { const n = ks.reduce((a, k) => a + ((w[k] && w[k].n) || 0), 0); return `<li><i class="sv ${sv}"></i><div><b>${t}</b><em class="tag ${sv}">${{ l: 'קלה', h: 'חמורה', x: 'עצירת טסט' }[sv] || ''}</em><span class="t">${RULES[ks[0]][1]}</span>${n ? `<small>קרה לך ${n === 1 ? 'פעם אחת' : n + ' פעמים'}</small>` : ''}</div></li>` }).join('') + '</ul>').join('') }
 $('btnRules').onclick = () => { state.factsFrom = 'progress'; drawRules(); show('rules') }; $('btnRules2').onclick = () => { state.factsFrom = 'settings'; drawRules(); show('rules') };
 $('factList').innerHTML = FACTS.map(([t, x]) => `<li><b>${t}</b><span>${x}</span></li>`).join('');
 
@@ -194,8 +212,8 @@ for (const [id, k] of [['setAssist', 'assist'], ['setVoice', 'voice'], ['setGyro
 const applyBig = () => document.body.classList.toggle('bigtxt', !!store.d.big); applyBig();
 $('setBig').onchange = e => { store.d.big = e.target.checked; store.save(); applyBig() };
 // עזרה תוך כדי נסיעה: עוצר את הסימולציה ומציג שוב את "איך נוהגים"
-$('help').onclick = () => { if (!state.drive || !$('howto').hidden) return; state.drive.pause(true); $('howto').hidden = false; $('btnHowGo').onclick = () => { $('howto').hidden = true; state.drive && state.drive.pause(false) } };
-$('btnHow2').onclick = () => { store.d.seenHow = 0; store.save(); $('btnHow2').textContent = 'איך נוהגים: יוצג בתחילת הנסיעה הבאה' };
+$('help').onclick = () => { if (!state.drive || !$('howto').hidden || !$('pause').hidden) return; state.drive.pause(true); openHow(resumeDrive) };
+$('btnHow2').onclick = () => openHow();
 $('btnReset').onclick = () => { $('resetAsk').hidden = false }; $('btnResetNo').onclick = () => { $('resetAsk').hidden = true };
 $('btnResetYes').onclick = () => { const keep = { onboarded: 1 }; try { localStorage.removeItem(KEY) } catch (e) { } store.load(); Object.assign(store.d, keep); store.save(); show('home') };
 $('btnStart').onclick = () => { store.d.onboarded = 1; store.d.testDate = $('obDate').value || null; store.save(); show('home') };

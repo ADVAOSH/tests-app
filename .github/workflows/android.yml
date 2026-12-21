@@ -1,7 +1,7 @@
 name: Android build
 on:
   push:
-    branches: [claude/project-thread-e22mr9]
+    branches: [claude/project-thread-e22mr9, claude/project-thread-8jnhuc]
     paths-ignore: ['README.md']
   workflow_dispatch:
 permissions:
