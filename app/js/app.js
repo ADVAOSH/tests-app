@@ -80,25 +80,28 @@ const state = { screen: null, lesson: null, cfg: null, ctx: null, res: null, dri
 const maps = {};
 function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); state.screen = id; document.querySelector('meta[name=theme-color]').content = { test: '#1A2030', stopped: '#E8452C', onboard: '#23A55A', drive: '#111111' }[id] || '#EFE6CF';
   const scr = $(id), h = scr && id !== 'drive' && scr.querySelector('h1'); if (h) { h.tabIndex = -1; try { h.focus({ preventScroll: true }) } catch (e) { } }
-  syncHist();
+  hist(id);
   requestAnimationFrame(() => { try { ({ home: drawHome, lesson: drawLesson, report: drawReport, progress: drawProgress, stopped: drawStopped }[id] || (() => { }))() } catch (e) { console.error(e); if (id !== 'home') show('home') } }) }
-// כפתור החזרה של הטלפון (וגם Escape): סוגר חלון פתוח, עוצר נסיעה להפסקה, או חוזר מסך אחד. רק מהמפה הוא יוצא מהאפליקציה
-const hist = { armed: false, skip: false };
-function syncHist() { const need = !!state.screen && state.screen !== 'home' && state.screen !== 'onboard';
-  try { if (need && !hist.armed) { history.pushState({ testi: 1 }, ''); hist.armed = true } else if (!need && hist.armed) { hist.armed = false; hist.skip = true; history.back() } } catch (e) { } }
+// חזרה (כפתור הטלפון או Escape): סוגר חלון פתוח, עוצר נסיעה להפסקה, או חוזר מסך אחד
 function goBack() {
   if (!$('howto').hidden) return $('btnHowGo').click();
   if (!$('ttModal').hidden) return closeTT();
   if (!$('pause').hidden) return resumeDrive();
   if (state.screen === 'drive') return state.drive ? pauseDrive(true) : undefined;
   const b = document.querySelector('.screen.on [data-back]'); if (b) b.click(); else if (state.screen !== 'home' && state.screen !== 'onboard') show('home') }
-addEventListener('popstate', () => { if (hist.skip) { hist.skip = false; hist.armed = false; syncHist(); return } hist.armed = false; goBack(); syncHist() });
 addEventListener('keydown', e => { if (e.key === 'Escape' && state.screen !== 'home' && state.screen !== 'onboard') { e.preventDefault(); goBack() } });
 // כשחלון פתוח, המסך שמאחוריו לא מקבל מגע, פוקוס או קורא מסך
 { const modals = [...document.querySelectorAll('body > .modal')], sync = () => { const open = modals.some(m => !m.hidden); document.querySelectorAll('.screen').forEach(s => { s.inert = open }) };
   const mo = new MutationObserver(sync); modals.forEach(m => mo.observe(m, { attributes: true, attributeFilter: ['hidden'] })) }
 document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => show(b.dataset.back === 'progress' && state.factsFrom ? state.factsFrom : b.dataset.back)));
 addEventListener('resize', () => { clearTimeout(state.rz); state.rz = setTimeout(() => { if (state.screen && state.screen !== 'drive') show(state.screen) }, 150) });
+
+// כפתור "חזרה" של הטלפון: מסך שאינו הבית מוסיף צעד אחד להיסטוריה, וחזרה מפעילה את כפתור החזרה של המסך. בנסיעה היא פותחת הפסקה
+const ROOT = { home: 1, onboard: 1 }; let deep = false, skipPop = 0;
+function hist(id) { try { if (ROOT[id]) { if (deep) { deep = false; skipPop++; history.back() } } else if (!deep) { deep = true; history.pushState({ testi: 1 }, '') } } catch (e) { } }
+addEventListener('popstate', () => { if (skipPop) { skipPop--; return } deep = false;
+  goBack();
+  if (!ROOT[state.screen]) hist(state.screen) });
 
 // ---------- בית
 function drawHome() {
@@ -166,9 +169,12 @@ function startTest() { goFull(); const t = testCfg(); startDrive(t.cfg, { title:
   b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); startTest() } }) }
 
 // ---------- נהיגה
-function goFull() { try { const p = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); if (p && p.then) p.then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => { })).catch(() => { }) } catch (e) { }
+// באפליקציה המותקנת (Capacitor) נועלים את המסך לרוחב בזמן נסיעה ומשחררים בסיום. בדפדפן זה נעשה דרך מסך מלא
+const nat = (plugin, method, opts) => { try { const C = window.Capacitor; if (C && C.nativePromise && (!C.isNativePlatform || C.isNativePlatform())) return C.nativePromise(plugin, method, opts || {}).catch(() => { }) } catch (e) { } return null };
+let wake = null; function keepAwake(b) { try { if (b) { if (!wake && navigator.wakeLock) navigator.wakeLock.request('screen').then(w => { wake = w; w.addEventListener('release', () => { if (wake === w) wake = null }) }).catch(() => { }) } else if (wake) { wake.release().catch(() => { }); wake = null } } catch (e) { } }
+function goFull() { keepAwake(true); if (nat('ScreenOrientation', 'lock', { orientation: 'landscape' })) return; try { const p = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); if (p && p.then) p.then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => { })).catch(() => { }) } catch (e) { }
   try { if (store.d.gyro && typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) DeviceOrientationEvent.requestPermission().catch(() => { }) } catch (e) { } }
-function exitFull() { try { screen.orientation && screen.orientation.unlock && screen.orientation.unlock() } catch (e) { } try { if (document.fullscreenElement) document.exitFullscreen().catch(() => { }) } catch (e) { } }
+function exitFull() { keepAwake(false); if (nat('ScreenOrientation', 'unlock')) return; try { screen.orientation && screen.orientation.unlock && screen.orientation.unlock() } catch (e) { } try { if (document.fullscreenElement) document.exitFullscreen().catch(() => { }) } catch (e) { } }
 const portraitMq = matchMedia('(orientation:portrait) and (pointer:coarse)');
 async function startDrive(cfg, ctx) {
   state.cfg = cfg; state.ctx = { ...ctx, mode: cfg.mode, when: Date.now() }; show('drive'); $('loading').hidden = false; $('howto').hidden = true;
@@ -193,7 +199,7 @@ $('btnResume').onclick = resumeDrive;
 $('btnPauseHow').onclick = () => { $('pause').hidden = true; openHow(resumeDrive) };
 $('btnPauseQuit').onclick = () => { $('pause').hidden = true; quitDrive() };
 portraitMq.addEventListener('change', () => { if (!state.drive || state.screen !== 'drive') return; if (portraitMq.matches) state.drive.pause(true); else if ($('pause').hidden && $('howto').hidden) state.drive.pause(false) });
-document.addEventListener('visibilitychange', () => { if (document.hidden) pauseDrive(true) });
+document.addEventListener('visibilitychange', () => { if (document.hidden) pauseDrive(true); else if (state.drive) keepAwake(true) });
 addEventListener('contextmenu', e => { if (!e.target.closest('input,a,.page')) e.preventDefault() });
 function endDrive() { const drv = state.drive; state.drive = null; window.__drive = null; if (drv) { try { drv.dispose() } catch (e) { console.error(e) } } exitFull() }
 // הודעה קצרה שנעלמת לבד, נקראת גם על ידי קורא מסך

@@ -17,12 +17,19 @@ jobs:
         with: { distribution: temurin, java-version: 21 }
       - run: npm install
       - run: npx cap add android
-      - name: Landscape and fullscreen
+      - name: Icon, splash, version and signing key
         run: |
-          sed -i 's/android:name=".MainActivity"/android:name=".MainActivity" android:screenOrientation="sensorLandscape"/' android/app/src/main/AndroidManifest.xml
-          grep -n screenOrientation android/app/src/main/AndroidManifest.xml
+          command -v convert >/dev/null || (sudo apt-get update && sudo apt-get install -y imagemagick)
+          bash tools/android-prepare.sh
       - run: npx cap sync android
-      - run: cd android && ./gradlew assembleDebug --no-daemon
+      - name: Build APK (retry when Maven Central rate-limits)
+        run: |
+          cd android
+          for i in 1 2 3 4; do
+            ./gradlew assembleDebug --no-daemon && exit 0
+            echo "Build attempt $i failed, waiting before retry"; sleep $((i * 45))
+          done
+          exit 1
       - uses: actions/upload-artifact@v4
         with:
           name: testi-debug-apk
