@@ -1,0 +1,20 @@
+/* דפים משפטיים: פרטיות, תנאי שימוש, נגישות. דפי קריאה רגילים, נגללים, עם זום ובחירת טקסט. */
+html,body{height:auto;overflow:auto;position:static;background:var(--paper);color:var(--ink);-webkit-user-select:text;user-select:text;-webkit-touch-callout:default;overscroll-behavior:auto}
+main{max-width:680px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 24px) 22px calc(env(safe-area-inset-bottom) + 48px)}
+main>img{width:120px;display:block}
+h1{font-size:clamp(30px,9vw,38px);font-weight:800;line-height:1.1;margin:18px 0 6px}
+h2{font-size:21px;font-weight:800;margin:28px 0 4px;color:var(--blue)}
+p,li{font-size:17px;line-height:1.65;margin:8px 0;font-weight:400}
+b{font-weight:700}
+ul,ol{padding-inline-start:22px;margin:4px 0}
+a{color:var(--blue);font-weight:700;text-underline-offset:3px}
+a:focus-visible{outline:3px solid var(--ink);outline-offset:3px;border-radius:4px}
+.when{color:var(--mute);font-size:15px}
+.short{background:#fff;border-radius:20px;padding:16px 18px;margin:16px 0}
+.short p{margin:0}
+nav.top{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 4px}
+nav.top a{display:inline-flex;align-items:center;min-height:48px;padding:0 18px;border-radius:24px;background:#fff;color:var(--ink);font-size:16px;font-weight:700;text-decoration:none}
+nav.top a[aria-current]{background:var(--ink);color:#fff}
+nav.top a.back{background:var(--yel)}
+hr{border:0;border-top:2px solid #E2DAC6;margin:40px 0}
+[lang=en]{direction:ltr;text-align:left}
