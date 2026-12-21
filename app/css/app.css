@@ -71,8 +71,15 @@ button:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
 .statement{margin:8px 0 0;font-size:clamp(38px,12.6vw,52px);font-weight:800;line-height:1.04;letter-spacing:-.01em}.statement b{color:var(--yel);font-weight:800}
 .testTxt p{margin:16px 0 10px;font-size:16px;line-height:1.5;color:#C9CEDA;max-width:34em}
 .testTxt .lnk{color:#fff;align-self:flex-start}
-.ttypes{display:flex;gap:8px;margin:0 -24px 14px;padding:2px 24px;overflow-x:auto;touch-action:pan-x;scrollbar-width:none;flex:none}.ttypes::-webkit-scrollbar{display:none}
-.ttypes button{flex:none;height:44px;padding:0 16px;border-radius:22px;background:var(--dk2);color:#fff;font-size:15px;font-weight:700;white-space:nowrap}.ttypes button.on{background:var(--yel);color:var(--ink)}
+.ttbtn{display:flex;align-items:center;gap:10px;min-height:56px;padding:6px 18px;margin:0 0 14px;border-radius:28px;background:var(--dk2);color:#fff;text-align:start;flex:none}
+.ttbtn small{font-size:13px;font-weight:700;color:#C9CEDA;flex:none}.ttbtn b{font-size:18px;font-weight:800;color:var(--yel);flex:1;min-width:0}.ttbtn span{font-size:14px;font-weight:700;text-decoration:underline;text-underline-offset:4px;flex:none}
+.ttypes{display:grid;grid-template-columns:1fr;gap:8px;min-height:0;flex:1 1 auto;padding:2px}
+.ttypes button{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-height:56px;padding:8px 16px;border-radius:18px;background:#F4EEDD;color:var(--ink);text-align:start}
+.ttypes button b{font-size:17px;font-weight:800}.ttypes button small{font-size:13px;font-weight:500;color:#4A5061}
+.ttypes button.on{background:var(--yel)}.ttypes button.on small{color:var(--ink)}
+@media (min-aspect-ratio:1/1){.ttypes{grid-template-columns:1fr 1fr}}
+#toast{position:fixed;z-index:30;left:max(16px,var(--sl));right:max(16px,var(--sr));bottom:calc(20px + var(--sb));margin:0 auto;max-width:520px;padding:14px 18px;border-radius:18px;background:var(--ink);color:#fff;font-size:16px;font-weight:700;line-height:1.4;text-align:center;box-shadow:0 8px 28px rgba(0,0,0,.35)}
+h1:focus{outline:none}.page.scr:focus-visible,#howto ol:focus-visible{outline:3px solid var(--blue);outline-offset:-3px}
 .testTxt p b{color:#fff}
 .peek{position:absolute;width:300px;height:300px;left:-96px;bottom:-128px;pointer-events:none}
 .ignite{position:absolute;right:calc(28px + var(--sr));bottom:calc(52px + var(--sb));width:184px;height:184px;border-radius:50%;background:var(--dk2);display:flex;align-items:center;justify-content:center;touch-action:none}

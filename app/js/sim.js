@@ -617,7 +617,7 @@ export function createDrive(cfg, hooks = {}) {
     for (const g of segs) if (g.lamps) { const s = lightState(g), bl = st.t % .7 < .35; g.lamps.forEach((m, k) => { const lit = k === 0 ? (s === 'r' || s === 'ry') : k === 1 ? (s === 'y' || s === 'ry') : (s === 'g' || (s === 'gf' && bl)); m.material.color.setHex(lit ? m.userData.c : 0x222222) }) }
     cab.position.set(ego.x, sus.y, ego.z); cab.rotation.y = -ego.hd; cab.rotation.x = sus.p; cab.updateMatrixWorld(true); wheel.rotation.z = -ego.steer * 4; spoke.rotation.z = 0;
     cam.position.copy(HEAD).applyMatrix4(cab.matrixWorld); cam.rotation.set((-2 + inp.lookPitch) * DEG + sus.p * Math.cos(inp.lookYaw * DEG), -ego.hd + inp.lookYaw * DEG, 0, 'YXZ');
-    if (window.__top) { cam.position.set(ego.x + Math.sin(ego.hd) * (window.__topF ?? 15), window.__top, ego.z - Math.cos(ego.hd) * (window.__topF ?? 15) + .01); cam.rotation.set(-Math.PI / 2, -ego.hd, 0, 'YXZ') }
+    if (cfg.bot && window.__top) { cam.position.set(ego.x + Math.sin(ego.hd) * (window.__topF ?? 15), window.__top, ego.z - Math.cos(ego.hd) * (window.__topF ?? 15) + .01); cam.rotation.set(-Math.PI / 2, -ego.hd, 0, 'YXZ') }
     // מראה אחת בכל פריים, בתורות. במכשיר איטי המראות מתעדכנות לאט יותר, כדי שהכביש יישאר חלק
     if (st.frame % q.mir === 0) { const m = mirrors[(st.frame / q.mir | 0) % 3]; m.cam.position.copy(m.cpos).applyMatrix4(cab.matrixWorld); m.cam.rotation.set(0, -ego.hd + m.yaw, 0);
       for (const o of mirrors) o.m.visible = o.fr.visible = false; R.setRenderTarget(m.rt); R.render(S, m.cam); for (const o of mirrors) o.m.visible = o.fr.visible = true }

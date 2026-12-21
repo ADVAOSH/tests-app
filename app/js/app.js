@@ -5,9 +5,32 @@ import * as V from './voice.js';
 
 const $ = id => document.getElementById(id);
 const KEY = 'testi2';
+const DEBUG = new URLSearchParams(location.search).has('bot');
+// כל טקסט שמגיע מהאחסון במכשיר עובר דרך esc לפני שהוא נכנס ל-HTML
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const isObj = x => !!x && typeof x === 'object' && !Array.isArray(x);
+const num = x => Number.isFinite(+x) ? +x : 0;
+const str = (x, n = 200) => typeof x === 'string' ? x.slice(0, n) : '';
+// נתונים שמורים שנפגמו או שונו ביד לא מפילים את האפליקציה: כל שדה מוחזר לצורה שהקוד מצפה לה
+function cleanRes(r) { if (!isObj(r) || !Array.isArray(r.path) || !Array.isArray(r.errs)) return null;
+  const path = r.path.filter(Array.isArray).slice(0, 5000).map(p => [num(p[0]), num(p[1])]); if (!path.length) return null; const n = isObj(r.n) ? r.n : {};
+  return { pass: !!r.pass, stopped: !!r.stopped, complete: !!r.complete, time: num(r.time), n: { l: num(n.l), h: num(n.h), x: num(n.x) }, path, edges: [],
+    errs: r.errs.filter(isObj).slice(0, 200).map(e => ({ k: str(e.k, 8), sev: ['l', 'h', 'x'].includes(e.sev) ? e.sev : 'l', txt: str(e.txt), street: str(e.street, 80), t: num(e.t), x: num(e.x), z: num(e.z) })) } }
+function clean(d) {
+  for (const k of ['lessons', 'edges', 'weak']) if (!isObj(d[k])) d[k] = {};
+  for (const k of ['assist', 'voice', 'gyro']) d[k] = d[k] !== false;
+  d.drives = Math.max(0, Math.floor(num(d.drives)));
+  if (typeof d.testDate !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(d.testDate)) d.testDate = null;
+  d.tests = (Array.isArray(d.tests) ? d.tests : []).filter(isObj).slice(-20).map(t => ({ t: num(t.t), pass: !!t.pass, n: t.n, time: num(t.time) }));
+  for (const [k, v] of Object.entries(d.lessons)) d.lessons[k] = isObj(v) ? { n: num(v.n), pass: num(v.pass) } : { n: 0, pass: 0 };
+  for (const [k, v] of Object.entries(d.edges)) if (v !== 1 && v !== 0) delete d.edges[k];
+  for (const [k, w] of Object.entries(d.weak)) { if (!isObj(w) || !(num(w.n) > 0)) delete d.weak[k]; else d.weak[k] = { n: num(w.n), txt: str(w.txt), x: num(w.x), z: num(w.z), street: str(w.street, 80) } }
+  const res = isObj(d.last) ? cleanRes(d.last.res) : null;
+  d.last = res ? { res, mode: d.last.mode === 'test' ? 'test' : 'lesson', title: str(d.last.title, 80), lessonId: str(d.last.lessonId, 20) || null, when: num(d.last.when) || Date.now() } : null;
+  return d }
 const store = {
   d: null,
-  load() { let d = {}; try { d = JSON.parse(localStorage.getItem(KEY)) || {} } catch (e) { } this.d = Object.assign({ v: 2, assist: true, voice: true, gyro: true, lessons: {}, tests: [], edges: {}, weak: {}, drives: 0 }, d) },
+  load() { let d = {}; try { d = JSON.parse(localStorage.getItem(KEY)) || {} } catch (e) { } if (!isObj(d)) d = {}; this.d = clean(Object.assign({ v: 2, assist: true, voice: true, gyro: true, lessons: {}, tests: [], edges: {}, weak: {}, drives: 0 }, d)) },
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.d)) } catch (e) { } }
 };
 store.load();
@@ -56,7 +79,24 @@ function pinKind(l, i) { const done = store.d.lessons[l.id] && store.d.lessons[l
 const state = { screen: null, lesson: null, cfg: null, ctx: null, res: null, drive: null };
 const maps = {};
 function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); state.screen = id; document.querySelector('meta[name=theme-color]').content = { test: '#1A2030', stopped: '#E8452C', onboard: '#23A55A', drive: '#111111' }[id] || '#EFE6CF';
-  requestAnimationFrame(() => ({ home: drawHome, lesson: drawLesson, report: drawReport, progress: drawProgress, stopped: drawStopped }[id] || (() => { }))()) }
+  const scr = $(id), h = scr && id !== 'drive' && scr.querySelector('h1'); if (h) { h.tabIndex = -1; try { h.focus({ preventScroll: true }) } catch (e) { } }
+  syncHist();
+  requestAnimationFrame(() => { try { ({ home: drawHome, lesson: drawLesson, report: drawReport, progress: drawProgress, stopped: drawStopped }[id] || (() => { }))() } catch (e) { console.error(e); if (id !== 'home') show('home') } }) }
+// כפתור החזרה של הטלפון (וגם Escape): סוגר חלון פתוח, עוצר נסיעה להפסקה, או חוזר מסך אחד. רק מהמפה הוא יוצא מהאפליקציה
+const hist = { armed: false, skip: false };
+function syncHist() { const need = !!state.screen && state.screen !== 'home' && state.screen !== 'onboard';
+  try { if (need && !hist.armed) { history.pushState({ testi: 1 }, ''); hist.armed = true } else if (!need && hist.armed) { hist.armed = false; hist.skip = true; history.back() } } catch (e) { } }
+function goBack() {
+  if (!$('howto').hidden) return $('btnHowGo').click();
+  if (!$('ttModal').hidden) return closeTT();
+  if (!$('pause').hidden) return resumeDrive();
+  if (state.screen === 'drive') return state.drive ? pauseDrive(true) : undefined;
+  const b = document.querySelector('.screen.on [data-back]'); if (b) b.click(); else if (state.screen !== 'home' && state.screen !== 'onboard') show('home') }
+addEventListener('popstate', () => { if (hist.skip) { hist.skip = false; hist.armed = false; syncHist(); return } hist.armed = false; goBack(); syncHist() });
+addEventListener('keydown', e => { if (e.key === 'Escape' && state.screen !== 'home' && state.screen !== 'onboard') { e.preventDefault(); goBack() } });
+// כשחלון פתוח, המסך שמאחוריו לא מקבל מגע, פוקוס או קורא מסך
+{ const modals = [...document.querySelectorAll('body > .modal')], sync = () => { const open = modals.some(m => !m.hidden); document.querySelectorAll('.screen').forEach(s => { s.inert = open }) };
+  const mo = new MutationObserver(sync); modals.forEach(m => mo.observe(m, { attributes: true, attributeFilter: ['hidden'] })) }
 document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => show(b.dataset.back === 'progress' && state.factsFrom ? state.factsFrom : b.dataset.back)));
 addEventListener('resize', () => { clearTimeout(state.rz); state.rz = setTimeout(() => { if (state.screen && state.screen !== 'drive') show(state.screen) }, 150) });
 
@@ -104,12 +144,16 @@ $('btnDrive').onclick = () => { const l = state.lesson; goFull(); startDrive({ m
 const TTYPES = [...TESTS, { id: 'rand', title: 'הגרלה', sub: 'סוג טסט אקראי בכל פעם', n: 13, park: 'any' }];
 const ttype = () => TTYPES.find(t => t.id === store.d.ttype) || TTYPES[0];
 function drawTestType() { const t = ttype(); $('tKick').textContent = t.title; $('tMin').textContent = testMinutes(t); $('tSub').textContent = t.sub;
+  $('tTypeName').textContent = t.title;
   $('tTypes').querySelectorAll('button').forEach(b => { const on = b.dataset.t === t.id; b.classList.toggle('on', on); b.setAttribute('aria-checked', on) }) }
-$('tTypes').innerHTML = TTYPES.map(t => `<button role="radio" data-t="${t.id}">${t.title}</button>`).join('');
-$('tTypes').querySelectorAll('button').forEach(b => b.onclick = () => { store.d.ttype = b.dataset.t; store.save(); drawTestType(); b.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }) });
+$('tTypes').innerHTML = TTYPES.map(t => `<button role="radio" data-t="${t.id}"><b>${t.title}</b><small>${t.sub}</small></button>`).join('');
+function closeTT() { $('ttModal').hidden = true; try { $('btnTType').focus({ preventScroll: true }) } catch (e) { } }
+$('tTypes').querySelectorAll('button').forEach(b => b.onclick = () => { store.d.ttype = b.dataset.t; store.save(); drawTestType(); closeTT() });
+$('btnTType').onclick = () => { $('ttModal').hidden = false; const on = $('tTypes').querySelector('.on') || $('tTypes').firstElementChild; on.scrollIntoView({ block: 'center' }); try { on.focus({ preventScroll: true }) } catch (e) { } };
+$('btnTTClose').onclick = closeTT;
 function openTest() { $('tAssist').checked = store.d.assist; const t = store.d.tests[store.d.tests.length - 1], b = $('tLast'); b.hidden = !(t && store.d.last && store.d.last.mode === 'test'); if (t) b.textContent = 'הטסט האחרון: ' + (t.pass ? 'עברת' : 'לא עברת'); drawTestType(); show('test') }
 $('tAssist').onchange = e => { store.d.assist = e.target.checked; store.save() };
-$('tLast').onclick = () => { state.res = store.d.last.res; state.ctx = { title: store.d.last.title || 'טסט מלא', mode: 'test', when: store.d.last.when }; show('report') };
+$('tLast').onclick = () => { if (!store.d.last) return; state.res = store.d.last.res; state.ctx = { title: store.d.last.title || 'טסט מלא', mode: 'test', when: store.d.last.when }; show('report') };
 function testCfg() { let t = ttype(); if (t.id === 'rand') { const c = TESTS.filter(x => x.id !== 'weak' && x.id !== 'long'); t = c[Math.floor(Math.random() * c.length)] }
   const opt = { need: t.need, max: t.max, w: t.w };
   if (t.id === 'weak') { const top = Object.entries(store.d.weak).sort((a, b) => b[1].n - a[1].n).map(([k]) => WEAK2F[k]).filter(Boolean).slice(0, 4); if (top.length) { opt.w = { S: [.3, 3] }; for (const f of top) opt.w[f] = [5, 4] } }
@@ -129,9 +173,12 @@ const portraitMq = matchMedia('(orientation:portrait) and (pointer:coarse)');
 async function startDrive(cfg, ctx) {
   state.cfg = cfg; state.ctx = { ...ctx, mode: cfg.mode, when: Date.now() }; show('drive'); $('loading').hidden = false; $('howto').hidden = true;
   await new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)));
-  const { createDrive } = await import('./sim.js'); if (state.drive) state.drive.dispose();
-  const q = new URLSearchParams(location.search);
-  state.drive = createDrive({ ...cfg, assist: store.d.assist, voice: store.d.voice, gyro: store.d.gyro, bot: q.has('bot') }, { onFinish: finishDrive, onQuit: () => pauseDrive(true) }); window.__drive = state.drive;
+  // אם התלת מימד לא נפתח במכשיר (אין WebGL, נגמר הזיכרון), חוזרים למפה עם הסבר במקום להיתקע על מסך הטעינה
+  try { const { createDrive } = await import('./sim.js'); if (state.drive) { const old = state.drive; state.drive = null; old.dispose() }
+    if (state.screen !== 'drive') { $('loading').hidden = true; return }
+    const drv = state.drive = createDrive({ ...cfg, assist: store.d.assist, voice: store.d.voice, gyro: store.d.gyro, bot: DEBUG }, { onFinish: finishDrive, onQuit: () => pauseDrive(true) }); if (DEBUG) window.__drive = drv;
+    const cv = $('simRoot').querySelector('canvas'); if (cv) cv.addEventListener('webglcontextlost', e => { if (state.drive !== drv) return; e.preventDefault(); quitDrive(); toast('התצוגה התלת ממדית נסגרה על ידי המכשיר. אפשר להתחיל את הנסיעה מחדש.') });
+  } catch (e) { console.error(e); $('loading').hidden = true; quitDrive(); toast('לא הצלחנו לפתוח את הנסיעה במכשיר הזה. כדאי לסגור אפליקציות אחרות ולנסות שוב.'); return }
   $('loading').hidden = true;
   const begin = () => { if (!state.drive) return; if (portraitMq.matches) { const h = () => { if (!portraitMq.matches) { portraitMq.removeEventListener('change', h); setTimeout(begin, 500) } }; portraitMq.addEventListener('change', h); return } state.drive.start() };
   $('pause').hidden = true;
@@ -148,7 +195,10 @@ $('btnPauseQuit').onclick = () => { $('pause').hidden = true; quitDrive() };
 portraitMq.addEventListener('change', () => { if (!state.drive || state.screen !== 'drive') return; if (portraitMq.matches) state.drive.pause(true); else if ($('pause').hidden && $('howto').hidden) state.drive.pause(false) });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pauseDrive(true) });
 addEventListener('contextmenu', e => { if (!e.target.closest('input,a,.page')) e.preventDefault() });
-function endDrive() { if (state.drive) { state.drive.dispose(); state.drive = null; window.__drive = null } exitFull() }
+function endDrive() { const drv = state.drive; state.drive = null; window.__drive = null; if (drv) { try { drv.dispose() } catch (e) { console.error(e) } } exitFull() }
+// הודעה קצרה שנעלמת לבד, נקראת גם על ידי קורא מסך
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(state.toastT); state.toastT = setTimeout(() => { t.hidden = true }, 7000) }
+$('toast').onclick = () => { $('toast').hidden = true };
 function quitDrive() { $('pause').hidden = true; $('howto').hidden = true; endDrive(); show('home') }
 $('rotQuit').onclick = quitDrive;
 function finishDrive(res) {
@@ -176,13 +226,13 @@ function drawReport() {
   const res = state.res, ctx = state.ctx, dt = new Date(ctx.when || Date.now());
   const v = $('rVerdict'); v.textContent = res.pass ? 'עברת.' : 'לא עברת.'; v.className = 'verdict ' + (res.pass ? 'ok' : 'no');
   $('rKind').textContent = `${ctx.title} · ${dt.getDate()}.${dt.getMonth() + 1}`;
-  $('rStats').innerHTML = `<div><b>${mmss(res.time)}</b><span>דקות נסיעה</span></div><div><b>${res.n.l}</b><span>טעויות קלות</span></div><div><b>${res.n.h + res.n.x}</b><span>חמורות</span></div>`;
-  $('rList').innerHTML = res.errs.length ? res.errs.map((e, i) => { const r = RULES[e.k]; return `<li><span class="n ${e.sev === 'l' ? '' : 'h'}">${i + 1}</span><div><b>${e.txt}</b><small>דקה ${mmss(e.t)} · ${e.street}${r ? ' · ' + CATS[r[0]] : ''}</small>${r ? `<span>${r[1]}</span>` : ''}</div></li>` }).join('')
+  $('rStats').innerHTML = `<div><b>${mmss(res.time)}</b><span>דקות נסיעה</span></div><div><b>${num(res.n.l)}</b><span>טעויות קלות</span></div><div><b>${num(res.n.h) + num(res.n.x)}</b><span>חמורות</span></div>`;
+  $('rList').innerHTML = res.errs.length ? res.errs.map((e, i) => { const r = RULES[e.k]; return `<li><span class="n ${e.sev === 'l' ? '' : 'h'}">${i + 1}</span><div><b>${esc(e.txt)}</b><small>דקה ${mmss(e.t)} · ${esc(e.street)}${r ? ' · ' + CATS[r[0]] : ''}</small>${r ? `<span>${r[1]}</span>` : ''}</div></li>` }).join('')
     : `<li class="clean">נסיעה נקייה. אף טעות לא נרשמה.</li>`;
   $('rNote').textContent = (!res.complete && !res.stopped ? 'הנסיעה לא הושלמה. ' : '') + 'עוברים עם עד 2 טעויות קלות, בלי טעות חמורה ובלי עצירת טסט.';
   const first = res.errs.find(e => K2L[e.k]), target = first ? L(K2L[first.k]) : nextLesson(), bp = $('btnPractice');
   bp.textContent = first ? 'תרגול: ' + target.title : target ? 'השיעור הבא: ' + target.title : 'טסט מלא'; bp.onclick = () => target ? openLesson(target.id) : openTest();
-  $('btnAgain').textContent = ctx.mode === 'test' ? 'טסט נוסף' : 'נסיעה נוספת'; $('btnAgain').onclick = () => { if (ctx.mode === 'test') openTest(); else openLesson((ctx.lesson || L(store.d.last.lessonId)).id) };
+  $('btnAgain').textContent = ctx.mode === 'test' ? 'טסט נוסף' : 'נסיעה נוספת'; $('btnAgain').onclick = () => { if (ctx.mode === 'test') openTest(); else { const l = ctx.lesson || (store.d.last && L(store.d.last.lessonId)) || nextLesson(); l ? openLesson(l.id) : openTest() } };
   maps.report = maps.report || new MapView($('reportMap')); const pts = res.path.length > 1 ? res.path : [res.path[0], [res.path[0][0] + 1, res.path[0][1] + 1]];
   maps.report.fit(boundsOf(pts, 120), visRect($('reportMap'), $('reportSheet')));
   maps.report.overlay(u => { let s = stroke(ptsD(pts), MAPC.blue, 8 * u); const a = pts[0], b = pts[pts.length - 1]; s += pin('start', a[0], a[1], '', u * .8) + pin('end', b[0], b[1], '', u * .8);
@@ -193,7 +243,7 @@ function drawReport() {
 function drawProgress() {
   const d = store.d, weak = Object.entries(d.weak).sort((a, b) => b[1].n - a[1].n).slice(0, 3);
   $('pPct').textContent = pctGreen() + '%';
-  $('pWeak').innerHTML = weak.length ? weak.map(([k, w]) => `<li><span>${w.txt}</span><small>${times(w.n)}</small></li>`).join('') : '<li><span>עוד אין נקודות חלשות. צא לנסיעה ראשונה.</span></li>';
+  $('pWeak').innerHTML = weak.length ? weak.map(([k, w]) => `<li><span>${esc(w.txt)}</span><small>${times(w.n)}</small></li>`).join('') : '<li><span>עוד אין נקודות חלשות. צא לנסיעה ראשונה.</span></li>';
   const target = weak.length && K2L[weak[0][0]] ? L(K2L[weak[0][0]]) : nextLesson(), b = $('btnWeak'); b.textContent = weak.length && target ? 'תרגול: ' + target.title : target ? 'לשיעור הבא' : 'טסט מלא'; b.onclick = () => target ? openLesson(target.id) : openTest();
   maps.prog = maps.prog || new MapView($('progMap')); maps.prog.fit([BOUNDS.x0 + 60, BOUNDS.y0 + 60, BOUNDS.x1 - BOUNDS.x0 - 120, BOUNDS.y1 - BOUNDS.y0 - 120], visRect($('progMap'), $('progSheet')));
   maps.prog.overlay(u => { let s = ''; for (const e of drivable) if (d.edges[e.id] === 1) { const A = NODES[e.a], B = NODES[e.b]; s += `<path d="M${A.x} ${A.y}L${B.x} ${B.y}" stroke="${MAPC.green}" stroke-width="${e.wide ? 20 : 14}" stroke-linecap="round" fill="none"/>` }
@@ -220,4 +270,4 @@ $('btnStart').onclick = () => { store.d.onboarded = 1; store.d.testDate = $('obD
 
 addEventListener('pointerdown', V.unlock, true); addEventListener('keydown', V.unlock, true); V.init();
 (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(() => show(store.d.onboarded ? 'home' : 'onboard'));
-window.__app = { store, show, openLesson, openTest, startDrive, startTest, testCfg, freshRoute, state, genRoute, LESSONS, TESTS };
+if (DEBUG) window.__app = { store, show, openLesson, openTest, startDrive, startTest, testCfg, freshRoute, state, genRoute, LESSONS, TESTS };
