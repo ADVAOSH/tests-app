@@ -1,29 +1,53 @@
 // מעטפת האפליקציה: מפת הבית, שיעורים, טסט, דוח, התקדמות והגדרות.
-import { NODES, EDGES, BOUNDS, mapSvg, pin, stroke, pathD, ptsD, boundsOf, nodePt, edgeBetween, describeRoute, routeLen, genRoute, MAPC } from './map.js';
-import { LESSONS, TEST, RULES, CATS, FACTS, BOOK, lessonMinutes } from './content.js';
+import { NODES, EDGES, BOUNDS, XS, YS, NC, NR, mapSvg, pin, stroke, pathD, ptsD, boundsOf, nodePt, edgeBetween, describeRoute, routeLen, genRoute, nearNodes, MAPC } from './map.js';
+import { LESSONS, TESTS, WEAK2F, RULES, CATS, FACTS, BOOK, lessonMinutes, testMinutes, lessonOpt, lessonIntro } from './content.js';
+import * as V from './voice.js';
 
 const $ = id => document.getElementById(id);
 const KEY = 'testi2';
+const DEBUG = new URLSearchParams(location.search).has('bot');
+// כל טקסט שמגיע מהאחסון במכשיר עובר דרך esc לפני שהוא נכנס ל-HTML
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const isObj = x => !!x && typeof x === 'object' && !Array.isArray(x);
+const num = x => Number.isFinite(+x) ? +x : 0;
+const str = (x, n = 200) => typeof x === 'string' ? x.slice(0, n) : '';
+// נתונים שמורים שנפגמו או שונו ביד לא מפילים את האפליקציה: כל שדה מוחזר לצורה שהקוד מצפה לה
+function cleanRes(r) { if (!isObj(r) || !Array.isArray(r.path) || !Array.isArray(r.errs)) return null;
+  const path = r.path.filter(Array.isArray).slice(0, 5000).map(p => [num(p[0]), num(p[1])]); if (!path.length) return null; const n = isObj(r.n) ? r.n : {};
+  return { pass: !!r.pass, stopped: !!r.stopped, complete: !!r.complete, time: num(r.time), n: { l: num(n.l), h: num(n.h), x: num(n.x) }, path, edges: [],
+    errs: r.errs.filter(isObj).slice(0, 200).map(e => ({ k: str(e.k, 8), sev: ['l', 'h', 'x'].includes(e.sev) ? e.sev : 'l', txt: str(e.txt), street: str(e.street, 80), t: num(e.t), x: num(e.x), z: num(e.z) })) } }
+function clean(d) {
+  for (const k of ['lessons', 'edges', 'weak']) if (!isObj(d[k])) d[k] = {};
+  for (const k of ['assist', 'voice', 'gyro']) d[k] = d[k] !== false;
+  d.drives = Math.max(0, Math.floor(num(d.drives)));
+  if (typeof d.testDate !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(d.testDate)) d.testDate = null;
+  d.tests = (Array.isArray(d.tests) ? d.tests : []).filter(isObj).slice(-20).map(t => ({ t: num(t.t), pass: !!t.pass, n: t.n, time: num(t.time) }));
+  for (const [k, v] of Object.entries(d.lessons)) d.lessons[k] = isObj(v) ? { n: num(v.n), pass: num(v.pass) } : { n: 0, pass: 0 };
+  for (const [k, v] of Object.entries(d.edges)) if (v !== 1 && v !== 0) delete d.edges[k];
+  for (const [k, w] of Object.entries(d.weak)) { if (!isObj(w) || !(num(w.n) > 0)) delete d.weak[k]; else d.weak[k] = { n: num(w.n), txt: str(w.txt), x: num(w.x), z: num(w.z), street: str(w.street, 80) } }
+  const res = isObj(d.last) ? cleanRes(d.last.res) : null;
+  d.last = res ? { res, mode: d.last.mode === 'test' ? 'test' : 'lesson', title: str(d.last.title, 80), lessonId: str(d.last.lessonId, 20) || null, when: num(d.last.when) || Date.now() } : null;
+  return d }
 const store = {
   d: null,
-  load() { let d = {}; try { d = JSON.parse(localStorage.getItem(KEY)) || {} } catch (e) { } this.d = Object.assign({ v: 2, assist: true, voice: true, gyro: true, lessons: {}, tests: [], edges: {}, weak: {}, drives: 0 }, d) },
+  load() { let d = {}; try { d = JSON.parse(localStorage.getItem(KEY)) || {} } catch (e) { } if (!isObj(d)) d = {}; this.d = clean(Object.assign({ v: 2, assist: true, voice: true, gyro: true, lessons: {}, tests: [], edges: {}, weak: {}, drives: 0 }, d)) },
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.d)) } catch (e) { } }
 };
 store.load();
-const K2L = { mo: 'start', mm: 'start', kr: 'lanes', wl: 'lanes', mg: 'lanes', cb: 'curve', lf: 'pass', sl: 'pass', sr: 'pass', ul: 'lanes', ur: 'lanes', ml: 'pass', mr: 'pass', um: 'lanes', so: 'pass', us: 'lanes', ts: 'stop', tm: 'stop', tv: 'curve', wr: 'trap', rx: 'rb', rv: 'rb', st: 'stop', rl: 'light', yl: 'light', ne: 'trap', sp: 'school', bp: 'school', sw: 'start', hs: 'right', fd: 'pass', oc: 'pass', oj: 'pass', cy: 'pass', bs: 'surprise', yd: 'stop', yr: 'right', lo: 'light', ry: 'rb', pd: 'start', pj: 'surprise', pb: 'school', pc: 'ppar', pn: 'ppar', ps: 'ppar', pg: 'ppar', np: 'ppar', pw: 'start', pr: 'ppar', cr: 'surprise', sc: 'surprise', ph: 'school' };
+const K2L = { mo: 'start', mm: 'start', kr: 'lanes', wl: 'lanes', mg: 'merge', cb: 'curve', lf: 'pass', sl: 'pass', sr: 'pass', ul: 'change', ur: 'change', ml: 'pass', mr: 'pass', um: 'change', so: 'solid', us: 'rb2', sq: 'change', sn: 'change', mc: 'change', ts: 'turnR', tm: 'turnL', tv: 'curve', wr: 'trap', rx: 'rb', rv: 'rb', st: 'stop', rl: 'light', yl: 'light', ne: 'trap', sp: 'school', bp: 'bump', sw: 'pace', hs: 'pace', ja: 'yield', fd: 'gap', oc: 'pass', oj: 'pass', ox: 'pass', cy: 'cyc', bs: 'bus', yd: 'stop', yr: 'right', lo: 'lightL', ry: 'rb', pd: 'ped', pj: 'ped', pb: 'school', pc: 'ppar', pn: 'ppar', ps: 'ppar', pg: 'ppar', np: 'pdrive', pw: 'ped', pr: 'ppar', rf: 'ppar', bt: 'start', cr: 'surprise', sc: 'scoot', ph: 'ped' };
 const L = id => LESSONS.find(l => l.id === id);
 const mmss = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
 const times = n => n === 1 ? 'פעם אחת' : n === 2 ? 'פעמיים' : n + ' פעמים';
 const midPt = (a, b) => [(NODES[a].x + NODES[b].x) / 2, (NODES[a].y + NODES[b].y) / 2];
 const lessonPin = l => midPt(l.route[0], l.route[1]);
-const TEST_PIN = [NODES['23'].x, (NODES['23'].y + NODES['24'].y) / 2];
+const TEST_PIN = (() => { const cx = XS[NC - 1] / 2, cy = YS[NR - 1] / 2; let b = null, bd = 1e9; for (const n of Object.values(NODES)) { const d = Math.hypot(n.x - cx, n.y - cy); if (d < bd) { bd = d; b = n } } return [b.x, b.y] })();
 function lessonPath(route, park) { const n = route.length, pts = route.slice(0, n - 1).map(nodePt), a = NODES[route[n - 2]], b = NODES[route[n - 1]], k = park ? .55 : .5; pts.push([a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k]);
   const f = NODES[route[0]], s = NODES[route[1]], u = 22 / Math.hypot(s.x - f.x, s.y - f.y); pts[0] = [f.x + (s.x - f.x) * u, f.y + (s.y - f.y) * u]; return pts }
 const nextLesson = () => LESSONS.find(l => !(store.d.lessons[l.id] && store.d.lessons[l.id].pass)) || null;
 const drivable = Object.values(EDGES).filter(e => !e.oneway);
 const pctGreen = () => Math.round(100 * drivable.filter(e => store.d.edges[e.id] === 1).length / drivable.length);
 function daysTxt() { const s = store.d.testDate; if (!s) return ''; const d = Math.ceil((new Date(s + 'T00:00:00') - new Date(new Date().toDateString())) / 864e5); return d > 1 ? d + ' ימים לטסט' : d === 1 ? 'הטסט מחר' : d === 0 ? 'הטסט היום' : '' }
-function lessonMeta(l) { const d = describeRoute(l.route), min = lessonMinutes(l.route, d.len); let what = l.kind === 'park' ? 'חניה אחת' : d.rb > 1 ? d.rb + ' כיכרות' : d.light ? (d.light > 1 ? d.light + ' רמזורים' : 'רמזור אחד') : d.stop ? (d.stop > 1 ? d.stop + ' תמרורי עצור' : 'תמרור עצור') : d.bend ? (d.bend > 1 ? d.bend + ' עקומות' : 'עקומה אחת') : d.streets.length + ' רחובות'; return { min, what } }
+function lessonMeta(l) { const d = describeRoute(l.route), min = lessonMinutes(l.route, d.len); const rbs = d.rb + d.rb2; let what = l.park && l.n <= 2 ? 'חניה אחת' : rbs > 1 ? rbs + ' כיכרות' : d.light ? (d.light > 1 ? d.light + ' רמזורים' : 'רמזור אחד') : d.stop ? (d.stop > 1 ? d.stop + ' תמרורי עצור' : 'תמרור עצור') : d.bend ? (d.bend > 1 ? d.bend + ' עקומות' : 'עקומה אחת') : d.streets.length + ' רחובות'; return { min, what } }
 
 // ---------- רכיב המפה: גרירה, זום, שכבת סימונים בגודל קבוע על המסך
 class MapView {
@@ -31,7 +55,7 @@ class MapView {
   size() { const r = this.el.getBoundingClientRect(); return [r.width || 1, r.height || 1] }
   upp() { return this.vb[2] / this.size()[0] }
   set(vb) { const [W, H] = this.size(); vb[3] = vb[2] * H / W; this.vb = vb; this.svg.setAttribute('viewBox', vb.map(v => v.toFixed(1)).join(' ')); if (!this.raf) this.raf = requestAnimationFrame(() => { this.raf = 0; this.redraw() }) }
-  fit(b, vis) { const [W, H] = this.size(), v = vis || { x: 0, y: 0, w: W, h: H }, k = Math.min(v.w / b[2], v.h / b[3]); this.set([b[0] + b[2] / 2 - (v.x + v.w / 2) / k, b[1] + b[3] / 2 - (v.y + v.h / 2) / k, W / k, H / k]) }
+  fit(b, vis) { const [W, H] = this.size(); if (W < 2 || H < 2 || (vis && (vis.w <= 0 || vis.h <= 0))) return; const v = vis || { x: 0, y: 0, w: W, h: H }, k = Math.min(v.w / b[2], v.h / b[3]); this.set([b[0] + b[2] / 2 - (v.x + v.w / 2) / k, b[1] + b[3] / 2 - (v.y + v.h / 2) / k, W / k, H / k]) }
   overlay(fn) { this.fn = fn; this.redraw() }
   redraw() { if (this.fn) this.ov.innerHTML = this.fn(this.upp()) }
   bind() { const P = new Map(); let moved = 0, tgt = null, d0 = 0;
@@ -39,84 +63,149 @@ class MapView {
     this.el.addEventListener('pointermove', e => { const p = P.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; P.set(e.pointerId, [e.clientX, e.clientY]); moved += Math.abs(dx) + Math.abs(dy); const u = this.upp();
       if (P.size === 1) this.set(this.clampVb([this.vb[0] - dx * u, this.vb[1] - dy * u, this.vb[2], 0]));
       else if (P.size === 2) { const a = [...P.values()], d = Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]); if (d0 > 0 && d > 0) this.zoom(d0 / d, (a[0][0] + a[1][0]) / 2, (a[0][1] + a[1][1]) / 2); d0 = d } });
-    const up = e => { if (!P.has(e.pointerId)) return; P.delete(e.pointerId); if (!P.size && moved < 8 && e.type === 'pointerup' && tgt && this.onTap) { const t = tgt.closest && tgt.closest('[data-lesson]'); if (t) this.onTap(t.getAttribute('data-lesson')) } };
+    const up = e => { if (!P.has(e.pointerId)) return; P.delete(e.pointerId); if (!P.size && moved < 20 && e.type === 'pointerup' && tgt && this.onTap) { const t = tgt.closest && tgt.closest('[data-lesson]'); if (t) this.onTap(t.getAttribute('data-lesson')) } };
     this.el.addEventListener('pointerup', up); this.el.addEventListener('pointercancel', up);
+    this.el.addEventListener('keydown', e => { const t = e.target.closest && e.target.closest('[data-lesson]'); if (t && this.onTap && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); this.onTap(t.getAttribute('data-lesson')) } });
     this.el.addEventListener('wheel', e => { e.preventDefault(); this.zoom(e.deltaY > 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY) }, { passive: false }) }
   clampVb(vb) { const cx = vb[0] + vb[2] / 2, [W, H] = this.size(), h = vb[2] * H / W, cy = vb[1] + h / 2; const nx = Math.max(BOUNDS.x0, Math.min(BOUNDS.x1, cx)), ny = Math.max(BOUNDS.y0, Math.min(BOUNDS.y1, cy)); return [vb[0] + nx - cx, vb[1] + ny - cy, vb[2], 0] }
-  zoom(f, px, py) { const r = this.el.getBoundingClientRect(), u = this.upp(), w = Math.max(260, Math.min(2600, this.vb[2] * f)), k = w / this.vb[2], mx = this.vb[0] + (px - r.left) * u, my = this.vb[1] + (py - r.top) * u; this.set(this.clampVb([mx - (mx - this.vb[0]) * k, my - (my - this.vb[1]) * k, w, 0])) }
+  zoom(f, px, py) { const r = this.el.getBoundingClientRect(), u = this.upp(), w = Math.max(260, Math.min(BOUNDS.x1 - BOUNDS.x0 + 400, this.vb[2] * f)), k = w / this.vb[2], mx = this.vb[0] + (px - r.left) * u, my = this.vb[1] + (py - r.top) * u; this.set(this.clampVb([mx - (mx - this.vb[0]) * k, my - (my - this.vb[1]) * k, w, 0])) }
 }
 function visRect(mapEl, sheetEl, top = 70) { const m = mapEl.getBoundingClientRect(), s = sheetEl.getBoundingClientRect(); return s.width < m.width * .9 ? { x: 70, y: 20, w: Math.max(80, s.left - m.left - 90), h: m.height - 40 } : { x: 24, y: top, w: m.width - 48, h: Math.max(80, s.top - m.top - top - 24) } }
 const puck = (x, y, u, mood = 'happy') => { const r = 29 * u; return `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" stroke="${MAPC.ink}" stroke-width="${3 * u}"/><image href="img/testi-mascot-${mood}.svg" x="${x - r * .94}" y="${y - r * 1.0}" width="${r * 1.88}" height="${r * 1.88}"/>` };
 const signSvg = (kind, label) => `<svg viewBox="-34 -34 68 68" aria-hidden="true">${pin(kind, 0, 0, label)}</svg>`;
-function pinKind(l, i) { const done = store.d.lessons[l.id] && store.d.lessons[l.id].pass, nx = nextLesson(); return done ? ['done', ''] : nx && nx.id === l.id ? ['now', i + 1] : l.kind === 'park' ? ['park', ''] : ['open', i + 1] }
+function pinKind(l, i) { const done = store.d.lessons[l.id] && store.d.lessons[l.id].pass, nx = nextLesson(); return done ? ['done', ''] : nx && nx.id === l.id ? ['now', i + 1] : l.park && l.n <= 2 ? ['park', ''] : ['open', i + 1] }
 
 // ---------- ניווט בין מסכים
 const state = { screen: null, lesson: null, cfg: null, ctx: null, res: null, drive: null };
 const maps = {};
 function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); state.screen = id; document.querySelector('meta[name=theme-color]').content = { test: '#1A2030', stopped: '#E8452C', onboard: '#23A55A', drive: '#111111' }[id] || '#EFE6CF';
-  requestAnimationFrame(() => ({ home: drawHome, lesson: drawLesson, report: drawReport, progress: drawProgress, stopped: drawStopped }[id] || (() => { }))()) }
+  const scr = $(id), h = scr && id !== 'drive' && scr.querySelector('h1'); if (h) { h.tabIndex = -1; try { h.focus({ preventScroll: true }) } catch (e) { } }
+  hist(id);
+  requestAnimationFrame(() => { try { ({ home: drawHome, lesson: drawLesson, report: drawReport, progress: drawProgress, stopped: drawStopped }[id] || (() => { }))() } catch (e) { console.error(e); if (id !== 'home') show('home') } }) }
+// חזרה (כפתור הטלפון או Escape): סוגר חלון פתוח, עוצר נסיעה להפסקה, או חוזר מסך אחד
+function goBack() {
+  if (!$('howto').hidden) return $('btnHowGo').click();
+  if (!$('ttModal').hidden) return closeTT();
+  if (!$('pause').hidden) return resumeDrive();
+  if (state.screen === 'drive') return state.drive ? pauseDrive(true) : undefined;
+  const b = document.querySelector('.screen.on [data-back]'); if (b) b.click(); else if (state.screen !== 'home' && state.screen !== 'onboard') show('home') }
+addEventListener('keydown', e => { if (e.key === 'Escape' && state.screen !== 'home' && state.screen !== 'onboard') { e.preventDefault(); goBack() } });
+// כשחלון פתוח, המסך שמאחוריו לא מקבל מגע, פוקוס או קורא מסך
+{ const modals = [...document.querySelectorAll('body > .modal')], sync = () => { const open = modals.some(m => !m.hidden); document.querySelectorAll('.screen').forEach(s => { s.inert = open }) };
+  const mo = new MutationObserver(sync); modals.forEach(m => mo.observe(m, { attributes: true, attributeFilter: ['hidden'] })) }
 document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => show(b.dataset.back === 'progress' && state.factsFrom ? state.factsFrom : b.dataset.back)));
 addEventListener('resize', () => { clearTimeout(state.rz); state.rz = setTimeout(() => { if (state.screen && state.screen !== 'drive') show(state.screen) }, 150) });
+
+// כפתור "חזרה" של הטלפון: מסך שאינו הבית מוסיף צעד אחד להיסטוריה, וחזרה מפעילה את כפתור החזרה של המסך. בנסיעה היא פותחת הפסקה
+const ROOT = { home: 1, onboard: 1 }; let deep = false, skipPop = 0;
+function hist(id) { try { if (ROOT[id]) { if (deep) { deep = false; skipPop++; history.back() } } else if (!deep) { deep = true; history.pushState({ testi: 1 }, '') } } catch (e) { } }
+addEventListener('popstate', () => { if (skipPop) { skipPop--; return } deep = false;
+  goBack();
+  if (!ROOT[state.screen]) hist(state.screen) });
 
 // ---------- בית
 function drawHome() {
   const nx = nextLesson(), d = store.d; maps.home = maps.home || new MapView($('homeMap'), id => id === 'test' ? openTest() : openLesson(id));
-  $('hDays').textContent = daysTxt(); $('pctTxt').textContent = pctGreen() + '% מהשכונה ירוקה';
+  $('hDays').textContent = daysTxt(); $('pctTxt').textContent = pctGreen() + '% ירוק'; $('lesTxt').textContent = LESSONS.filter(l => d.lessons[l.id] && d.lessons[l.id].pass).length + ' מתוך ' + LESSONS.length;
   if (nx) { const m = lessonMeta(nx), i = LESSONS.indexOf(nx); $('hKick').textContent = d.drives ? 'היעד הבא' : 'מתחילים כאן'; $('hTitle').textContent = nx.title; $('hMeta').textContent = `${m.min} דקות · ${m.what} · שיעור ${i + 1} מתוך ${LESSONS.length}` }
-  else { $('hKick').textContent = 'סיימת את כל השיעורים'; $('hTitle').textContent = 'טסט מלא'; $('hMeta').textContent = 'מסלול אקראי בכל השכונה, עם חניה בסוף' }
-  $('hMore').innerHTML = LESSONS.filter(l => l !== nx).map(l => { const [k, lab] = pinKind(l, LESSONS.indexOf(l)); return `<button data-l="${l.id}">${signSvg(k, lab)}${l.title}</button>` }).join('');
-  $('hMore').querySelectorAll('button').forEach(b => b.onclick = () => openLesson(b.dataset.l));
+  else { $('hKick').textContent = 'סיימת את כל השיעורים'; $('hTitle').textContent = 'טסט מלא'; $('hMeta').textContent = 'מסלול אקראי בכל העיר, עם חניה בסוף' }
   const sheet = $('homeSheet'), vis = visRect($('homeMap'), sheet), c = nx ? lessonPin(nx) : TEST_PIN, start = nx ? nodePt(nx.route[0]) : TEST_PIN;
-  const chip = $('btnProgress'); chip.style.top = (sheet.getBoundingClientRect().top - 58) + 'px';
   const w = Math.max(430, Math.min(640, vis.w * 1.25)); maps.home.fit([c[0] - w / 2, c[1] - w * vis.h / vis.w / 2, w, w * vis.h / vis.w], vis);
-  maps.home.overlay(u => { const k = u * .7; let s = pin('halo', start[0], start[1], '', u * .75);
-    LESSONS.forEach((l, i) => { const [kind, lab] = pinKind(l, i), p = lessonPin(l); s += pin(kind, p[0], p[1], lab, k, `data-lesson="${l.id}"`) });
-    s += pin('test', TEST_PIN[0], TEST_PIN[1], 'טסט', k, 'data-lesson="test"'); return s + puck(start[0], start[1], u) });
+  maps.home.overlay(u => { const k = u; let s = pin('halo', start[0], start[1], '', u * .75);
+    LESSONS.forEach((l, i) => { const [kind, lab] = pinKind(l, i), p = lessonPin(l); s += pin(kind, p[0], p[1], lab, k, `data-lesson="${l.id}" role="button" tabindex="0" aria-label="שיעור ${i + 1}: ${l.title}${kind === 'done' ? ' (הושלם)' : ''}"`) });
+    s += pin('test', TEST_PIN[0], TEST_PIN[1], 'טסט', k, 'data-lesson="test" role="button" tabindex="0" aria-label="טסט מלא"'); return s + puck(start[0], start[1], u) });
 }
 $('btnGo').onclick = () => { const nx = nextLesson(); nx ? openLesson(nx.id) : openTest() };
 $('btnTest').onclick = () => openTest();
 $('btnProgress').onclick = () => show('progress');
+// כל השיעורים: רשימה אנכית, כל שורה עם מצב כתוב במילים
+function drawLessons() { const d = store.d, nx = nextLesson(), done = LESSONS.filter(l => d.lessons[l.id] && d.lessons[l.id].pass).length;
+  $('lesKick').textContent = `${done} מתוך ${LESSONS.length} הושלמו`;
+  $('lesList').innerHTML = LESSONS.map((l, i) => { const [k, lab] = pinKind(l, i), m = lessonMeta(l), stt = k === 'done' ? 'הושלם' : nx && nx.id === l.id ? 'הבא בתור' : ''; return `<li><button data-l="${l.id}">${signSvg(k, lab)}<span><b>${l.title}</b><small>${m.min} דקות · ${m.what}</small></span>${stt ? `<em class="${k}">${stt}</em>` : ''}</button></li>` }).join('');
+  $('lesList').querySelectorAll('button').forEach(b => b.onclick = () => openLesson(b.dataset.l)) }
+$('btnLessons').onclick = () => { drawLessons(); show('lessons'); document.querySelector('#lessons .page').scrollTop = 0 };
+$('btnTest2').onclick = () => openTest();
+$('btnRules0').onclick = () => { state.factsFrom = 'home'; drawRules(); show('rules') };
 $('btnSettings').onclick = () => { $('setDate').value = store.d.testDate || ''; $('setAssist').checked = store.d.assist; $('setVoice').checked = store.d.voice; $('setGyro').checked = store.d.gyro; $('setBig').checked = !!store.d.big; $('resetAsk').hidden = true; show('settings') };
 
 // ---------- שיעור
-function openLesson(id) { state.lesson = L(id); $('lAssist').checked = store.d.assist; show('lesson') }
+// בכל פתיחה של שיעור מוגרל מסלול חדש באותו אזור, עם אותן דרישות. אם אין כזה, נשארים עם מסלול ברירת המחדל
+function freshRoute(l) { const r = genRoute(l.n, { ...lessonOpt(l), starts: nearNodes(l.route[0], 2), tries: 260 }); return r && !r.miss ? [...r] : l.route }
+function openLesson(id) { state.lesson = L(id); state.lroute = freshRoute(state.lesson); $('lAssist').checked = store.d.assist; show('lesson') }
 function drawLesson() {
-  const l = state.lesson, i = LESSONS.indexOf(l), m = lessonMeta(l), pts = lessonPath(l.route, l.park);
+  const l = state.lesson, route = state.lroute || l.route, i = LESSONS.indexOf(l), m = lessonMeta(l), pts = lessonPath(route, l.park);
   $('lKick').textContent = `שיעור ${i + 1} · ${m.min} דקות`; $('lTitle').textContent = l.title; $('lRules').innerHTML = l.rules.map(r => `<li>${r}</li>`).join('');
   maps.lesson = maps.lesson || new MapView($('lessonMap')); maps.lesson.fit(boundsOf(pts, 110), visRect($('lessonMap'), $('lessonSheet')));
-  maps.lesson.overlay(u => { let s = stroke(ptsD(pts), MAPC.blue, 9 * u); l.route.slice(1, -1).forEach(n => { s += `<circle cx="${NODES[n].x}" cy="${NODES[n].y}" r="${5.5 * u}" fill="#fff" stroke="${MAPC.ink}" stroke-width="${2.5 * u}"/>` });
+  maps.lesson.overlay(u => { let s = stroke(ptsD(pts), MAPC.blue, 9 * u); route.slice(1, -1).forEach(n => { s += `<circle cx="${NODES[n].x}" cy="${NODES[n].y}" r="${5.5 * u}" fill="#fff" stroke="${MAPC.ink}" stroke-width="${2.5 * u}"/>` });
     const e = pts[pts.length - 1]; return s + pin(l.park ? 'park' : 'end', e[0], e[1], '', u * (l.park ? .62 : .8)) + puck(pts[0][0], pts[0][1], u * .9, 'look') });
 }
 $('lAssist').onchange = e => { store.d.assist = e.target.checked; store.save() };
-$('btnDrive').onclick = () => { const l = state.lesson; goFull(); startDrive({ mode: 'lesson', route: l.route, park: l.park || 'none', events: l.events, quiet: l.quiet, arrows: l.arrows, bus: l.bus }, { lesson: l, title: l.title }) };
+$('btnDrive').onclick = () => { const l = state.lesson; goFull(); startDrive({ mode: 'lesson', route: state.lroute || l.route, park: l.park || 'none', events: l.events, quiet: l.quiet, arrows: l.arrows, bus: l.bus, merge: l.merge, noov: l.noov, intro: lessonIntro(l) }, { lesson: l, title: l.title }) };
 
 // ---------- טסט
-function openTest() { $('tAssist').checked = store.d.assist; const t = store.d.tests[store.d.tests.length - 1], b = $('tLast'); b.hidden = !(t && store.d.last && store.d.last.mode === 'test'); if (t) b.textContent = 'הטסט האחרון: ' + (t.pass ? 'עברת' : 'לא עברת'); show('test') }
+// סוג הטסט נבחר בשורת הכפתורים. "הגרלה" בוחרת סוג אקראי בכל התנעה
+const TTYPES = [...TESTS, { id: 'rand', title: 'הגרלה', sub: 'סוג טסט אקראי בכל פעם', n: 13, park: 'any' }];
+const ttype = () => TTYPES.find(t => t.id === store.d.ttype) || TTYPES[0];
+function drawTestType() { const t = ttype(); $('tKick').textContent = t.title; $('tMin').textContent = testMinutes(t); $('tSub').textContent = t.sub;
+  $('tTypeName').textContent = t.title;
+  $('tTypes').querySelectorAll('button').forEach(b => { const on = b.dataset.t === t.id; b.classList.toggle('on', on); b.setAttribute('aria-checked', on) }) }
+$('tTypes').innerHTML = TTYPES.map(t => `<button role="radio" data-t="${t.id}"><b>${t.title}</b><small>${t.sub}</small></button>`).join('');
+function closeTT() { $('ttModal').hidden = true; try { $('btnTType').focus({ preventScroll: true }) } catch (e) { } }
+$('tTypes').querySelectorAll('button').forEach(b => b.onclick = () => { store.d.ttype = b.dataset.t; store.save(); drawTestType(); closeTT() });
+$('btnTType').onclick = () => { $('ttModal').hidden = false; const on = $('tTypes').querySelector('.on') || $('tTypes').firstElementChild; on.scrollIntoView({ block: 'center' }); try { on.focus({ preventScroll: true }) } catch (e) { } };
+$('btnTTClose').onclick = closeTT;
+function openTest() { $('tAssist').checked = store.d.assist; const t = store.d.tests[store.d.tests.length - 1], b = $('tLast'); b.hidden = !(t && store.d.last && store.d.last.mode === 'test'); if (t) b.textContent = 'הטסט האחרון: ' + (t.pass ? 'עברת' : 'לא עברת'); drawTestType(); show('test') }
 $('tAssist').onchange = e => { store.d.assist = e.target.checked; store.save() };
-$('tLast').onclick = () => { state.res = store.d.last.res; state.ctx = { title: 'טסט מלא', mode: 'test', when: store.d.last.when }; show('report') };
-function startTest() { goFull(); const route = genRoute(TEST.nodes); startDrive({ mode: 'test', route, park: Math.random() < .5 ? 'par' : 'perp', events: TEST.events }, { title: 'טסט מלא' }) }
+$('tLast').onclick = () => { if (!store.d.last) return; state.res = store.d.last.res; state.ctx = { title: store.d.last.title || 'טסט מלא', mode: 'test', when: store.d.last.when }; show('report') };
+function testCfg() { let t = ttype(); if (t.id === 'rand') { const c = TESTS.filter(x => x.id !== 'weak' && x.id !== 'long'); t = c[Math.floor(Math.random() * c.length)] }
+  const opt = { need: t.need, max: t.max, w: t.w };
+  if (t.id === 'weak') { const top = Object.entries(store.d.weak).sort((a, b) => b[1].n - a[1].n).map(([k]) => WEAK2F[k]).filter(Boolean).slice(0, 4); if (top.length) { opt.w = { S: [.3, 3] }; for (const f of top) opt.w[f] = [5, 4] } }
+  const route = genRoute(t.n, opt), park = t.park === 'any' ? (Math.random() < .5 ? 'par' : 'perp') : t.park;
+  return { cfg: { mode: 'test', route: [...route], park, events: t.events, bus: t.bus, arrows: t.arrows, dense: t.dense }, title: t.title } }
+function startTest() { goFull(); const t = testCfg(); startDrive(t.cfg, { title: t.title }) }
 { const b = $('btnIgnite'); let t0 = 0, raf = 0; const stop = () => { cancelAnimationFrame(raf); t0 = 0; b.style.setProperty('--p', 0) };
   const tick = () => { const p = Math.min(1, (performance.now() - t0) / 650); b.style.setProperty('--p', p); if (p >= 1) { stop(); startTest() } else raf = requestAnimationFrame(tick) };
-  b.addEventListener('pointerdown', e => { e.preventDefault(); t0 = performance.now(); tick() }); ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => b.addEventListener(t, stop));
+  b.addEventListener('pointerdown', e => { e.preventDefault(); b.classList.remove('nudge'); t0 = performance.now(); tick() }); ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => b.addEventListener(t, () => { if (t0 && t === 'pointerup') { void b.offsetWidth; b.classList.add('nudge'); try { navigator.vibrate && navigator.vibrate(30) } catch (_) { } } stop() }));
   b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); startTest() } }) }
 
 // ---------- נהיגה
-function goFull() { try { const p = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); if (p && p.then) p.then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => { })).catch(() => { }) } catch (e) { }
+// באפליקציה המותקנת (Capacitor) נועלים את המסך לרוחב בזמן נסיעה ומשחררים בסיום. בדפדפן זה נעשה דרך מסך מלא
+const nat = (plugin, method, opts) => { try { const C = window.Capacitor; if (C && C.nativePromise && (!C.isNativePlatform || C.isNativePlatform())) return C.nativePromise(plugin, method, opts || {}).catch(() => { }) } catch (e) { } return null };
+let wake = null; function keepAwake(b) { try { if (b) { if (!wake && navigator.wakeLock) navigator.wakeLock.request('screen').then(w => { wake = w; w.addEventListener('release', () => { if (wake === w) wake = null }) }).catch(() => { }) } else if (wake) { wake.release().catch(() => { }); wake = null } } catch (e) { } }
+function goFull() { keepAwake(true); if (nat('ScreenOrientation', 'lock', { orientation: 'landscape' })) return; try { const p = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); if (p && p.then) p.then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => { })).catch(() => { }) } catch (e) { }
   try { if (store.d.gyro && typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) DeviceOrientationEvent.requestPermission().catch(() => { }) } catch (e) { } }
-function exitFull() { try { screen.orientation && screen.orientation.unlock && screen.orientation.unlock() } catch (e) { } try { if (document.fullscreenElement) document.exitFullscreen().catch(() => { }) } catch (e) { } }
+function exitFull() { keepAwake(false); if (nat('ScreenOrientation', 'unlock')) return; try { screen.orientation && screen.orientation.unlock && screen.orientation.unlock() } catch (e) { } try { if (document.fullscreenElement) document.exitFullscreen().catch(() => { }) } catch (e) { } }
 const portraitMq = matchMedia('(orientation:portrait) and (pointer:coarse)');
 async function startDrive(cfg, ctx) {
   state.cfg = cfg; state.ctx = { ...ctx, mode: cfg.mode, when: Date.now() }; show('drive'); $('loading').hidden = false; $('howto').hidden = true;
   await new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)));
-  const { createDrive } = await import('./sim.js'); if (state.drive) state.drive.dispose();
-  const q = new URLSearchParams(location.search);
-  state.drive = createDrive({ ...cfg, assist: store.d.assist, voice: store.d.voice, gyro: store.d.gyro, bot: q.has('bot') }, { onFinish: finishDrive, onQuit: quitDrive }); window.__drive = state.drive;
+  // אם התלת מימד לא נפתח במכשיר (אין WebGL, נגמר הזיכרון), חוזרים למפה עם הסבר במקום להיתקע על מסך הטעינה
+  try { const { createDrive } = await import('./sim.js'); if (state.drive) { const old = state.drive; state.drive = null; old.dispose() }
+    if (state.screen !== 'drive') { $('loading').hidden = true; return }
+    const drv = state.drive = createDrive({ ...cfg, assist: store.d.assist, voice: store.d.voice, gyro: store.d.gyro, bot: DEBUG }, { onFinish: finishDrive, onQuit: () => pauseDrive(true) }); if (DEBUG) window.__drive = drv;
+    const cv = $('simRoot').querySelector('canvas'); if (cv) cv.addEventListener('webglcontextlost', e => { if (state.drive !== drv) return; e.preventDefault(); quitDrive(); toast('התצוגה התלת ממדית נסגרה על ידי המכשיר. אפשר להתחיל את הנסיעה מחדש.') });
+  } catch (e) { console.error(e); $('loading').hidden = true; quitDrive(); toast('לא הצלחנו לפתוח את הנסיעה במכשיר הזה. כדאי לסגור אפליקציות אחרות ולנסות שוב.'); return }
   $('loading').hidden = true;
   const begin = () => { if (!state.drive) return; if (portraitMq.matches) { const h = () => { if (!portraitMq.matches) { portraitMq.removeEventListener('change', h); setTimeout(begin, 500) } }; portraitMq.addEventListener('change', h); return } state.drive.start() };
-  if (!store.d.seenHow) { $('howto').hidden = false; $('btnHowGo').onclick = () => { store.d.seenHow = 1; store.save(); $('howto').hidden = true; begin() } } else begin();
+  $('pause').hidden = true;
+  if (!store.d.seenHow) openHow(() => { store.d.seenHow = 1; store.save(); begin() }); else begin();
 }
-function endDrive() { if (state.drive) { state.drive.dispose(); state.drive = null; window.__drive = null } exitFull() }
-function quitDrive() { endDrive(); show('home') }
+// "איך נוהגים" נפתח מכל מקום: בתחילת נסיעה, מכפתור העזרה, מההפסקה ומההגדרות
+function openHow(then) { const h = $('howto'); h.hidden = false; h.querySelector('ol').scrollTop = 0; $('btnHowGo').textContent = state.screen === 'drive' ? 'הבנתי, נוסעים' : 'הבנתי'; $('btnHowGo').onclick = () => { h.hidden = true; then && then() }; $('btnHowGo').focus({ preventScroll: true }) }
+// הפסקה: עוצרת את הסימולציה. יציאה למפה רק אחרי אישור, כדי שלחיצה בטעות לא תמחק נסיעה
+function pauseDrive(showCard) { if (!state.drive || state.screen !== 'drive') return; state.drive.pause(true); if (showCard && $('howto').hidden) { $('pause').hidden = false; $('btnResume').focus({ preventScroll: true }) } }
+function resumeDrive() { $('pause').hidden = true; if (state.drive && !portraitMq.matches) state.drive.pause(false) }
+$('btnResume').onclick = resumeDrive;
+$('btnPauseHow').onclick = () => { $('pause').hidden = true; openHow(resumeDrive) };
+$('btnPauseQuit').onclick = () => { $('pause').hidden = true; quitDrive() };
+portraitMq.addEventListener('change', () => { if (!state.drive || state.screen !== 'drive') return; if (portraitMq.matches) state.drive.pause(true); else if ($('pause').hidden && $('howto').hidden) state.drive.pause(false) });
+document.addEventListener('visibilitychange', () => { if (document.hidden) pauseDrive(true); else if (state.drive) keepAwake(true) });
+addEventListener('contextmenu', e => { if (!e.target.closest('input,a,.page')) e.preventDefault() });
+function endDrive() { const drv = state.drive; state.drive = null; window.__drive = null; if (drv) { try { drv.dispose() } catch (e) { console.error(e) } } exitFull() }
+// הודעה קצרה שנעלמת לבד, נקראת גם על ידי קורא מסך
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(state.toastT); state.toastT = setTimeout(() => { t.hidden = true }, 7000) }
+$('toast').onclick = () => { $('toast').hidden = true };
+function quitDrive() { $('pause').hidden = true; $('howto').hidden = true; endDrive(); show('home') }
 $('rotQuit').onclick = quitDrive;
 function finishDrive(res) {
   endDrive(); const d = store.d, ctx = state.ctx; d.drives++;
@@ -143,13 +232,13 @@ function drawReport() {
   const res = state.res, ctx = state.ctx, dt = new Date(ctx.when || Date.now());
   const v = $('rVerdict'); v.textContent = res.pass ? 'עברת.' : 'לא עברת.'; v.className = 'verdict ' + (res.pass ? 'ok' : 'no');
   $('rKind').textContent = `${ctx.title} · ${dt.getDate()}.${dt.getMonth() + 1}`;
-  $('rStats').innerHTML = `<div><b>${mmss(res.time)}</b><span>דקות נסיעה</span></div><div><b>${res.n.l}</b><span>טעויות קלות</span></div><div><b>${res.n.h + res.n.x}</b><span>חמורות</span></div>`;
-  $('rList').innerHTML = res.errs.length ? res.errs.map((e, i) => { const r = RULES[e.k]; return `<li><span class="n ${e.sev === 'l' ? '' : 'h'}">${i + 1}</span><div><b>${e.txt}</b><small>דקה ${mmss(e.t)} · ${e.street}${r ? ' · ' + CATS[r[0]] : ''}</small>${r ? `<span>${r[1]}</span>` : ''}</div></li>` }).join('')
+  $('rStats').innerHTML = `<div><b>${mmss(res.time)}</b><span>דקות נסיעה</span></div><div><b>${num(res.n.l)}</b><span>טעויות קלות</span></div><div><b>${num(res.n.h) + num(res.n.x)}</b><span>חמורות</span></div>`;
+  $('rList').innerHTML = res.errs.length ? res.errs.map((e, i) => { const r = RULES[e.k]; return `<li><span class="n ${e.sev === 'l' ? '' : 'h'}">${i + 1}</span><div><b>${esc(e.txt)}</b><small>דקה ${mmss(e.t)} · ${esc(e.street)}${r ? ' · ' + CATS[r[0]] : ''}</small>${r ? `<span>${r[1]}</span>` : ''}</div></li>` }).join('')
     : `<li class="clean">נסיעה נקייה. אף טעות לא נרשמה.</li>`;
   $('rNote').textContent = (!res.complete && !res.stopped ? 'הנסיעה לא הושלמה. ' : '') + 'עוברים עם עד 2 טעויות קלות, בלי טעות חמורה ובלי עצירת טסט.';
   const first = res.errs.find(e => K2L[e.k]), target = first ? L(K2L[first.k]) : nextLesson(), bp = $('btnPractice');
   bp.textContent = first ? 'תרגול: ' + target.title : target ? 'השיעור הבא: ' + target.title : 'טסט מלא'; bp.onclick = () => target ? openLesson(target.id) : openTest();
-  $('btnAgain').textContent = ctx.mode === 'test' ? 'טסט נוסף' : 'נסיעה נוספת'; $('btnAgain').onclick = () => { if (ctx.mode === 'test') openTest(); else openLesson((ctx.lesson || L(store.d.last.lessonId)).id) };
+  $('btnAgain').textContent = ctx.mode === 'test' ? 'טסט נוסף' : 'נסיעה נוספת'; $('btnAgain').onclick = () => { if (ctx.mode === 'test') openTest(); else { const l = ctx.lesson || (store.d.last && L(store.d.last.lessonId)) || nextLesson(); l ? openLesson(l.id) : openTest() } };
   maps.report = maps.report || new MapView($('reportMap')); const pts = res.path.length > 1 ? res.path : [res.path[0], [res.path[0][0] + 1, res.path[0][1] + 1]];
   maps.report.fit(boundsOf(pts, 120), visRect($('reportMap'), $('reportSheet')));
   maps.report.overlay(u => { let s = stroke(ptsD(pts), MAPC.blue, 8 * u); const a = pts[0], b = pts[pts.length - 1]; s += pin('start', a[0], a[1], '', u * .8) + pin('end', b[0], b[1], '', u * .8);
@@ -160,7 +249,7 @@ function drawReport() {
 function drawProgress() {
   const d = store.d, weak = Object.entries(d.weak).sort((a, b) => b[1].n - a[1].n).slice(0, 3);
   $('pPct').textContent = pctGreen() + '%';
-  $('pWeak').innerHTML = weak.length ? weak.map(([k, w]) => `<li><span>${w.txt}</span><small>${times(w.n)}</small></li>`).join('') : '<li><span>עוד אין נקודות חלשות. צא לנסיעה ראשונה.</span></li>';
+  $('pWeak').innerHTML = weak.length ? weak.map(([k, w]) => `<li><span>${esc(w.txt)}</span><small>${times(w.n)}</small></li>`).join('') : '<li><span>עוד אין נקודות חלשות. צא לנסיעה ראשונה.</span></li>';
   const target = weak.length && K2L[weak[0][0]] ? L(K2L[weak[0][0]]) : nextLesson(), b = $('btnWeak'); b.textContent = weak.length && target ? 'תרגול: ' + target.title : target ? 'לשיעור הבא' : 'טסט מלא'; b.onclick = () => target ? openLesson(target.id) : openTest();
   maps.prog = maps.prog || new MapView($('progMap')); maps.prog.fit([BOUNDS.x0 + 60, BOUNDS.y0 + 60, BOUNDS.x1 - BOUNDS.x0 - 120, BOUNDS.y1 - BOUNDS.y0 - 120], visRect($('progMap'), $('progSheet')));
   maps.prog.overlay(u => { let s = ''; for (const e of drivable) if (d.edges[e.id] === 1) { const A = NODES[e.a], B = NODES[e.b]; s += `<path d="M${A.x} ${A.y}L${B.x} ${B.y}" stroke="${MAPC.green}" stroke-width="${e.wide ? 20 : 14}" stroke-linecap="round" fill="none"/>` }
@@ -169,7 +258,7 @@ function drawProgress() {
 $('btnFacts').onclick = () => { state.factsFrom = 'progress'; show('facts') }; $('btnFacts2').onclick = () => { state.factsFrom = 'settings'; show('facts') };
 function drawRules() { const w = store.d.weak || {}, by = {}; for (const r of BOOK) (by[RULES[r[0][0]][0]] ||= []).push(r);
   $('ruleSum').textContent = `${BOOK.length} חוקים שהבוחן של טסטי בודק בכל נסיעה, לפי הסעיפים של טופס הבוחן. עוברים עם עד 2 טעויות קלות, בלי חמורה ובלי עצירת טסט.`;
-  $('ruleList').innerHTML = Object.keys(CATS).filter(c => by[c]).map(c => `<h2>${CATS[c]}</h2><ul>` + by[c].map(([ks, t, sv]) => { const n = ks.reduce((a, k) => a + ((w[k] && w[k].n) || 0), 0); return `<li><i class="sv ${sv}"></i><div><b>${t}</b><span class="t">${RULES[ks[0]][1]}</span>${n ? `<small>קרה לך ${n === 1 ? 'פעם אחת' : n + ' פעמים'}</small>` : ''}</div></li>` }).join('') + '</ul>').join('') }
+  $('ruleList').innerHTML = Object.keys(CATS).filter(c => by[c]).map(c => `<h2>${CATS[c]}</h2><ul>` + by[c].map(([ks, t, sv]) => { const n = ks.reduce((a, k) => a + ((w[k] && w[k].n) || 0), 0); return `<li><i class="sv ${sv}"></i><div><b>${t}</b><em class="tag ${sv}">${{ l: 'קלה', h: 'חמורה', x: 'עצירת טסט' }[sv] || ''}</em><span class="t">${RULES[ks[0]][1]}</span>${n ? `<small>קרה לך ${n === 1 ? 'פעם אחת' : n + ' פעמים'}</small>` : ''}</div></li>` }).join('') + '</ul>').join('') }
 $('btnRules').onclick = () => { state.factsFrom = 'progress'; drawRules(); show('rules') }; $('btnRules2').onclick = () => { state.factsFrom = 'settings'; drawRules(); show('rules') };
 $('factList').innerHTML = FACTS.map(([t, x]) => `<li><b>${t}</b><span>${x}</span></li>`).join('');
 
@@ -179,11 +268,12 @@ for (const [id, k] of [['setAssist', 'assist'], ['setVoice', 'voice'], ['setGyro
 const applyBig = () => document.body.classList.toggle('bigtxt', !!store.d.big); applyBig();
 $('setBig').onchange = e => { store.d.big = e.target.checked; store.save(); applyBig() };
 // עזרה תוך כדי נסיעה: עוצר את הסימולציה ומציג שוב את "איך נוהגים"
-$('help').onclick = () => { if (!state.drive || !$('howto').hidden) return; state.drive.pause(true); $('howto').hidden = false; $('btnHowGo').onclick = () => { $('howto').hidden = true; state.drive && state.drive.pause(false) } };
-$('btnHow2').onclick = () => { store.d.seenHow = 0; store.save(); $('btnHow2').textContent = 'איך נוהגים: יוצג בתחילת הנסיעה הבאה' };
+$('help').onclick = () => { if (!state.drive || !$('howto').hidden || !$('pause').hidden) return; state.drive.pause(true); openHow(resumeDrive) };
+$('btnHow2').onclick = () => openHow();
 $('btnReset').onclick = () => { $('resetAsk').hidden = false }; $('btnResetNo').onclick = () => { $('resetAsk').hidden = true };
 $('btnResetYes').onclick = () => { const keep = { onboarded: 1 }; try { localStorage.removeItem(KEY) } catch (e) { } store.load(); Object.assign(store.d, keep); store.save(); show('home') };
 $('btnStart').onclick = () => { store.d.onboarded = 1; store.d.testDate = $('obDate').value || null; store.save(); show('home') };
 
+addEventListener('pointerdown', V.unlock, true); addEventListener('keydown', V.unlock, true); V.init();
 (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(() => show(store.d.onboarded ? 'home' : 'onboard'));
-window.__app = { store, show, openLesson, openTest, startDrive, state, genRoute };
+if (DEBUG) window.__app = { store, show, openLesson, openTest, startDrive, startTest, testCfg, freshRoute, state, genRoute, LESSONS, TESTS };
