@@ -56,9 +56,17 @@ function pinKind(l, i) { const done = store.d.lessons[l.id] && store.d.lessons[l
 const state = { screen: null, lesson: null, cfg: null, ctx: null, res: null, drive: null };
 const maps = {};
 function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); state.screen = id; document.querySelector('meta[name=theme-color]').content = { test: '#1A2030', stopped: '#E8452C', onboard: '#23A55A', drive: '#111111' }[id] || '#EFE6CF';
+  hist(id);
   requestAnimationFrame(() => ({ home: drawHome, lesson: drawLesson, report: drawReport, progress: drawProgress, stopped: drawStopped }[id] || (() => { }))()) }
 document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => show(b.dataset.back === 'progress' && state.factsFrom ? state.factsFrom : b.dataset.back)));
 addEventListener('resize', () => { clearTimeout(state.rz); state.rz = setTimeout(() => { if (state.screen && state.screen !== 'drive') show(state.screen) }, 150) });
+
+// כפתור "חזרה" של הטלפון: מסך שאינו הבית מוסיף צעד אחד להיסטוריה, וחזרה מפעילה את כפתור החזרה של המסך. בנסיעה היא פותחת הפסקה
+const ROOT = { home: 1, onboard: 1 }; let deep = false, skipPop = 0;
+function hist(id) { try { if (ROOT[id]) { if (deep) { deep = false; skipPop++; history.back() } } else if (!deep) { deep = true; history.pushState({ testi: 1 }, '') } } catch (e) { } }
+addEventListener('popstate', () => { if (skipPop) { skipPop--; return } deep = false; const s = state.screen;
+  if (!$('howto').hidden) $('btnHowGo').click(); else if (s === 'drive') pauseDrive(true); else { const b = document.querySelector('#' + s + ' [data-back]'); b ? b.click() : show('home') }
+  if (!ROOT[state.screen]) hist(state.screen) });
 
 // ---------- בית
 function drawHome() {
@@ -122,9 +130,12 @@ function startTest() { goFull(); const t = testCfg(); startDrive(t.cfg, { title:
   b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); startTest() } }) }
 
 // ---------- נהיגה
-function goFull() { try { const p = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); if (p && p.then) p.then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => { })).catch(() => { }) } catch (e) { }
+// באפליקציה המותקנת (Capacitor) נועלים את המסך לרוחב בזמן נסיעה ומשחררים בסיום. בדפדפן זה נעשה דרך מסך מלא
+const nat = (plugin, method, opts) => { try { const C = window.Capacitor; if (C && C.nativePromise && (!C.isNativePlatform || C.isNativePlatform())) return C.nativePromise(plugin, method, opts || {}).catch(() => { }) } catch (e) { } return null };
+let wake = null; function keepAwake(b) { try { if (b) { if (!wake && navigator.wakeLock) navigator.wakeLock.request('screen').then(w => { wake = w; w.addEventListener('release', () => { if (wake === w) wake = null }) }).catch(() => { }) } else if (wake) { wake.release().catch(() => { }); wake = null } } catch (e) { } }
+function goFull() { keepAwake(true); if (nat('ScreenOrientation', 'lock', { orientation: 'landscape' })) return; try { const p = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); if (p && p.then) p.then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => { })).catch(() => { }) } catch (e) { }
   try { if (store.d.gyro && typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) DeviceOrientationEvent.requestPermission().catch(() => { }) } catch (e) { } }
-function exitFull() { try { screen.orientation && screen.orientation.unlock && screen.orientation.unlock() } catch (e) { } try { if (document.fullscreenElement) document.exitFullscreen().catch(() => { }) } catch (e) { } }
+function exitFull() { keepAwake(false); if (nat('ScreenOrientation', 'unlock')) return; try { screen.orientation && screen.orientation.unlock && screen.orientation.unlock() } catch (e) { } try { if (document.fullscreenElement) document.exitFullscreen().catch(() => { }) } catch (e) { } }
 const portraitMq = matchMedia('(orientation:portrait) and (pointer:coarse)');
 async function startDrive(cfg, ctx) {
   state.cfg = cfg; state.ctx = { ...ctx, mode: cfg.mode, when: Date.now() }; show('drive'); $('loading').hidden = false; $('howto').hidden = true;
@@ -146,7 +157,7 @@ $('btnResume').onclick = resumeDrive;
 $('btnPauseHow').onclick = () => { $('pause').hidden = true; openHow(resumeDrive) };
 $('btnPauseQuit').onclick = () => { $('pause').hidden = true; quitDrive() };
 portraitMq.addEventListener('change', () => { if (!state.drive || state.screen !== 'drive') return; if (portraitMq.matches) state.drive.pause(true); else if ($('pause').hidden && $('howto').hidden) state.drive.pause(false) });
-document.addEventListener('visibilitychange', () => { if (document.hidden) pauseDrive(true) });
+document.addEventListener('visibilitychange', () => { if (document.hidden) pauseDrive(true); else if (state.drive) keepAwake(true) });
 addEventListener('contextmenu', e => { if (!e.target.closest('input,a,.page')) e.preventDefault() });
 function endDrive() { if (state.drive) { state.drive.dispose(); state.drive = null; window.__drive = null } exitFull() }
 function quitDrive() { $('pause').hidden = true; $('howto').hidden = true; endDrive(); show('home') }
