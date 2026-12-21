@@ -627,6 +627,9 @@ export function createDrive(cfg, hooks = {}) {
       const b = $('rcam').getBoundingClientRect(), c = R.domElement.getBoundingClientRect(), Wd = c.width, Hd = c.height; ocam.right = Wd; ocam.top = Hd; ocam.updateProjectionMatrix(); rq.scale.set(b.width, b.height, 1); rq.position.set(b.left - c.left + b.width / 2, Hd - (b.top - c.top + b.height / 2), 0);
       R.autoClear = false; R.clearDepth(); R.render(hud, ocam); R.autoClear = true }
     $('kmh').textContent = Math.round(Math.abs(ego.v) * 3.6); const G = segs[ego.ci]; $('lim').textContent = limitAt(G); $('street').textContent = G.edge.name;
+    // שלט הנתיבים של הצומת מוצג גם על המסך, כי השלט שבצד הדרך קטן מדי בטלפון. זה אותו מידע, בלי לומר באיזה נתיב לבחור
+    { const key = G.mv && G.pk != null && ego.s > G.pk - 40 && ego.s < G.line ? G.mv.map(x => x.join('')).join('|') : ''; if (key !== st.laneKey) { st.laneKey = key; const el = $('lanes'); el.hidden = !key;
+        if (key) { const AR = { L: '↰', S: '↑', R: '↱' }, NM = { L: 'שמאלה', S: 'ישר', R: 'ימינה' }; el.replaceChildren(...G.mv.map(set => { const b = document.createElement('b'); b.textContent = set.map(k => AR[k]).join(''); return b })); el.setAttribute('aria-label', 'שלט נתיבים. נתיב שמאלי: ' + G.mv[0].map(k => NM[k]).join(' או ') + '. נתיב ימני: ' + G.mv[1].map(k => NM[k]).join(' או ')) } } }
     const bl = st.t % .8 < .4; $('sigL').classList.toggle('on', inp.sig === -1 && bl); $('sigR').classList.toggle('on', inp.sig === 1 && bl); $('sigL').classList.toggle('act', inp.sig === -1); $('sigR').classList.toggle('act', inp.sig === 1); if (st.sigA !== inp.sig) { st.sigA = inp.sig; $('sigL').setAttribute('aria-pressed', inp.sig < 0); $('sigR').setAttribute('aria-pressed', inp.sig > 0) }
   }
   let prev = performance.now();
