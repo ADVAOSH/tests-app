@@ -25,6 +25,7 @@ function clean(d) {
   for (const k of ['assist', 'voice', 'gyro']) d[k] = d[k] !== false;
   d.drives = Math.max(0, Math.floor(num(d.drives)));
   if (typeof d.freeDay !== 'string') d.freeDay = null;
+  d.recent = (Array.isArray(d.recent) ? d.recent : []).filter(x => typeof x === 'string').slice(0, 60);
   if (typeof d.testDate !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(d.testDate)) d.testDate = null;
   d.tests = (Array.isArray(d.tests) ? d.tests : []).filter(isObj).slice(-20).map(t => ({ t: num(t.t), pass: !!t.pass, n: t.n, time: num(t.time) }));
   for (const [k, v] of Object.entries(d.lessons)) d.lessons[k] = isObj(v) ? { n: num(v.n), pass: num(v.pass) } : { n: 0, pass: 0 };
@@ -139,7 +140,10 @@ addEventListener('resize', () => { clearTimeout(state.rz); state.rz = setTimeout
 
 // כפתור "חזרה" של הטלפון: מסך שאינו הבית מוסיף צעד אחד להיסטוריה, וחזרה מפעילה את כפתור החזרה של המסך. בנסיעה היא פותחת הפסקה
 const ROOT = { home: 1, onboard: 1 }; let deep = false, skipPop = 0;
-function hist(id) { try { if (ROOT[id]) { if (deep) { deep = false; skipPop++; history.back() } } else if (!deep) { deep = true; history.pushState({ testi: 1 }, '') } } catch (e) { } }
+// באפליקציה המותקנת לא סומכים על ההיסטוריה של הדפדפן: היא מדלגת על צעדים שנוספו בלי נגיעה במסך. כפתור החזרה מגיע ישר מהטלפון, ובבית הוא יוצא מהאפליקציה
+const CAP = window.Capacitor, backNative = !!(CAP && CAP.addListener && CAP.isNativePlatform && CAP.isNativePlatform());
+if (backNative) CAP.addListener('App', 'backButton', () => { const modal = ['howto', 'ttModal', 'pause'].some(id => !$(id).hidden); if (ROOT[state.screen] && !modal) nat('App', 'minimizeApp'); else goBack() });
+function hist(id) { if (backNative) return; try { if (ROOT[id]) { if (deep) { deep = false; skipPop++; history.back() } } else if (!deep) { deep = true; history.pushState({ testi: 1 }, '') } } catch (e) { } }
 addEventListener('popstate', () => { if (skipPop) { skipPop--; return } deep = false;
   goBack();
   if (!ROOT[state.screen]) hist(state.screen) });

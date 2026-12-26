@@ -21,4 +21,6 @@ const say = s => { out.step = s; box.textContent = JSON.stringify(out, null, 1);
     safe: ['--st', '--sr', '--sb', '--sl'].map(k => s.getPropertyValue(k).trim()).join(' '), wake: 'wakeLock' in navigator, tts: 'speechSynthesis' in window, native: !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform()),
     store: !!localStorage.getItem('testi2'), clips: await fetch('audio/manifest.json').then(r => r.json()).then(j => j.files.length).catch(e => String(e)) });
   say('done');
+  // tools/android-smoke.sh לוחץ עכשיו על כפתור החזרה של הטלפון: קודם הפסקה, ואז חזרה לנסיעה
+  if (await until(() => !$('pause').hidden, 60000)) { say('back'); if (await until(() => $('pause').hidden, 60000)) say('back2') }
 })().catch(e => { out.err.push(String(e)); say('failed') });
