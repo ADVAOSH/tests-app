@@ -3,10 +3,11 @@
 set -uo pipefail
 mkdir -p shots; PKG=app.testi.drive
 adb install -r android/app/build/outputs/apk/release/app-release.apk || exit 1
+adb shell settings put secure immersive_mode_confirmations confirmed
 adb logcat -c
 adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null
-sleep 2; adb exec-out screencap -p > shots/1-splash.png
-sleep 8; adb exec-out screencap -p > shots/2-home.png
+for i in 1 2 3 4; do adb exec-out screencap -p > shots/1-start-$i.png; sleep 1; done
+sleep 6; adb exec-out screencap -p > shots/2-home.png
 for i in $(seq 1 40); do adb logcat -d | grep -q '"step":"\(done\|failed\)"' && break; sleep 5; done
 adb exec-out screencap -p > shots/3-drive.png
 adb shell dumpsys window | grep -iE 'KEEP_SCREEN_ON|mCurrentFocus' | head -3 | tee shots/window.txt

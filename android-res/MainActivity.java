@@ -1,6 +1,8 @@
 package __PACKAGE__;
 
 import android.content.res.Configuration;
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
 import android.os.Bundle;
 import android.view.Window;
 import android.view.WindowManager;
@@ -39,6 +41,10 @@ public class MainActivity extends BridgeActivity {
         boolean driving = config.orientation == Configuration.ORIENTATION_LANDSCAPE;
         Window window = getWindow();
         WindowInsetsControllerCompat bars = WindowCompat.getInsetsController(window, window.getDecorView());
+        // ב-WebView ישן האזור שליד המצלמה ופסי המערכת לא מצויר על ידי הדף, ולכן צובעים אותו בצבע המסך
+        window.setBackgroundDrawable(new ColorDrawable(Color.parseColor(driving ? "#111111" : "#F7F1E3")));
+        bars.setAppearanceLightStatusBars(!driving);
+        bars.setAppearanceLightNavigationBars(!driving);
         if (driving) {
             bars.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
             bars.hide(WindowInsetsCompat.Type.systemBars());
