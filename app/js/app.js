@@ -1,6 +1,6 @@
 // מעטפת האפליקציה: מפת הבית, שיעורים, טסט, דוח, התקדמות והגדרות.
-import { NODES, EDGES, BOUNDS, XS, YS, NC, NR, mapSvg, pin, stroke, ptsD, boundsOf, nodePt, describeRoute, genRoute, nearNodes, MAPC } from './map.js';
-import { LESSONS, TESTS, WEAK2F, RULES, CATS, FACTS, BOOK, UNITS, LEVELS, simOpts, lessonMinutes, testMinutes, lessonOpt, lessonIntro } from './content.js';
+import { NODES, EDGES, BOUNDS, XS, YS, mapSvg, pin, stroke, ptsD, boundsOf, nodePt, describeRoute, genRoute, nearNodes, zoneNodes, rng, MAPC } from './map.js';
+import { LESSONS, TESTS, WEAK2F, RULES, CATS, FACTS, BOOK, UNITS, LEVELS, simOpts, shake, lessonMinutes, testMinutes, lessonOpt, lessonIntro } from './content.js';
 import { SIGNS, GROUPS, signImg } from './signs.js';
 import * as V from './voice.js';
 import * as Pay from './pay.js';
@@ -45,7 +45,7 @@ const mmss = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart
 const times = n => n === 1 ? 'פעם אחת' : n === 2 ? 'פעמיים' : n + ' פעמים';
 const midPt = (a, b) => [(NODES[a].x + NODES[b].x) / 2, (NODES[a].y + NODES[b].y) / 2];
 const lessonPin = l => midPt(l.route[0], l.route[1]);
-const TEST_PIN = (() => { const cx = XS[NC - 1] / 2, cy = YS[NR - 1] / 2; let b = null, bd = 1e9; for (const n of Object.values(NODES)) { const d = Math.hypot(n.x - cx, n.y - cy); if (d < bd) { bd = d; b = n } } return [b.x, b.y] })();
+const TEST_PIN = (() => { const cx = XS[18] / 2, cy = YS[18] / 2; let b = null, bd = 1e9; for (const n of Object.values(NODES)) { const d = Math.hypot(n.x - cx, n.y - cy); if (d < bd) { bd = d; b = n } } return [b.x, b.y] })();
 function lessonPath(route, park) { const n = route.length, pts = route.slice(0, n - 1).map(nodePt), a = NODES[route[n - 2]], b = NODES[route[n - 1]], k = park ? .55 : .5; pts.push([a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k]);
   const f = NODES[route[0]], s = NODES[route[1]], u = 22 / Math.hypot(s.x - f.x, s.y - f.y); pts[0] = [f.x + (s.x - f.x) * u, f.y + (s.y - f.y) * u]; return pts }
 const nextLesson = () => LESSONS.find(l => !(store.d.lessons[l.id] && store.d.lessons[l.id].pass)) || null;
@@ -200,7 +200,7 @@ function drawLesson() {
     const e = pts[pts.length - 1]; return s + pin(l.park ? 'park' : 'end', e[0], e[1], '', u * (l.park ? .62 : .8)) + puck(pts[0][0], pts[0][1], u * .9, 'look') });
 }
 $('lAssist').onchange = e => { store.d.assist = e.target.checked; store.save() };
-$('btnDrive').onclick = () => { const l = state.lesson; if (!lessonOpen(l)) return openPass(); goFull(); startDrive({ mode: 'lesson', route: state.lroute || l.route, ...simOpts(l), demo: l.teach && !(store.d.lessons[l.id] && store.d.lessons[l.id].pass), intro: lessonIntro(l) }, { lesson: l, title: l.title }) };
+$('btnDrive').onclick = () => { const l = state.lesson; if (!lessonOpen(l)) return openPass(); goFull(); startDrive({ mode: 'lesson', route: state.lroute || l.route, sky: ['', '', 'cloud', 'morn'][Math.floor(Math.random() * 4)], ...simOpts(l), demo: l.teach && !(store.d.lessons[l.id] && store.d.lessons[l.id].pass), intro: lessonIntro(l) }, { lesson: l, title: l.title }) };
 
 // ---------- טסט
 // סוג הטסט נבחר בשורת הכפתורים. "הגרלה" בוחרת סוג אקראי בכל התנעה
@@ -221,10 +221,16 @@ function drawTest() { $('tAssist').checked = store.d.assist; const t = store.d.t
 $('tAssist').onchange = e => { store.d.assist = e.target.checked; store.save() };
 function openLast() { const l = store.d.last; if (!l) return; state.res = l.res; state.ctx = { title: l.title || 'טסט מלא', mode: l.mode, lesson: l.lessonId ? L(l.lessonId) : null, when: l.when }; show('report') }
 $('tLast').onclick = $('btnLast').onclick = openLast;
-function testCfg() { let t = ttype(); if (t.id === 'rand') { const c = TESTS.filter(x => x.id !== 'weak' && x.id !== 'long'); t = c[Math.floor(Math.random() * c.length)] }
+function testCfg() { let t = ttype(); if (t.id === 'rand') { const c = TESTS.filter(x => x.id !== 'weak' && x.id !== 'long' && x.id !== 'cross' && x.id !== 'daily'); t = c[Math.floor(Math.random() * c.length)] }
   const opt = { need: t.need, max: t.max, w: t.w };
   if (t.id === 'weak') { const top = Object.entries(store.d.weak).sort((a, b) => b[1].n - a[1].n).map(([k]) => WEAK2F[k]).filter(Boolean).slice(0, 4); if (top.length) { opt.w = { S: [.3, 3] }; for (const f of top) opt.w[f] = [5, 4] } }
-  const route = genRoute(t.n, opt), park = t.park === 'any' ? (Math.random() < .5 ? 'par' : 'perp') : t.park;
+  // כל טסט יוצא מאזור אחר בעיר, ובין כמה מסלולים אפשריים נבחר זה שהכי פחות דומה לטסטים האחרונים.
+  // הטסט היומי מוגרל מהתאריך, ולכן הוא זהה אצל כולם
+  const R = t.id === 'daily' ? rng([...today()].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7)) : Math.random, all = t.zone ? zoneNodes(t.zone) : Object.keys(NODES), old = store.d.recent || [];
+  let route = null, bs = -1e9; for (let k = 0; k < (t.id === 'daily' ? 1 : 3); k++) { let r = null; for (let q = 0; q < 6 && (!r || r.miss); q++) { const c = all[Math.floor(R() * all.length)], near = new Set(nearNodes(c, 3)); const x = genRoute(t.n, { ...opt, rand: R, tries: 160, starts: q < 4 ? all.filter(id => near.has(id)) : all }); if (x && (!r || x.miss < r.miss)) r = x }
+    if (!r) continue; const sc = -r.miss * 100 - r.filter(id => old.includes(id)).length; if (sc > bs) { bs = sc; route = r } }
+  route = route || genRoute(t.n, { ...opt, tries: 2000 }); if (t.id !== 'daily') { store.d.recent = [...route, ...old].slice(0, 60); store.save() }
+  t = shake(t, R); const park = t.park === 'any' ? (R() < .5 ? 'par' : 'perp') : t.park;
   return { cfg: { mode: 'test', route: [...route], ...simOpts(t), park }, title: t.title } }
 function startTest() { const id = ttype().id; if (!testOpen(id)) return openPass(); goFull(); const t = testCfg(); startDrive(t.cfg, { title: t.title, tid: id }) }
 $('btnShut').onclick = () => openPass();

@@ -149,6 +149,7 @@ export const UNITS = [
   { id: 'ped', title: 'אנשים בדרך', sub: 'הולכי רגל, ילדים, רוכבים ואוטובוסים' },
   { id: 'pass', title: 'רווח ועקיפה', sub: 'מתי עוקפים, ומתי נשארים מאחור' },
   { id: 'surp', title: 'מצבים מיוחדים', sub: 'דברים שקורים בלי אזהרה' },
+  { id: 'inter', title: 'מחוץ לעיר', sub: 'כביש בין־עירוני, כפר ואזור מיתון תנועה' },
   { id: 'park', title: 'חניות', sub: 'לאט, עם מראות, ומותר לתקן' },
   { id: 'fin', title: 'לפני הטסט', sub: 'נסיעות ארוכות שמחברות הכול' }
 ];
@@ -183,6 +184,12 @@ export const LESSONS = [
   { id: 'tj', title: 'צומת טי', n: 6, need: { tj: 3 }, max: { rb2: 0 }, events: ['pull'],
     rules: ['כשהכביש נגמר חייבים לפנות, אז מאטים מוקדם', 'בודקים איזה תמרור יש לך: עצור, תן זכות קדימה או כלום', 'מסתכלים לשני הצדדים לפני שנכנסים'],
     unit: 'prio', signs: ['stop', 'yield', 'xing'], why: 'כשהכביש נגמר מאטים מוקדם. בלימה חזקה בסוף נרשמת.' },
+  { id: 'prioR', title: 'יש לך זכות קדימה', n: 7, need: { prio: 3 }, max: { rb2: 0 }, events: ['pull'],
+    rules: ['לרחוב הצדדי יש תמרור ולך אין? אתה נוסע קודם', 'לא עוצרים בלי סיבה, אבל מסתכלים לצדדים', 'רגל מעל הבלם, ומוודאים שהרכב מהצד באמת מחכה'],
+    unit: 'prio', signs: ['stop', 'yield'], why: 'עצירה כשיש לך זכות קדימה מבלבלת את מי שמאחור, ונרשמת כחוסר ביטחון.' },
+  { id: 'mixed', title: 'איזה תמרור יש לי?', n: 9, need: { stop: 1, yield: 1, open: 1 }, max: { rb2: 0 }, events: ['jay'],
+    rules: ['בכל צומת שואלים מחדש: עצור, תן זכות קדימה, או בלי תמרור?', 'בעצור עוצרים תמיד. בתן זכות קדימה רק כשצריך', 'בלי תמרור: מי שבא מימין קודם'],
+    unit: 'prio', signs: ['stop', 'yield', 'xing'], why: 'הבלבול בין שלושת המצבים הוא מה שמפיל, לא כל אחד מהם לבד.' },
   { id: 'trap', title: 'אין כניסה', n: 6, need: { trap: 1 }, events: [],
     rules: ['"באפשרות הראשונה" פירושו הראשונה שמותרת', 'תמרור אין כניסה גובר על הוראת הבוחן', 'לא בטוחים? ממשיכים ישר. זו לא טעות'],
     unit: 'prio', signs: ['noentry', 'noR', 'noL'], why: 'כניסה לרחוב עם תמרור אין כניסה מסיימת טסט במקום.' },
@@ -192,6 +199,9 @@ export const LESSONS = [
   { id: 'lightL', title: 'שמאלה ברמזור', n: 5, need: { lightL: 1, light: 2 }, events: [],
     rules: ['גם בירוק, בפנייה שמאלה נותנים זכות קדימה לבא ממול', 'נכנסים לצומת ומחכים במרכזו עד שמתפנה', 'בוחרים את הנתיב השמאלי לפני שהקו נהיה רצוף'],
     unit: 'light', signs: ['lightW'], why: 'גם בירוק, מי שבא ממול קודם. זה אחד המצבים שהכי מלחיצים תלמידים.' },
+  { id: 'lightR', title: 'ימינה ברמזור', n: 6, need: { lightR: 1, light: 2 }, events: ['jay'],
+    rules: ['גם ימינה נוסעים רק כשהאור ירוק', 'מאותתים ועוברים לנתיב הימני לפני הקו הרצוף', 'לפני שפונים בודקים אם מישהו חוצה את הרחוב שאליו נכנסים'],
+    unit: 'light', signs: ['lightW'], why: 'בישראל אין פנייה ימינה באדום בלי אור או תמרור שמתירים אותה.' },
   { id: 'jam', title: 'לא חוסמים צומת', n: 6, need: { lightS: 2 }, jam: 1, events: [],
     rules: ['לפני הכניסה מסתכלים אם יש מקום מעבר לצומת', 'אין מקום? מחכים לפני הקו, גם בירוק', 'ירוק נותן רשות להיכנס רק אם אפשר גם לצאת'],
     unit: 'light', signs: ['lightW'], why: 'עצירה בתוך צומת מופיעה בהערות של בוחנים. בשעות העומס זה קורה בכל עיר.' },
@@ -252,6 +262,12 @@ export const LESSONS = [
   { id: 'works', title: 'עבודות בדרך צרה', n: 6, max: { wide: 0 }, events: ['works', 'works', 'works'],
     rules: ['תמרור עבודות: מאטים כבר עכשיו', 'הנתיב שלך חסום? מי שבא ממול עובר קודם', 'מחכים מאחור עם מרחק, ואז מראה, איתות ועקיפה'],
     unit: 'pass', signs: ['works', 'narrow'], why: 'רחוב חצי חסום ורכב ממול: כאן רואים אם אתה מתכנן או נדחף.' },
+  { id: 'rush', title: 'שעת עומס', n: 7, need: { light: 1, wide: 1 }, dense: true, jam: .6, bus: 1, events: ['truck', 'dad', 'pull', 'jay', 'truck', 'dad'],
+    rules: ['בעומס שומרים רווח גם כשנוסעים לאט', 'לא נכנסים לצומת אם אין איך לצאת ממנו', 'לא מחליפים נתיב רק כדי להרוויח רכב אחד'],
+    unit: 'pass', signs: ['lightW', 'nostop'], why: 'הרבה טסטים נופלים על שעות עמוסות. מי שתרגל עומס נשאר רגוע.' },
+  { id: 'port', title: 'משאיות באזור הנמל', n: 7, max: { inter: 0 }, zone: 'port', events: ['truck', 'truck', 'works', 'truck', 'dad'],
+    rules: ['משאית מסתירה את מה שלפניה, אז נשארים רחוק', 'לא נדחפים לצד של משאית שפונה', 'עוקפים רק כשרואים את כל הדרך'],
+    unit: 'pass', signs: ['works', 'noov'], why: 'ליד רכב גדול רואים פחות, ולכן צריך יותר זמן לכל החלטה.' },
   { id: 'surprise', title: 'הפתעות בדרך', n: 6, events: ['scoot', 'pull', 'jay', 'scoot'], bus: 1,
     rules: ['תנועה בשולי הכביש היא סיבה להאט', 'העיניים רחוק קדימה, לא על מכסה המנוע', 'רכב חונה עם איתות עומד לצאת'],
     unit: 'surp', signs: ['pedW', 'cw'], why: 'חלק גדול מהכישלונות קשור להסתכלות ולזיהוי סיכונים מוקדם.' },
@@ -261,6 +277,24 @@ export const LESSONS = [
   { id: 'rain', title: 'נהיגה בגשם', n: 7, need: { cw: 1, light: 1 }, rain: 1, events: ['truck', 'jay', 'pull'],
     rules: ['בגשם מרחק העצירה מתארך, אז מתחילים לבלום מוקדם', 'שומרים רווח גדול יותר מהרכב שלפניך', '50 בתמרור זה המקסימום ביום יבש. בגשם נוסעים לאט יותר'],
     unit: 'surp', signs: ['50', 'pedW', 'lightW'], why: 'מהירות שלא מתאימה לתנאי הדרך נרשמת גם אם היא מתחת למותר.' },
+  { id: 'rainc', title: 'גשם בעיר', n: 8, need: { light: 2, wide: 2 }, rain: 1, events: ['dad', 'jay', 'truck', 'scoot'],
+    rules: ['כביש רטוב: מתחילים לבלום מוקדם לפני כל רמזור', 'מעבר נתיב נעשה לאט, אחרי מבט ארוך יותר', 'הולכי רגל ממהרים בגשם ולא תמיד מסתכלים'],
+    unit: 'surp', signs: ['lightW', 'pedW'], why: 'בגשם הראשון הכביש חלק במיוחד. מאטים עוד לפני שמשהו קורה.' },
+  { id: 'low', title: 'שמש נמוכה', n: 7, need: { cw: 1 }, sky: 'low', events: ['jay', 'pull', 'scoot'],
+    rules: ['השמש מולך? מאטים, כי אתה רואה פחות', 'מחפשים הולכי רגל לפני כל מעבר, גם אם נדמה שהוא ריק', 'שומרים רווח גדול יותר מהרכב שלפניך'],
+    unit: 'surp', signs: ['pedW', 'cw'], why: 'בבוקר ובשקיעה קשה לראות הולכי רגל ורמזורים. האטה נותנת לך זמן.' },
+  { id: 'zone30', title: 'אזור מיתון תנועה', n: 8, need: { zone: 3 }, zone: 'garden', events: ['ball', 'jay', 'cyc'],
+    rules: ['התמרור בכניסה תקף לכל הרחובות באזור, לא רק לראשון', '30 זה המקסימום, גם כשאין אף אחד', 'ילדים ורוכבים יכולים להופיע מכל כיוון'],
+    unit: 'inter', signs: ['zone', 'bump'], why: 'אין תמרור 30 בכל רחוב, אז קל לשכוח שעדיין נמצאים באזור.' },
+  { id: 'hwy', title: 'כביש בין־עירוני', n: 6, need: { inter: 1 }, zone: 'road', events: [],
+    rules: ['התמרור אומר 80, אז מאיצים בהדרגה עד קצב התנועה', 'נוסעים בנתיב הימני ושומרים מרחק של שתי שניות לפחות', 'מסתכלים רחוק: הצומת הבא מגיע מהר'],
+    unit: 'inter', signs: ['80', '50'], why: 'מי שהתאמן רק ברחובות צרים נוסע כאן לאט מדי. גם זה נרשם.' },
+  { id: 'slow', title: 'מ־80 חזרה לעיר', n: 9, need: { inter: 2 }, zone: 'road', events: ['truck'],
+    rules: ['רואים תמרור 50? משחררים את הגז מיד', 'בולמים בהדרגה לפני הצומת, לא בתוכו', 'אחרי נסיעה מהירה 50 מרגיש איטי. סומכים על מד המהירות'],
+    unit: 'inter', signs: ['50', '80', 'lightW'], why: 'אחרי כמה דקות ב־80 העין מתרגלת, ונכנסים לעיר מהר מדי בלי לשים לב.' },
+  { id: 'village', title: 'כבישים בכפר', n: 7, need: { bend: 2 }, max: { inter: 0 }, zone: 'village', events: ['cyc', 'truck'],
+    rules: ['כביש צר ומתפתל: מאטים לפני כל עקומה', 'אופניים ורכבים איטיים הם חלק מהדרך', 'הרבה צמתים בלי תמרור: ימין קודם'],
+    unit: 'inter', signs: ['bendR', 'bendL', 'xing'], why: 'דרך ריקה מזמינה לנסוע מהר, ואז העקומה מפתיעה.' },
   { id: 'pperp', title: 'חניה בניצב', n: 2, park: 'perp', teach: true, events: [],
     rules: ['איתות ימינה, מראה ימנית, ועצירה לפני המקום', 'הגה ימינה עד הסוף, ונכנסים לאט', 'כשהרכב ישר עוזבים את ההגה, ועוצרים באמצע המקום'],
     unit: 'park', signs: ['parkS'], why: 'המורה מדגים קודם מלמעלה, ואז מוביל אותך שלב אחר שלב. המקום מסומן בכביש ב־P כחול.' },
@@ -279,6 +313,12 @@ export const LESSONS = [
   { id: 'city', title: 'מרכז העיר', n: 9, need: { light: 2, rb2: 1, wide: 3 }, events: ['dad', 'jay', 'scoot', 'truck'], bus: 1, arrows: true,
     rules: ['הרבה נתיבים: מתכננים את הפנייה הבאה מוקדם', 'רמזור, אוטובוס והולך רגל יכולים להגיע יחד. קודם כול מאטים', 'נוסעים בימני, ועוברים שמאלה רק כשצריך'],
     unit: 'fin', signs: ['lightW', 'busl', 'rbW'], why: 'הרבה דברים קורים יחד. קודם מאטים, אחר כך מחליטים.' },
+  { id: 'newtown', title: 'עיר שלא הכרת', n: 11, zone: 'south', events: ['dad', 'jay', 'scoot', 'pull', 'truck'],
+    rules: ['לא מכירים את הדרך? קוראים את התמרורים ולא מנחשים', 'מקשיבים להוראה, ואז בודקים שמותר', 'פספסת פנייה? ממשיכים בבטחה. לא מתקנים בכוח'],
+    unit: 'fin', signs: ['noentry', 'lightW', 'stop'], why: 'הטסט לא תמיד עובר ברחובות שבהם התאמנת.' },
+  { id: 'cross', title: 'מהעיר אל הכפר', n: 13, need: { inter: 2, light: 1 }, zone: 'road', events: ['truck', 'jay', 'dad', 'cyc', 'pull'],
+    rules: ['בכל אזור מהירות אחרת: 30, 50 או 80', 'כל שינוי מהירות נעשה בהדרגה', 'גם אחרי דרך ריקה, בעיר מצפים להפתעות'],
+    unit: 'fin', signs: ['30', '50', '80'], why: 'המעבר בין סוגי כבישים בודק אם אתה קורא את הדרך ולא נוסע על אוטומט.' },
   { id: 'final', title: 'חזרה גנרלית', n: 12, park: 'par', events: ['dad', 'truck', 'scoot', 'jay', 'ball', 'pull', 'cyc'],
     rules: ['נסיעה ארוכה עם כל מה שלמדת, והמורה עדיין עוזר', 'טעות קרתה? נושמים וממשיכים לנהוג רגוע', 'בסוף מחכה חניה במקביל'],
     unit: 'fin', signs: ['stop', 'yield', 'cw'], why: 'הטעות הקטנה לא מכשילה. מה שמכשיל הוא לאבד ריכוז אחריה.' }
@@ -302,15 +342,29 @@ export const TESTS = [
   { id: 'hood', lv: 'mid', title: 'טסט שכונות', sub: 'ימין קודם, עצור, פסי האטה', n: 13, park: 'perp', max: { wide: 2 }, w: { open: [3, 3], stop: [2, 3], yield: [2, 2], bump: [1, 3], lim30: [2, 2], bend: [1, 2], trap: [3, 2], tj: [.5, 4] }, events: ['ball', 'jay', 'pull', 'cyc', 'scoot', 'dad', 'ball', 'pull'] },
   { id: 'park', lv: 'easy', title: 'טסט חניות', sub: 'נסיעה קצרה וחניה', n: 5, park: 'any', events: ['pull', 'jay'] },
   { id: 'chaos', lv: 'hard', title: 'טסט הפתעות', sub: 'הכי הרבה תנועה והפתעות', n: 12, park: 'none', dense: true, events: [...EV, 'scoot', 'jay', 'ball', 'works', 'works', 'amb'], bus: 1, jam: .5, van: .7 },
+  { id: 'calm', lv: 'easy', title: 'טסט שכונת הגנים', sub: 'רחובות של 30, פסי האטה וכיכרות', n: 9, park: 'none', zone: 'garden', need: { zone: 3 }, max: { inter: 0 }, w: { zone: [2, 6], rb: [2, 2], bump: [1, 3], open: [1, 2] }, van: 0, jam: 0, hid: 0, events: ['ball', 'jay'] },
+  { id: 'inter', lv: 'mid', title: 'טסט בין־עירוני', sub: 'כבישים של 80 וכניסה חזרה לעיר', n: 13, park: 'any', zone: 'road', need: { inter: 2, light: 1 }, w: { inter: [4, 3], light: [2, 3], rb2: [2, 2], stop: [1, 2], cw: [1, 2] }, events: ['truck', 'dad', 'jay', 'pull', 'scoot', 'truck'] },
+  { id: 'village', lv: 'mid', title: 'טסט בכפר', sub: 'עקומות, ימין קודם ורוכבי אופניים', n: 12, park: 'perp', zone: 'village', need: { bend: 2 }, max: { inter: 1 }, w: { bend: [2, 4], open: [3, 3], stop: [1, 2], rb: [1, 2] }, events: ['cyc', 'truck', 'jay', 'cyc', 'pull', 'ball', 'works'] },
+  { id: 'rush', lv: 'hard', title: 'טסט בשעת עומס', sub: 'הרבה תנועה, אוטובוסים וצמתים חסומים', n: 13, park: 'par', need: { light: 2, wide: 3 }, w: { light: [3, 4], lightS: [2, 3], wide: [1.5, 6], bus: [2, 3], busl: [2, 2] }, dense: true, jam: .6, bus: 1, arrows: true, events: ['truck', 'dad', 'pull', 'jay', 'truck', 'dad', 'scoot', 'pull', 'amb', 'dad'] },
+  { id: 'low', lv: 'hard', title: 'טסט בשקיעה', sub: 'שמש נמוכה, רואים פחות', n: 12, park: 'any', sky: 'low', events: ['jay', 'scoot', 'pull', 'truck', 'dad', 'cyc', 'jay'] },
+  { id: 'cross', lv: 'hard', title: 'מקצה לקצה', sub: 'עיר, כביש מהיר, כפר וחזרה', n: 24, park: 'any', zone: 'road', need: { inter: 3, light: 1 }, w: { inter: [3, 5], light: [2, 3], stop: [1, 3], bend: [1, 2], zone: [1, 3], rb: [1, 2], rb2: [1, 2], cw: [1, 3], S: [.4, 5] }, events: [...EV, 'works', 'amb', 'truck'] },
+  { id: 'daily', lv: 'mid', title: 'הטסט היומי', sub: 'מסלול חדש בכל יום, אותו מסלול לכולם', n: 13, park: 'any', events: [...EV, 'works', 'amb'] },
   { id: 'weak', lv: 'mid', title: 'הנקודות החלשות שלי', sub: 'מסלול לפי הטעויות שחזרו אצלך', n: 12, park: 'none', events: EV },
   { id: 'fails', lv: 'mid', title: 'הטעויות שמכשילות', sub: 'עצור, הולכי רגל, כיכר, שמאלה מול תנועה', n: 13, park: 'none', need: { stop: 2, cw: 2 }, w: { stop: [3, 3], cw: [3, 4], lightL: [4, 1], light: [2, 2], rb: [2, 1], rb2: [2, 1], van: [3, 2], trap: [2, 1], S: [.3, 3] }, van: 1, events: ['jay', 'scoot', 'pull', 'jay'] },
   { id: 'rain', lv: 'hard', title: 'טסט בגשם', sub: 'רואים פחות, ומרחק העצירה ארוך יותר', n: 12, park: 'none', rain: 1, events: ['truck', 'jay', 'pull', 'dad', 'scoot', 'cyc', 'truck'] },
   { id: 'hard', lv: 'hard', title: 'טסט קשה', sub: 'נתיב אוטובוסים, צומת חסום, תמרור מוסתר, רכב חירום', n: 16, park: 'any', need: { rb2: 1, busl: 1, stop: 1 }, w: { busl: [3, 2], van: [2, 1], lightS: [3, 2], lightL: [3, 2], rb2: [2, 2], stop: [2, 2], trap: [3, 1], open: [2, 2], wide: [1, 5], S: [.4, 4] }, jam: .8, van: .8, hid: .6, bus: 1, arrows: true, events: ['amb', 'works', 'dad', 'jay', 'scoot', 'truck', 'cyc', 'pull', 'ball', 'works'] }
 ];
 // טעות שחוזרת -> מה לחפש במסלול של "הנקודות החלשות שלי"
-export const WEAK2F = { st: 'stop', yd: 'stop', rl: 'light', yl: 'light', lo: 'lightL', ry: 'rb', rx: 'rb', rv: 'rb', wl: 'rb2', us: 'rb2', yr: 'open', hs: 'open', ja: 'yield', bp: 'bump', sp: 'lim30', pb: 'lim30', pd: 'cw', pw: 'cw', oj: 'cw', bs: 'bus', bl: 'busl', wp: 'van', jb: 'lightS', ne: 'trap', wr: 'trap', mg: 'wide', kr: 'wide', ul: 'wide', ur: 'wide', um: 'wide', tv: 'bend', cb: 'bend', ts: 'R', tm: 'L' };
+export const WEAK2F = { st: 'stop', yd: 'stop', rl: 'light', yl: 'light', lo: 'lightL', ry: 'rb', rx: 'rb', rv: 'rb', wl: 'rb2', us: 'rb2', yr: 'open', hs: 'open', ja: 'yield', bp: 'bump', sp: 'inter', pb: 'lim30', pd: 'cw', pw: 'cw', oj: 'cw', bs: 'bus', bl: 'busl', wp: 'van', jb: 'lightS', ne: 'trap', wr: 'trap', mg: 'wide', kr: 'wide', ul: 'wide', ur: 'wide', um: 'wide', tv: 'bend', cb: 'bend', ts: 'R', tm: 'L' };
+// מה משתנה מטסט לטסט: שעה ביום, גשם קל לפעמים, כמות התנועה, ואילו הפתעות מתוך הרשימה. R = מקור האקראיות
+const EXTRA = ['jay', 'scoot', 'pull', 'truck', 'dad', 'cyc', 'ball', 'works', 'amb'];
+export function shake(t, R = Math.random) { const o = { ...t }; if (t.quiet) return o; const u = R();
+  if (!t.rain && !t.sky) { if (t.lv !== 'easy' && u < .12) o.rain = 1; else o.sky = u < .34 ? 'cloud' : u < .55 ? 'morn' : u < .63 && t.lv !== 'easy' ? 'low' : null }
+  if (!t.dense && t.lv !== 'easy' && R() < .3) o.dense = true;
+  const ev = [...(t.events || [])]; for (let i = 0; i < Math.round(ev.length / 4); i++) ev[Math.floor(R() * ev.length)] = EXTRA[Math.floor(R() * (t.lv === 'easy' ? 5 : EXTRA.length))];
+  o.events = ev; return o }
 // מה עובר מהשיעור או מהטסט אל הסימולציה
-export const simOpts = x => { const o = { park: x.park || 'none', events: x.events }; for (const k of ['quiet', 'arrows', 'bus', 'merge', 'noov', 'dense', 'van', 'jam', 'hid', 'rain', 'teach']) if (x[k] != null) o[k] = x[k]; return o };
+export const simOpts = x => { const o = { park: x.park || 'none', events: x.events }; for (const k of ['quiet', 'arrows', 'bus', 'merge', 'noov', 'dense', 'van', 'jam', 'hid', 'rain', 'sky', 'teach']) if (x[k] != null) o[k] = x[k]; return o };
 export const testMinutes = t => Math.round(t.n * .52 + (t.park !== 'none' ? 1 : 0));
 
 // מה קורה בטסט האמיתי (מקורות: כל זכות, אתרי בתי ספר לנהיגה. נכון ל-2026, כדאי לוודא מול המורה)
