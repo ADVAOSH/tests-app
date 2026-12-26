@@ -339,7 +339,7 @@ body:has(>.modal:not([hidden])) #toast{top:calc(8px + var(--st));bottom:auto!imp
 .pasEnd{margin:12px 0 0;font-size:15px;font-weight:700}.pasEnd:empty{display:none}
 .pasAge{display:flex;align-items:center;gap:14px;min-height:56px;margin:8px 0 0;padding:10px 16px;border-radius:18px;background:#fff;font-size:15px;line-height:1.35;cursor:pointer}.pasAge input{width:26px;height:26px;margin:0;flex:none;accent-color:var(--greenD)}
 .pasDeal{margin-top:18px;padding:16px 18px;border-radius:22px;background:#fff}.pasDeal h2{margin:0 0 8px;font-size:20px;font-weight:800}.pasDeal dl{margin:0}.pasDeal dl div{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-bottom:1.5px solid var(--line);font-size:15px}.pasDeal dt{color:var(--mute);flex:none}.pasDeal dd{margin:0;font-weight:700;text-align:end;overflow-wrap:anywhere}.pasDeal a{color:var(--ink);display:inline-block;padding:8px 0}
-#pass .big{font-size:clamp(34px,10vw,44px)}#pass .page{padding-top:calc(66px + var(--st))}@media (min-aspect-ratio:1/1){#pass .page{padding-top:calc(16px + var(--st))}}
+#pass .big{font-size:clamp(34px,10vw,44px)}
 /* הדוח בטלפון קטן לרוחב: הכותרת והכפתורים לא נדחסים */
 #reportSheet .between{flex-wrap:wrap;column-gap:12px}
 @media (min-aspect-ratio:1/1) and (max-width:760px){#reportSheet .stick{flex-direction:column;align-items:stretch;gap:2px}#reportSheet .stick .lnk{align-self:center;min-height:44px}}
