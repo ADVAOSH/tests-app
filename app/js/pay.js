@@ -36,7 +36,9 @@ const SIM = {
   buy: async id => { const t = { productIdentifier: id, purchaseDate: new Date().toISOString(), purchaseToken: String(Date.now()), purchaseState: '1', isAcknowledged: true }; write(SIMKEY, [...(read(SIMKEY) || []), t]); return t },
   ack: async () => { }, consume: async t => write(SIMKEY, (read(SIMKEY) || []).filter(x => x.purchaseToken !== t)), restore: async () => { }
 };
-const shop = mode === 'store' ? STORE : mode === 'sim' ? SIM : null;
+// גרסת הבדיקה יושבת בקישור ציבורי, ולכן הקנייה המדומה בה מפסיקה לעבוד בתאריך שנקבע בבנייה
+const simOver = mode === 'sim' && PAYCFG.simUntil > 0 && Date.now() > PAYCFG.simUntil;
+const shop = mode === 'store' ? STORE : mode === 'sim' && !simOver ? SIM : null;
 
 // קנייה תקפה: לא הוחזרה, ובגוגל גם שולמה בפועל ("1"). תשלום שממתין לאישור עוד לא פותח
 const valid = t => t && byId(t.productIdentifier) && !t.revocationDate && (t.purchaseState == null || String(t.purchaseState) === '1');

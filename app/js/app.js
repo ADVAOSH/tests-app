@@ -8,7 +8,8 @@ import { SELLER } from './paycfg.js';
 
 const $ = id => document.getElementById(id);
 const KEY = 'testi2';
-const DEBUG = new URLSearchParams(location.search).has('bot');
+// נהג הבדיקות (?bot=1) עובד רק במחשב הפיתוח. באתר הציבורי הוא היה מאפשר להתחיל כל נסיעה בלי פס
+const DEBUG = ['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParams(location.search).has('bot');
 // כל טקסט שמגיע מהאחסון במכשיר עובר דרך esc לפני שהוא נכנס ל-HTML
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const isObj = x => !!x && typeof x === 'object' && !Array.isArray(x);
