@@ -36,10 +36,11 @@ export const ROUTES = {
   "surprise":["ag","ah","ai","9i","8i","7i"],
   "amb":["di","ei","fi","fh","fg","ff"],
   "rain":["hh","hi","gi","fi","ei","eh","eg"],
-  "ppar":["fi","fh"],
-  "pperp":["ei","di"],
-  "pdrive":["ci","di","ei","eh","eg"],
-  "hood":["bi","ci","ch","dh","di","ei","fi","fh","fg"],
+  "pperp":["fi","fh"],
+  "pback":["ei","di"],
+  "ppar":["9i","9h"],
+  "pdrive":["6i","7i","8i","9i","ai"],
+  "hood":["4i","4h","4g","5g","6g","6h","6i","7i","8i"],
   "city":["3i","2i","2h","2g","2f","3f","4f","5f","5e"],
-  "final":["2i","3i","3h","2h","2g","2f","2e","3e","4e","4f","5f","5e"]
+  "final":["9g","8g","7g","7f","6f","5f","5e","6e","7e","7d","7c","8c"]
 };

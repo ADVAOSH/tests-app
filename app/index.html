@@ -76,12 +76,15 @@
   <div id="simRoot"></div>
   <div id="hud">
     <div id="topc">
-      <div id="ex" role="status" aria-live="polite"><small>הבוחן אומר</small><span id="instr"></span></div>
+      <div id="ex"><svg id="pWheel" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 12v9"/></svg>
+        <div class="ptx"><small id="exWho">הבוחן אומר</small><span id="instr" role="status" aria-live="polite"></span><span id="pDots" aria-hidden="true"></span></div></div>
       <div id="err" role="alert"></div>
-      <button class="c" id="pdone" hidden>סיימתי לחנות</button>
       <button class="c" id="belt" hidden>חגור חגורת בטיחות</button>
     </div>
     <div id="street"></div>
+    <button class="c hb" id="pAgain" hidden>מהתחלה</button>
+    <button class="c" id="pDemo" hidden>הדגמה</button>
+    <button class="c" id="pdone" hidden>סיימתי לחנות</button>
     <div id="lanes" dir="ltr" role="img" hidden></div>
     <div id="clu"><div id="lim">50</div><div id="spd"><b id="kmh">0</b><small>קמ"ש</small></div></div>
     <button class="c hb" id="quit" aria-label="הפסקה ויציאה"><svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg></button>

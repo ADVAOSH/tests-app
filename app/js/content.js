@@ -261,12 +261,15 @@ export const LESSONS = [
   { id: 'rain', title: 'נהיגה בגשם', n: 7, need: { cw: 1, light: 1 }, rain: 1, events: ['truck', 'jay', 'pull'],
     rules: ['בגשם מרחק העצירה מתארך, אז מתחילים לבלום מוקדם', 'שומרים רווח גדול יותר מהרכב שלפניך', '50 בתמרור זה המקסימום ביום יבש. בגשם נוסעים לאט יותר'],
     unit: 'surp', signs: ['50', 'pedW', 'lightW'], why: 'מהירות שלא מתאימה לתנאי הדרך נרשמת גם אם היא מתחת למותר.' },
-  { id: 'ppar', title: 'חניה במקביל', n: 2, park: 'par', events: [],
-    rules: ['איתות ימינה ועצירה ליד הרכב שלפני המקום', 'רוורס לאט, עם מבט במראות ובמצלמה', 'מותר לתקן. בסיום: ישר וקרוב למדרכה'],
-    unit: 'park', signs: ['parkS'], why: 'חניה ורוורס הם מהנושאים שהכי מפחידים תלמידים. תיקונים איטיים לא מכשילים.' },
-  { id: 'pperp', title: 'חניה בניצב', n: 2, park: 'perp', events: [],
-    rules: ['איתות ימינה והאטה לפני החניון', 'נכנסים לאט ומיישרים את הרכב בין הקווים', 'עוצרים באמצע המקום, לא על הקו'],
-    unit: 'park', signs: ['parkS'], why: 'נכנסים לאט, ובודקים את שני הצדדים.' },
+  { id: 'pperp', title: 'חניה בניצב', n: 2, park: 'perp', teach: true, events: [],
+    rules: ['איתות ימינה, מראה ימנית, ועצירה לפני המקום', 'הגה ימינה עד הסוף, ונכנסים לאט', 'כשהרכב ישר עוזבים את ההגה, ועוצרים באמצע המקום'],
+    unit: 'park', signs: ['parkS'], why: 'המורה מדגים קודם מלמעלה, ואז מוביל אותך שלב אחר שלב. המקום מסומן בכביש ב־P כחול.' },
+  { id: 'pback', title: 'חניה בניצב ברוורס', n: 2, park: 'back', teach: true, events: [],
+    rules: ['איתות ימינה, עוברים את המקום ועוצרים אחריו', 'רוורס עם מבט לאחור, והגה ימינה עד הסוף', 'כשהרכב ישר עוזבים את ההגה, וממשיכים אחורה עד אמצע המקום'],
+    unit: 'park', signs: ['parkS'], why: 'ברוורס הגלגלים הקדמיים מסובבים את האף, ולכן קל יותר להיכנס למקום צר. גם היציאה אחר כך בטוחה יותר.' },
+  { id: 'ppar', title: 'חניה במקביל', n: 2, park: 'par', teach: true, events: [],
+    rules: ['איתות ימינה, ועצירה צמוד לרכב שלפני המקום', 'רוורס עם הגה ימינה, אחר כך ישר, ואז הגה שמאלה', 'בסיום: ישר, באמצע המקום וקרוב למדרכה'],
+    unit: 'park', signs: ['parkS'], why: 'חניה ורוורס הם מהנושאים שהכי מפחידים תלמידים. כאן עושים את זה בשבעה שלבים קצרים, והמורה עוצר ביניהם.' },
   { id: 'pdrive', title: 'מגיעים וחונים', n: 5, park: 'par', events: ['pull'],
     rules: ['כשהבוחן מבקש לחנות, מאטים מוקדם ומחפשים מקום', 'איתות ימינה לפני שעוצרים', 'גם בסוף נסיעה ארוכה: לאט, ועם מבט לאחור'],
     unit: 'park', signs: ['parkS'], why: 'החניה מגיעה בסוף, כשכבר עייפים. לא ממהרים.' },
@@ -307,7 +310,7 @@ export const TESTS = [
 // טעות שחוזרת -> מה לחפש במסלול של "הנקודות החלשות שלי"
 export const WEAK2F = { st: 'stop', yd: 'stop', rl: 'light', yl: 'light', lo: 'lightL', ry: 'rb', rx: 'rb', rv: 'rb', wl: 'rb2', us: 'rb2', yr: 'open', hs: 'open', ja: 'yield', bp: 'bump', sp: 'lim30', pb: 'lim30', pd: 'cw', pw: 'cw', oj: 'cw', bs: 'bus', bl: 'busl', wp: 'van', jb: 'lightS', ne: 'trap', wr: 'trap', mg: 'wide', kr: 'wide', ul: 'wide', ur: 'wide', um: 'wide', tv: 'bend', cb: 'bend', ts: 'R', tm: 'L' };
 // מה עובר מהשיעור או מהטסט אל הסימולציה
-export const simOpts = x => { const o = { park: x.park || 'none', events: x.events }; for (const k of ['quiet', 'arrows', 'bus', 'merge', 'noov', 'dense', 'van', 'jam', 'hid', 'rain']) if (x[k] != null) o[k] = x[k]; return o };
+export const simOpts = x => { const o = { park: x.park || 'none', events: x.events }; for (const k of ['quiet', 'arrows', 'bus', 'merge', 'noov', 'dense', 'van', 'jam', 'hid', 'rain', 'teach']) if (x[k] != null) o[k] = x[k]; return o };
 export const testMinutes = t => Math.round(t.n * .52 + (t.park !== 'none' ? 1 : 0));
 
 // מה קורה בטסט האמיתי (מקורות: כל זכות, אתרי בתי ספר לנהיגה. נכון ל-2026, כדאי לוודא מול המורה)
