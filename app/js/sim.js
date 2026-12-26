@@ -3,6 +3,7 @@ import * as T from 'three';
 import { NODES, EDGES, DIR, CELLS, XS, YS, NC, NR, dirBetween, edgeBetween, relArms, jtOf, hoodAt } from './map.js';
 import * as V from './voice.js';
 import { DRAW } from './signs.js';
+import { createPark, measure, PCAP, STALL } from './park.js';
 
 const DEG = Math.PI / 180, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)];
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1));[a[i], a[j]] = [a[j], a[i]] } return a };
@@ -35,6 +36,9 @@ function armFrame(g, t) { const h = g.hd + t * Math.PI / 2; return { ox: g.c[0],
   merge: 'הנתיב הימני מסתיים. עבור לנתיב השמאלי', busl: 'הנתיב הימני שמור לתחבורה ציבורית. סע בנתיב השמאלי', jam: 'הצומת חסום. חכה לפני הקו עד שיתפנה מקום', amb: 'רכב חירום מאחור. היצמד לימין והאט', bend: { L: 'עקומה חדה שמאלה לפניך. האט', R: 'עקומה חדה ימינה לפניך. האט' },
   stop: 'תמרור עצור: עצירה מלאה', yield: 'תן זכות קדימה', open: 'אין תמרורים: ימין קודם', sigMir: 'אותת והבט במראה', arrows: 'בחר נתיב לפי החצים', now: { L: 'עכשיו סובב את ההגה שמאלה כדי לפנות', R: 'עכשיו סובב את ההגה ימינה כדי לפנות' },
   noov: 'תמרור אין עקיפה', parkFix: 'חנה בחניה. אפשר לתקן כמה שצריך', parkBtn: 'בסיום לחץ "סיימתי לחנות"',
+  pk: { demo: 'קודם אני מראה לך איך חונים. אחר כך תורך', turn: 'עכשיו תורך', sig: 'אותת ימינה והבט במראה הימנית', stopPar: 'עצור על הסימון הצהוב, ליד הרכב הקדמי', stopFront: 'עצור על הסימון הצהוב, לפני מקום החניה', stopBack: 'עבור את המקום, ועצור על הסימון הצהוב',
+    over: 'עברת את הסימון. חזור מעט אחורה', rev: 'העבר להילוך אחורי, והבט במראות ולאחור', inBack: 'הגה ימינה עד הסוף, וסע לאט אחורה', inFront: 'הגה ימינה עד הסוף, וסע לאט קדימה', strPar: 'עזוב את ההגה, והמשך לאט אחורה בקו ישר', out: 'הגה שמאלה עד הסוף, והמשך לאט אחורה',
+    strFront: 'עזוב את ההגה, והיכנס ישר עד אמצע המקום', strBack: 'עזוב את ההגה, וסע אחורה עד אמצע המקום', fwd: 'עצור, העבר להילוך קדמי וסע מעט קדימה', bwd: 'עצור, העבר להילוך אחורי וסע מעט אחורה', align: 'הרכב עקום. תקן לאט, קדימה ואחורה', done: 'יופי, הרכב במקום. לחץ "סיימתי לחנות"' },
   feat: { cw: 'מעבר חצייה לפניך', dad: 'רכב עומד לפניך. עקוף בבטחה', truck: 'משאית איטית. אפשר להישאר מאחוריה או לעקוף כשבטוח', bump: 'פס האטה לפניך. האט', bus: 'תחנת אוטובוס. אם האוטובוס מאותת, תן לו לצאת', cyc: 'רוכב אופניים. עוקפים רק עם מטר וחצי מרווח', works: 'עבודות בכביש. תן לרכב שבא ממול לעבור, ואז עקוף', van: 'רכב עצר לפני מעבר חצייה. האט, כנראה מישהו חוצה' } };
 /*SAY-END*/
 const flat = o => typeof o === 'string' ? [o] : Object.values(o).flatMap(flat);
@@ -43,7 +47,7 @@ export function createDrive(cfg, hooks = {}) {
   const ac = new AbortController(), on = (t, ev, fn, o = {}) => t.addEventListener(ev, fn, { ...o, signal: ac.signal });
   const $ = id => document.getElementById(id);
   COL.asph = cfg.rain ? 0x2b2f38 : 0x3b404c;
-  const TEST = cfg.mode === 'test', PT = cfg.park || 'none', PARK = PT !== 'none', COACH = !TEST;
+  const TEST = cfg.mode === 'test', PT = cfg.park === 'back' ? 'perp' : cfg.park || 'none', PARK = PT !== 'none', COACH = !TEST;
   let assist = cfg.assist !== false, disposed = false, raf = 0;
 
   // ---------- המסלול: מקטעים (segs) שמחוברים בצמתים
@@ -231,10 +235,10 @@ export function createDrive(cfg, hooks = {}) {
   function person(shirt, k = 1) { const m = new T.Group(); const b = new T.Mesh(new T.CapsuleGeometry(.24 * k, .9 * k, 4, 8), M(shirt)); b.position.y = .85 * k; const h = new T.Mesh(new T.SphereGeometry(.16 * k, 10, 8), M(0xc99570)); h.position.y = 1.6 * k; m.add(b, h); S.add(m); return m }
   for (const e of builtE) { const g = onRoute.get(e.id); if (g) street(g, true); else street(frame(e.a, e.b), false) }
   for (const id of builtN) junction(NODES[id]);
-  const park = { zone: false, sig: false, gears: 0, revChk: false };
+  const park = { zone: false, sig: false, gears: 0, revChk: false, man: false, demo: null };
   if (PT === 'par') { addV(carMesh(pick(pal)), PG, PS + 6.1, 4.65, 0, 0, 'parked'); addV(carMesh(pick(pal)), PG, PS - 6.1, 4.65, 0, 0, 'parked') }
-  else if (PT === 'perp') { box(5.4, .17, 32, COL.asph, ...((p => [p[0], .085, p[1]])(W(PG, PS, 8.4))), S, -PG.hd); for (let k = -3.5; k <= 3.5; k++) { const [x, z] = W(PG, PS + k * 2.7, 8.6); box(5, .02, .12, COL.white, x, .18, z, S, -PG.hd) }
-    for (const k of [-3, -2, -1, 1, 2, 3]) if (Math.abs(k) === 1 || Math.random() < .6) addV(carMesh(pick(pal)), PG, PS + k * 2.7, 8.6, Math.random() < .5 ? Math.PI / 2 : -Math.PI / 2, 0, 'parked') }
+  else if (PT === 'perp') { box(5.4, .17, 32, COL.asph, ...((p => [p[0], .085, p[1]])(W(PG, PS, 8.4))), S, -PG.hd); for (let k = -3.5; k <= 3.5; k++) { const [x, z] = W(PG, PS + k * STALL, 8.6); box(5, .02, .12, COL.white, x, .18, z, S, -PG.hd) }
+    for (const k of [-3, -2, -1, 1, 2, 3]) if (Math.abs(k) === 1 || Math.random() < .6) addV(carMesh(pick(pal)), PG, PS + k * STALL, 8.6, Math.random() < .5 ? Math.PI / 2 : -Math.PI / 2, 0, 'parked') }
   const onc = [0, 1].map(i => { const o = addV(carMesh(pick(pal)), segs[0], 110 + i * rnd(120, 160), -1.8, Math.PI, rnd(9, 11), 'onc'); o.v0 = o.v; return o });
   const rings = [], peds = [], crosses = [], opps = [], dads = [], leads = [], cycs = [], scoots = [], jays = [], balls = [], ambs = [];
   segs.forEach((g, i) => {
@@ -321,6 +325,8 @@ export function createDrive(cfg, hooks = {}) {
   const cam = new T.PerspectiveCamera(72, innerWidth / innerHeight, .05, 260); const HEAD = new T.Vector3(-.4, 1.35, .05);
 
   // ---------- קלט
+  const egoM = PARK ? carMesh(COL.green) : null; if (egoM) egoM.visible = false;
+  const pose = () => ({ s: ego.s, d: ego.d, a: angDiff(ego.hd, PG.hd) });
   const inp = { gas: 0, brake: 0, steer: 0, lookYaw: 0, lookPitch: 0, dragYaw: 0, dragPitch: 0, gyroYaw: 0, gyroPitch: 0, sig: 0 }; const keys = {};
   on(window, 'keydown', e => { keys[e.code] = 1; if (e.repeat) return; if (e.code === 'KeyQ') toggleSig(-1); if (e.code === 'KeyE') toggleSig(1); if (e.code === 'KeyR') gear(); if (e.code === 'Enter' && park.zone) parkDone() }); on(window, 'keyup', e => { keys[e.code] = 0 });
   const buzz = n => { try { navigator.vibrate && navigator.vibrate(n) } catch (_) { } };
@@ -361,7 +367,7 @@ export function createDrive(cfg, hooks = {}) {
   // ---------- מצב הנסיעה, הבוחן והחוקים
   const st = { t: 0, run: false, errs: [], flags: {}, inLeftT: 0, overSp: 0, done: false, lastLane: 1, frame: 0, path: [[ego.x, ego.z]], dist: 0, bad: new Set(), mo: startParked ? 0 : 2, slowT: 0, hesT: 0, stillT: 0, belt: !startParked || !!cfg.bot, sig0: 0, sigT: -9, introT: 0, pend: null };
   function flash(txt, col = '#FFC917') { const el = $('err'); el.textContent = txt; el.style.setProperty('--c', col); el.classList.add('on'); clearTimeout(flash.tm); flash.tm = setTimeout(() => el.classList.remove('on'), 4500) }
-  function err(k, sev, txt, sayTxt) { if (st.flags[k] || st.done) return; st.flags[k] = 1; const G = segs[ego.ci]; st.errs.push({ sev, txt, k: k.slice(0, 2), t: st.t, x: ego.x, z: ego.z, edge: G.edge.id, street: G.node && G.node.name && ego.s > G.len - 30 ? G.node.name : G.edge.name }); st.bad.add(G.edge.id);
+  function err(k, sev, txt, sayTxt) { if (st.flags[k] || st.done || park.demo) return; st.flags[k] = 1; const G = segs[ego.ci]; st.errs.push({ sev, txt, k: k.slice(0, 2), t: st.t, x: ego.x, z: ego.z, edge: G.edge.id, street: G.node && G.node.name && ego.s > G.len - 30 ? G.node.name : G.edge.name }); st.bad.add(G.edge.id);
     buzz(sev === 'l' ? 40 : [60, 60, 60]); if (COACH || sev === 'x') { flash(txt, sev === 'l' ? '#FFC917' : '#E8452C'); say(sayTxt || txt) } if (sev === 'x') finish() }
   const WHO = TEST ? 't' : 'c'; V.init(); if (cfg.voice) V.preload(flat(SAYT), WHO);
   let lastSay = ''; function say(s) { if (!cfg.voice || s === lastSay) return; lastSay = s; V.speak(s, WHO) }
@@ -392,13 +398,15 @@ export function createDrive(cfg, hooks = {}) {
   function step(dt) {
     if (cfg.bot) bot(dt);
     const kg = keys.ArrowUp || keys.KeyW, kb = keys.ArrowDown || keys.KeyS, kl = keys.ArrowLeft || keys.KeyA, kr = keys.ArrowRight || keys.KeyD;
-    const gas = Math.max(inp.gas, kg ? 1 : 0), brk = Math.max(inp.brake, kb ? 1 : 0);
-    const sT = (inp.stR || kr ? 1 : 0) - (inp.stL || kl ? 1 : 0);
+    let gas = Math.max(inp.gas, kg ? 1 : 0), brk = Math.max(inp.brake, kb ? 1 : 0);
+    let sT = (inp.stR || kr ? 1 : 0) - (inp.stL || kl ? 1 : 0);
+    if (PK && park.zone) { const o = pilotNow(dt); if (o) { gas = o.gas; brk = o.brk; sT = o.st } else if (park.lead && PK.hold(PCAP)) { gas = 0; brk = 1 } }
     const g = segs[ego.ci], inBox = !!g.jt && (ego.s > g.len - g.jw - (g.jt === 'rb' ? 7 : 1) || g.inRing);
     // עם עזר נהיגה, לחיצה על ההגה מעבירה נתיב אחד לאותו צד. בלי עזר, ובחניה, ההגה ידני
-    const laneMode = assist && !park.zone && ego.gear > 0; if (laneMode) { if (sT && !st.prevST) { if (g.jt && g.jt !== 'rb' && g.jt !== 'bend' && ego.s > g.len - 32) turnReq(g, sT); else if (!inBox) laneShift(sT) } inp.steer = 0 } else inp.steer = sT ? clamp(inp.steer + sT * dt * 2.2, -1, 1) : 0; st.prevST = sT; let sIn = inp.steer;
-    let cap = .62 / (1 + Math.abs(ego.v) / 6);
-    if (assist && Math.abs(sIn) < .05 && ego.gear > 0 && ego.v > .3 && !park.zone) {
+    const pSt = PK && park.zone ? PK.cur() : null; if (pSt && (ego.gear < 0 || (sT && ego.s > PS - 16)) && !(park.lead && (pSt.id === 'sig' || pSt.id === 'stop'))) park.man = true;
+    const laneMode = (assist || park.lead) && !park.man && ego.gear > 0; if (laneMode) { if (sT && !st.prevST) { if (g.jt && g.jt !== 'rb' && g.jt !== 'bend' && ego.s > g.len - 32) turnReq(g, sT); else if (!inBox) laneShift(sT) } inp.steer = 0 } else inp.steer = sT ? clamp(inp.steer + sT * dt * 2.2, -1, 1) : 0; st.prevST = sT; let sIn = inp.steer;
+    let cap = .62 / (1 + Math.abs(ego.v) / 6); const crawl = park.zone && ego.s > PS - 14 && Math.abs(ego.v) < 3; if (crawl && park.man) cap = PCAP; // תמרון איטי: רדיוס סיבוב קבוע
+    if (assist && Math.abs(sIn) < .05 && ego.gear > 0 && ego.v > .3 && !park.man) {
       let aim; const nx = segs[ego.ci + 1], armD = t => nx && lanesAt(nx, 14).length > 1 ? (t > 0 ? 4.3 : 1.45) : 1.8;
       if (g.jt === 'rb' && (ego.s > g.len - g.jw - 6 || g.inRing)) { if (g.er == null) g.er = g.rb2 ? (ego.d < 2.85 ? RRI : RRO) : RR; const r = ringRem(g), la = .55 * RR / g.er; cap = Math.max(cap, .45); if (r.rem > (g.er === RRI ? .8 : .5)) aim = [g.c[0] + g.er * Math.sin(r.ph - la), g.c[1] - g.er * Math.cos(r.ph - la)]; else aim = W(nx, g.jw + 2, 1.8) }
       else if (g.jt && ego.s > g.len - 14) {
@@ -409,10 +417,12 @@ export function createDrive(cfg, hooks = {}) {
       const er = angDiff(Math.atan2(aim[0] - ego.x, -(aim[1] - ego.z)), ego.hd), dist = Math.max(3, Math.hypot(aim[0] - ego.x, aim[1] - ego.z)); sIn = clamp(Math.atan(5.2 * Math.sin(er) / dist) / cap, -1, 1)
     }
     ego.steer += (sIn * cap - ego.steer) * Math.min(1, dt * (cap > .5 ? 8 : 5));
-    if (ego.gear > 0) ego.v = clamp(ego.v + (gas * 2.4 - brk * BR - .3 - .003 * ego.v * ego.v) * dt, 0, 19); else ego.v = clamp(ego.v - gas * 1.6 * dt + (brk * BR + .3) * dt, -2.8, 0);
+    if (crawl) { const s = ego.gear, u = Math.abs(ego.v), mx = s > 0 ? 2.2 : 1.3; ego.v = s * Math.max(0, u + ((gas && u < mx ? 1.1 : 0) - (gas ? 0 : .9) - brk * BR) * dt) }
+    else if (ego.gear > 0) ego.v = clamp(ego.v + (gas * 2.4 - brk * BR - .3 - .003 * ego.v * ego.v) * dt, 0, 19); else ego.v = clamp(ego.v - gas * 1.6 * dt + (brk * BR + .3) * dt, -2.8, 0);
     ego.hd += ego.v / 2.6 * Math.tan(ego.steer) * dt;
-    const da = angDiff(ego.hd, g.hd); if (Math.abs(sIn) < .05 && !inBox && !park.zone && Math.abs(da) < .6 && ego.v > 0) ego.hd -= da * (1 - Math.exp(-1.6 * dt));
-    const px0 = ego.x, pz0 = ego.z, ph0 = ego.hd - ego.v / 2.6 * Math.tan(ego.steer) * dt; ego.x += Math.sin(ego.hd) * ego.v * dt; ego.z -= Math.cos(ego.hd) * ego.v * dt; st.dist += Math.abs(ego.v) * dt;
+    const da = angDiff(ego.hd, g.hd); if (Math.abs(sIn) < .05 && !inBox && !park.man && Math.abs(da) < .6 && ego.v > 0) ego.hd -= da * (1 - Math.exp(-1.6 * dt));
+    const px0 = ego.x, pz0 = ego.z, ph0 = ego.hd - ego.v / 2.6 * Math.tan(ego.steer) * dt; ego.x += Math.sin(ego.hd) * ego.v * dt; ego.z -= Math.cos(ego.hd) * ego.v * dt; if (park.man) { const w = 1.3 * (ego.hd - ph0); ego.x += Math.cos(ego.hd) * w; ego.z += Math.sin(ego.hd) * w } // בחניה הרכב מסתובב סביב הסרן האחורי, ולכן האף נפתח החוצה
+    st.dist += Math.abs(ego.v) * dt;
     [ego.s, ego.d] = loc(g, ego.x, ego.z);
     { const p = st.path[st.path.length - 1]; if (Math.hypot(ego.x - p[0], ego.z - p[1]) > 10) st.path.push([ego.x, ego.z]) }
     // מבט: ג'ירו, גרירה או מקלדת
@@ -569,12 +579,14 @@ export function createDrive(cfg, hooks = {}) {
     if (st.done) return;
     // ---- הבוחן: הוראות. בטסט הבוחן אומר רק לאן לפנות. בשיעור המורה גם מסביר
     if (!PARK && G === PG && ego.s > END_S) { st.lessonDone = true; finish(); return }
-    if (G === PG && ego.s > PS - 40) { park.zone = true;
+    if (G === PG && ego.s > PS - 40) { if (!park.zone) { park.zone = true; if (park.lead && cfg.demo) demoStart() }
+      PK.update(dt, park.lead);
       if (!park.sig && ego.d > 3.4 && ego.s > PS - 20) { park.sig = true; if (inp.sig !== 1) err('ps', 'l', 'לא אותתת ימינה לפני החניה') }
       if (ego.v < -.3 && !park.revChk) { park.revChk = true; if (!checked('C', 4) && !checked('R', 4) && !checked('L', 4)) err('pr' + park.gears, 'l', 'רוורס בלי הסתכלות לאחור') }
       if (park.gears > 8) err('pg', 'l', 'יותר מדי תיקונים בחניה');
       if (ego.s > G.len - 25) { err('np', 'h', 'לא ביצעת את החניה'); finish(); return }
-      instr((PT === 'par' ? (ego.s < PS - 12 || !COACH ? SAYT.parkPar : SAYC.parkFix) : SAYT.parkPerp) + (COACH ? '. ' + SAYC.parkBtn : '')); return }
+if (!COACH) { instr(PT === 'par' ? SAYT.parkPar : SAYT.parkPerp); return }
+      if (park.demo && park.demo.t < 5) instr(SAYC.pk.demo); else instr(PK.text()); return }
     if (st.mo < 2) { instr(!st.belt ? SAYT.belt : COACH ? SAYC.moveOut : SAYT.go); return }
     if (COACH && st.t < 4) { instr(SAYC.careful); return }
     if (COACH && lane < 0 && !passing && !box_) { instr(SAYC.backRight); return }
@@ -601,12 +613,30 @@ export function createDrive(cfg, hooks = {}) {
   function turnReq(g, dir) { const k = dir < 0 ? 'L' : 'R'; if (g.path || ego.s > g.len - g.jw + 2.5) return; if (!g.arms[k]) { flash('אין פנייה ' + (dir < 0 ? 'שמאלה' : 'ימינה') + ' בצומת הזה'); return }
     g.intent = dir; g.trapped = k !== g.turn; flash(dir < 0 ? 'פונים שמאלה' : 'פונים ימינה', '#23A55A') }
   function laneShift(dir) { const G = segs[ego.ci], Ls = [-1.8, ...lanesAt(G, ego.s + 6)], cur = st.tgt != null ? st.tgt : st.opp ? -1.8 : nearest(lanesAt(G, ego.s), Math.max(ego.d, .5)); const i = clamp(Ls.indexOf(nearest(Ls, cur)) + dir, 0, Ls.length - 1); st.tgt = Ls[i]; st.opp = st.tgt < 0 }
-  function parkDone() { if (!park.zone || st.done) return; if (Math.abs(ego.v) > .3) { flash('עצור לגמרי ואז לחץ'); return }
-    const ds = Math.abs(ego.s - PS), a = PT === 'par' ? Math.abs(angDiff(ego.hd, PG.hd)) : Math.min(Math.abs(angDiff(ego.hd, PG.hd + Math.PI / 2)), Math.abs(angDiff(ego.hd, PG.hd - Math.PI / 2)));
-    const dd = PT === 'par' ? Math.abs(ego.d - 4.65) : Math.abs(ego.d - 8.6), q = PT === 'par' ? [[.6, 1.6, .17], [1.15, 2.3, .36]] : [[1.2, .8, .2], [1.8, 1.25, .36]];
-    const lvl = q.findIndex(([md, ms, ma]) => dd < md && ds < ms && a < ma);
+  function parkDone() { if (!park.zone || st.done || park.demo) return; if (Math.abs(ego.v) > .3) { flash('עצור לגמרי ואז לחץ'); return }
+    const { lvl } = measure(PT, pose(), PS);
     if (lvl < 0) { flash('הרכב עדיין לא בתוך החניה. תקן ולחץ שוב'); return }
     if (lvl === 1) err('pn', 'l', 'החניה לא מדויקת: הרכב עקום או לא במרכז המקום'); st.parked = true; finish() }
+  // ---------- חניה: המורה מוביל שלב אחר שלב, מדגים מלמעלה, ואפשר להתחיל את החניה מחדש
+  function pilotNow(dt) { const D = park.demo; if (!D && (!cfg.bot || window.__manual)) return null; let wait = false;
+    if (D) { D.t += dt; if (D.i !== PK.i) { D.i = PK.i; D.w = 0 } D.w += dt; wait = D.t < 5 || D.w < 1.3 || (V.busy() && D.w < 7) }
+    const o = PK.pilot(PCAP, wait); if (o.look) { const m = mirrors.find(m => 'mir' + m.name === o.look); m.last = st.t }
+    if (o.done) { if (!D) { parkDone(); return o } D.end = (D.end || 0) + dt; if (D.end > 2.2) demoStop() } return o }
+  function toStart() { const [x, z] = W(PG, PS - 20, 1.8); Object.assign(ego, { x, z, hd: PG.hd, v: 0, steer: 0, s: PS - 20, d: 1.8 }); if (ego.gear < 0) gear(); Object.assign(park, { gears: 0, revChk: false, sig: false, man: false }); inp.sig = 0; inp.steer = 0; st.tgt = null; st.opp = false; mirrors.forEach(m => { m.last = -99 }); PK.reset() }
+  function demoStart() { toStart(); park.demo = { t: 0, i: 0, w: 0 }; egoM.visible = true; cab.visible = false }
+  function demoStop() { if (!park.demo) return; park.demo = null; egoM.visible = false; cab.visible = true; toStart(); flash(SAYC.pk.turn, '#23A55A'); V.stop(); lastSay = '' }
+  // התחלה מחדש מוחקת רק את הטעויות של החניה עצמה
+  function parkAgain() { if (!park.zone || st.done || TEST) return; const K = ['pc', 'pr', 'ps', 'pg', 'pn']; st.errs = st.errs.filter(e => !K.includes(e.k)); for (const k in st.flags) if (K.includes(k.slice(0, 2))) delete st.flags[k]; if (!st.errs.some(e => e.edge === PG.edge.id)) st.bad.delete(PG.edge.id); toStart(); lastSay = '' }
+  on($('pAgain'), 'click', () => { if (park.demo) demoStop(); else parkAgain() }); on($('pDemo'), 'click', () => { if (!park.demo) { parkAgain(); demoStart() } });
+  let hintEl = null;
+  function parkHud() { const show = COACH && park.zone && !st.done; let h = null;
+    if (show) { const c = PK.cur(), D = park.demo, k = PK.i + 1, r = PK.dist, m = r == null ? '' : r > .9 ? ' · עוד ' + Math.round(r) + ' מ׳' : r > -.5 ? ' · עצור עכשיו' : '', key = [k, !!D, m].join();
+      if (key !== st.pkKey) { st.pkKey = key; $('hud').classList.add('pstep'); $('exWho').textContent = (D ? 'הדגמה: ' : '') + 'שלב ' + k + ' מתוך ' + PK.steps.length + m;
+        $('pWheel').style.transform = 'rotate(' + (c.want || 0) * 110 + 'deg)'; $('pWheel').classList.toggle('t', !!c.want); $('pDots').replaceChildren(...PK.steps.map((_, i) => { const b = document.createElement('i'); b.className = i < PK.i ? 'd' : i === PK.i ? 'n' : ''; return b })); $('pAgain').hidden = false; $('pAgain').textContent = D ? 'דילוג' : 'מהתחלה' }
+      h = D && c.want ? (c.want > 0 ? 'stR' : 'stL') : PK.hint() }
+    $('pDemo').hidden = !show || !!park.demo || !$('pdone').hidden;
+    const n = h ? $(h) : null; if (n !== hintEl) { if (hintEl) hintEl.classList.remove('hint'); if (n) n.classList.add('hint'); hintEl = n } }
+  function parkHudOff() { if (hintEl) hintEl.classList.remove('hint'); $('hud').classList.remove('pk', 'pstep'); for (const id of ['pDemo', 'pAgain', 'pdone']) $(id).hidden = true }
   function finish() { if (st.done) return; st.done = true; const n = { l: 0, h: 0, x: 0 }; st.errs.forEach(e => n[e.sev]++);
     V.siren(0); const complete = PARK ? !!st.parked : !!st.lessonDone, pass = !n.x && !n.h && n.l <= 2 && complete; st.path.push([ego.x, ego.z]);
     const edges = segs.filter((g, i) => i < ego.ci || (i === ego.ci && complete)).map(g => ({ id: g.edge.id, clean: !st.bad.has(g.edge.id) }));
@@ -614,11 +644,12 @@ export function createDrive(cfg, hooks = {}) {
     setTimeout(() => { st.run = false; hooks.onFinish && hooks.onFinish(res) }, n.x ? 1300 : 700) }
 
   // ---------- נהג אוטומטי לבדיקות (cfg.bot)
+  const PK = PARK ? createPark(PT === 'par' ? 'par' : cfg.park === 'back' ? 'back' : 'front', { S, W, g: PG, PS, ego, inp, SAY: SAYC.pk, pose, gear, looked: (n, s) => checked(n, s) }) : null; park.lead = COACH && !!cfg.teach;
   const bs = { lc: 0 };
-  function bot(dt) { const G = segs[ego.ci], kmh = ego.v * 3.6, front = ego.s + 2.1; let v = limitAt(G) - 5, stopAt = 1e9; keys.KeyZ = keys.KeyC = keys.KeyX = 0; inp.stL = inp.stR = 0;
+  function bot(dt) { if (park.zone && window.__manual) return; const G = segs[ego.ci], kmh = ego.v * 3.6, front = ego.s + 2.1; let v = limitAt(G) - 5, stopAt = 1e9; keys.KeyZ = keys.KeyC = keys.KeyX = 0; inp.stL = inp.stR = 0;
     const stopFor = s => { stopAt = Math.min(stopAt, s) }; if (G.jt && G.jt !== 'rb' && G.jt !== 'bend' && G.turn !== 'S' && ego.s > G.len - 26 && !G.intent) turnReq(G, G.turn === 'L' ? -1 : 1); if (st.t % 18 < .4) keys.KeyX = 1; if ((G.jt === 'yield' || G.jt === 'open') && ego.s > G.len - 50) v = Math.min(v, 26);
     if (st.mo < 2) { inp.sig = -1; keys.KeyZ = st.t < 1.2 ? 1 : 0; if (st.t < 1.4) { inp.gas = 0; inp.brake = 1; return } }
-    if (park.zone) { inp.gas = 0; inp.brake = 1; if (ego.v < .1 && !st.done) { st.parked = true; finish() } return }
+    if (park.zone) { inp.gas = inp.brake = 0; return } // את החניה מבצע הנהג האוטומטי של park.js
     if (G.jt) { const ls = G.jt === 'light' ? lightState(G) : null, dl = G.line - front;
       if (dl < 45 && !G.passed) v = Math.min(v, G.jt === 'rb' ? 22 : G.turn !== 'S' || G.jt !== 'prio' && G.jt !== 'light' ? 24 : v);
       if (!G.passed) { if (G.jt === 'stop' && !G.stopped) stopFor(G.line - .8); if (G.jt === 'light' && (ls === 'r' || ls === 'ry' || (ls === 'y' && dl > 6))) stopFor(G.line - .8);
@@ -656,6 +687,7 @@ export function createDrive(cfg, hooks = {}) {
     inp.gas = kmh < v - 1 ? 1 : 0; inp.brake = kmh > v + 2 || (dStop < .6) ? 1 : 0 }
 
   // ---------- ציור
+  const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
   function render() {
     st.frame++;
     for (const o of obs) { if (!o.on || !o.m) continue; const [x, z] = pos(o); o.m.position.set(x, 0, z); o.m.rotation.y = -(o.g.hd + o.ho) }
@@ -669,11 +701,13 @@ export function createDrive(cfg, hooks = {}) {
     cab.position.set(ego.x, sus.y, ego.z); cab.rotation.y = -ego.hd; cab.rotation.x = sus.p; cab.updateMatrixWorld(true); wheel.rotation.z = -ego.steer * 4; spoke.rotation.z = 0;
     cam.position.copy(HEAD).applyMatrix4(cab.matrixWorld); cam.rotation.set((-2 + inp.lookPitch) * DEG + sus.p * Math.cos(inp.lookYaw * DEG), -ego.hd + inp.lookYaw * DEG, 0, 'YXZ');
     if (cfg.bot && window.__top) { cam.position.set(ego.x + Math.sin(ego.hd) * (window.__topF ?? 15), window.__top, ego.z - Math.cos(ego.hd) * (window.__topF ?? 15) + .01); cam.rotation.set(-Math.PI / 2, -ego.hd, 0, 'YXZ') }
+    if (PK) PK.draw(st.t, COACH && park.zone, calm);
+    if (park.demo) { egoM.position.set(ego.x, 0, ego.z); egoM.rotation.y = -ego.hd; const [x, z] = W(PG, PS + 1.5, PT === 'par' ? 5.2 : 7.4); cam.position.set(x, PT === 'par' ? 11.5 : 13.5, z); cam.rotation.set(-Math.PI / 2, -PG.hd - Math.PI / 2, 0, 'YXZ') }
     // מראה אחת בכל פריים, בתורות. במכשיר איטי המראות מתעדכנות לאט יותר, כדי שהכביש יישאר חלק
-    if (st.frame % q.mir === 0) { const m = mirrors[(st.frame / q.mir | 0) % 3]; m.cam.position.copy(m.cpos).applyMatrix4(cab.matrixWorld); m.cam.rotation.set(0, -ego.hd + m.yaw, 0);
+    if (st.frame % q.mir === 0 && !park.demo) { const m = mirrors[(st.frame / q.mir | 0) % 3]; m.cam.position.copy(m.cpos).applyMatrix4(cab.matrixWorld); m.cam.rotation.set(0, -ego.hd + m.yaw, 0);
       for (const o of mirrors) o.m.visible = o.fr.visible = false; R.setRenderTarget(m.rt); R.render(S, m.cam); for (const o of mirrors) o.m.visible = o.fr.visible = true }
     R.setRenderTarget(null); R.render(S, cam);
-    const rv = ego.gear < 0; $('rcam').hidden = !rv; $('pdone').hidden = !park.zone || st.done;
+    const rv = ego.gear < 0 && !park.demo; $('rcam').hidden = !rv; $('pdone').hidden = !park.zone || st.done || !!park.demo || (COACH && !(PK.cur().id === 'end' && Math.abs(ego.v) < .3 && measure(PT, pose(), PS).lvl >= 0)); if (PK) parkHud(); $('hud').classList.toggle('pk', park.zone);
     if (rv) { rcamC.position.set(0, 1.05, 2.15).applyMatrix4(cab.matrixWorld); rcamC.rotation.set(-28 * DEG, -ego.hd + Math.PI, 0, 'YXZ'); R.setRenderTarget(rcamT); R.render(S, rcamC); R.setRenderTarget(null);
       const b = $('rcam').getBoundingClientRect(), c = R.domElement.getBoundingClientRect(), Wd = c.width, Hd = c.height; ocam.right = Wd; ocam.top = Hd; ocam.updateProjectionMatrix(); rq.scale.set(b.width, b.height, 1); rq.position.set(b.left - c.left + b.width / 2, Hd - (b.top - c.top + b.height / 2), 0);
       R.autoClear = false; R.clearDepth(); R.render(hud, ocam); R.autoClear = true }
@@ -690,7 +724,7 @@ export function createDrive(cfg, hooks = {}) {
   function loop(now) { if (disposed) return; const raw = now - prev, dt = Math.min(.05, raw / 1000); prev = now; if (st.run && !st.done) { st.t += dt; step(dt); if (!cfg.bot) tune(raw) } render(); raf = requestAnimationFrame(loop) }
   function fit() { const el = $('simRoot'), w = el.clientWidth, h = el.clientHeight; if (!w || !h) return; R.setSize(w, h, false); R.domElement.style.width = w + 'px'; R.domElement.style.height = h + 'px'; cam.aspect = w / h; cam.updateProjectionMatrix() }
   ['resize', 'orientationchange'].forEach(t => on(window, t, () => { if (t === 'orientationchange') gy0 = null; fit(); setTimeout(fit, 300); setTimeout(fit, 900) })); if (window.visualViewport) on(visualViewport, 'resize', fit);
-  $('gD').classList.add('on'); $('gR').classList.remove('on'); $('instr').textContent = 'מוכן?'; $('err').classList.remove('on'); fit(); render();
+  $('gD').classList.add('on'); $('gR').classList.remove('on'); $('instr').textContent = 'מוכן?'; $('exWho').textContent = COACH ? 'המורה אומר' : 'הבוחן אומר'; parkHudOff(); $('err').classList.remove('on'); fit(); render();
   raf = requestAnimationFrame(loop);
   const api = {
     start() { st.run = true; st.started = true; if (cfg.rain && cfg.voice) setTimeout(() => { if (!disposed) V.rain(1) }, 300); $('belt').hidden = st.belt; prev = performance.now(); fit(); V.unlock(); if (cfg.voice && cfg.intro) { V.speak(cfg.intro, 'c'); st.introT = Math.min(14, 1 + cfg.intro.length * .075) } },
@@ -699,10 +733,10 @@ export function createDrive(cfg, hooks = {}) {
     // אחרי אישור חיישן התנועה באייפון נרשמים אליו שוב, כי הרישום שלפני האישור לא תמיד מקבל נתונים
     gyroOn() { if (disposed || cfg.gyro === false) return; window.removeEventListener('deviceorientation', onOri); on(window, 'deviceorientation', onOri) },
     get running() { return st.run && !st.done },
-    dispose() { if (disposed) return; disposed = true; V.siren(0); V.rain(0); $('belt').hidden = true; cancelAnimationFrame(raf); ac.abort(); clearTimeout(flash.tm); V.stop();
+    dispose() { if (disposed) return; disposed = true; V.siren(0); V.rain(0); $('belt').hidden = true; cancelAnimationFrame(raf); ac.abort(); clearTimeout(flash.tm); V.stop(); parkHudOff(); if (PK) PK.dispose();
       S.traverse(o => { if (o.geometry && o.geometry !== UB) o.geometry.dispose(); const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach(x => { if (x.map) x.map.dispose(); x.dispose() }) }); UB.dispose();
       mirrors.forEach(m => m.rt.dispose()); rcamT.dispose(); R.dispose(); try { R.forceContextLoss() } catch (e) { } R.domElement.remove() },
-    debug: { ego, inp, st, segs, sus, q, bs, keys, step, finish, park, PG, PS, PT, obs, onc, crosses, opps, peds, leads, cycs, scoots, jays, balls, dads, ambs, rings, mirrors, lightState, lanesAt, R, S, info: () => R.info.render }
+    debug: { ego, inp, st, segs, sus, q, bs, keys, step, finish, park, PK, demoStart, demoStop, parkAgain, render, PG, PS, PT, obs, onc, crosses, opps, peds, leads, cycs, scoots, jays, balls, dads, ambs, rings, mirrors, lightState, lanesAt, R, S, info: () => R.info.render }
   };
   return api;
 }
