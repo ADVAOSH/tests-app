@@ -11,6 +11,9 @@ export TESTI_VERSION_NAME=${1:?חסר מספר גרסה, למשל 1.0.0}
 export TESTI_VERSION_CODE=${TESTI_VERSION_CODE:-$(date -u +%y%m%d%H)}
 OUT=${TESTI_OUT:-dist}; mkdir -p "$OUT"
 
+# בניית בדיקה עם רכישות מדומות אסורה בחנות
+if grep -qE "native: *'sim'" app/js/paycfg.js 2>/dev/null; then echo "paycfg.js במצב רכישות מדומות. עוצר."; exit 1; fi
+
 rm -rf android
 npx cap add android
 bash tools/android-prepare.sh
