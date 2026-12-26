@@ -47,6 +47,8 @@
     
     <span class="kick" id="lKick"></span>
     <h1 class="big" id="lTitle"></h1>
+    <p class="why" id="lWhy"></p>
+    <ul class="lsigns" id="lSigns" aria-label="תמרורים שיופיעו בדרך"></ul>
     <ol class="rules" id="lRules"></ol>
     <label class="toggle"><span><b>עזר נהיגה</b> · שומר נתיב. פונים ועוברים נתיב בלחיצה על ההגה</span><input type="checkbox" id="lAssist"><i></i></label>
     <div class="flex1"></div>
@@ -128,6 +130,7 @@
     
     <div class="row between end"><h1 class="verdict" id="rVerdict"></h1><span class="kick" id="rKind"></span></div>
     <div class="stats" id="rStats"></div>
+    <p class="goal" id="rGoal" hidden></p>
     <ul class="moments" id="rList"></ul>
     <p class="muted small" id="rNote"></p>
     <div class="flex1"></div>
@@ -156,8 +159,22 @@
   <div class="page scr" tabindex="0">
     <span class="kick" id="lesKick"></span>
     <h1 class="big">כל השיעורים</h1>
-    <ul class="lessons" id="lesList"></ul>
+    <button class="rowb" id="btnSigns">תמרורים: ללמוד ולתרגל זיהוי</button>
+    <ul class="units" id="lesList"></ul>
     <button class="pill yel wide" id="btnTest2">טסט מלא</button>
+  </div>
+</section>
+
+<!-- תמרורים -->
+<section class="screen paper" id="signs">
+  <button class="circ tr back" data-back="lessons" aria-label="חזרה לשיעורים"><svg viewBox="0 0 24 24"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg></button>
+  <div class="page scr" tabindex="0">
+    <span class="kick">מה רואים בדרך</span>
+    <h1 class="big">תמרורים</h1>
+    <button class="pill ink wide" id="btnQuiz">בוחנים אותי: 10 תמרורים</button>
+    <div id="quiz" hidden></div>
+    <div id="signBook"></div>
+    <p class="muted small">אלה התמרורים שמופיעים בנסיעות של טסטי, בציור מפושט. הלוח המלא של משרד התחבורה כולל עוד הרבה.</p>
   </div>
 </section>
 

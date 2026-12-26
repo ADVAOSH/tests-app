@@ -80,6 +80,11 @@ for (const e0 of E0.values()) {
   if (vert) { A.arms.S = e; B.arms.N = e } else { A.arms.E = e; B.arms.W = e }
 }
 
+// שכונות: כל רבע של העיר נראה אחרת. נתיבי תחבורה ציבורית מוגרלים מזרע נפרד, כדי שהרחובות הקיימים לא ישתנו
+export const HOODS = { old: 'העיר העתיקה', sea: 'שכונת הטיילת', new: 'השכונה החדשה', ind: 'אזור התעשייה', mid: 'מרכז העיר' };
+export function hoodAt(x, y) { const u = x / XS[NC - 1] - .5, v = y / YS[NR - 1] - .5; return Math.hypot(u, v) < .2 ? 'mid' : v < 0 ? (u > 0 ? 'old' : 'sea') : (u > 0 ? 'new' : 'ind') }
+{ const R1 = rng(20261226); for (const e of Object.values(EDGES)) { const u = R1(); e.busl = e.wide && e.len >= 200 && u < .45 } }
+
 export const DIR = { N: { hd: 0, dx: 0, dy: -1 }, E: { hd: Math.PI / 2, dx: 1, dy: 0 }, S: { hd: Math.PI, dx: 0, dy: 1 }, W: { hd: -Math.PI / 2, dx: -1, dy: 0 } };
 const ORDER = ['N', 'E', 'S', 'W'];
 export const other = (e, n) => e.a === n ? e.b : e.a;
@@ -102,14 +107,14 @@ export function routeEdges(route) { const out = []; for (let i = 0; i < route.le
 export function routeLen(route) { return routeEdges(route).reduce((s, e) => s + e.len, 0) }
 // ספירת מה שיש לאורך מסלול: סוגי צמתים, פניות, תשתית. משמש לבחירת מסלול לשיעור ולטסט
 export function describeRoute(route) {
-  const c = { rb: 0, rb2: 0, rb2L: 0, rb2R: 0, rb2S: 0, light: 0, lightL: 0, stop: 0, yield: 0, open: 0, bend: 0, prio: 0, trap: 0, cw: 0, bump: 0, bus: 0, wide: 0, lim30: 0, L: 0, R: 0, S: 0, tj: 0 }; const streets = [];
+  const c = { rb: 0, rb2: 0, rb2L: 0, rb2R: 0, rb2S: 0, light: 0, lightL: 0, stop: 0, yield: 0, open: 0, bend: 0, prio: 0, trap: 0, cw: 0, bump: 0, bus: 0, wide: 0, busl: 0, van: 0, lightS: 0, lim30: 0, L: 0, R: 0, S: 0, tj: 0 }; const streets = [];
   for (let i = 0; i < route.length - 1; i++) {
     const e = edgeBetween(route[i], route[i + 1]); if (streets[streets.length - 1] !== e.name) streets.push(e.name);
-    e.feats.forEach(f => { if (c[f.t] != null) c[f.t]++ }); if (e.wide) c.wide++; if (e.limit < 50) c.lim30++;
+    e.feats.forEach(f => { if (c[f.t] != null) c[f.t]++ }); if (e.wide) c.wide++; if (i > 0 && i < route.length - 2) { if (e.busl) c.busl++; else if (e.wide && e.feats.some(f => f.t === 'cw')) c.van++ } if (e.limit < 50) c.lim30++;
     if (i < route.length - 2) {
       const n = NODES[route[i + 1]], d = dirBetween(route[i], route[i + 1]), d2 = dirBetween(route[i + 1], route[i + 2]), t = turnOf(d, d2), jt = jtOf(route[i + 1], d);
       if (jt === 'rb' && n.rb2) { c.rb2++; c['rb2' + t]++ } else c[jt]++;
-      if (jt === 'light' && t === 'L') c.lightL++; if (jt !== 'bend') c[t]++; if (Object.keys(n.arms).length === 3 && jt !== 'bend') c.tj++;
+      if (jt === 'light' && t === 'L') c.lightL++; if (jt === 'light' && t === 'S' && i < route.length - 3 && !edgeBetween(route[i + 1], route[i + 2]).busl) c.lightS++; if (jt !== 'bend') c[t]++; if (Object.keys(n.arms).length === 3 && jt !== 'bend') c.tj++;
       const ra = relArms(route[i + 1], d);
       if (t === 'S' && i < route.length - 3 && jt !== 'rb') { const t2 = turnOf(d2, dirBetween(route[i + 2], route[i + 3])); if (ra[t2] && ra[t2].noentry) c.trap++ }
     }
@@ -153,7 +158,7 @@ let baseCache = null;
 const rect = (x, y, w, h, r = 0) => r ? `M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${-(w - 2 * r)}a${r} ${r} 0 0 1 ${-r} ${-r}v${-(h - 2 * r)}a${r} ${r} 0 0 1 ${r} ${-r}z` : `M${x} ${y}h${w}v${h}h${-w}z`;
 function baseMap() {
   if (baseCache) return baseCache;
-  const P = { bld: '', park: '', tree: '', lake: '', school: '', schoolB: '', shops: '', shopsL: '', casing: '', asph: '', asphW: '', asphO: '', dash: '', cw: '', bus: '', rbO: '', rbA: '', rbG: '' };
+  const P = { bld: '', park: '', tree: '', lake: '', school: '', schoolB: '', shops: '', shopsL: '', casing: '', asph: '', asphW: '', asphO: '', dash: '', busl: '', cw: '', bus: '', rbO: '', rbA: '', rbG: '' };
   // בלוקים: כל תא נסוג מהכביש רק בצד שיש בו כביש, כך שתאים בלי כביש ביניהם מתאחדים לבלוק אחד
   for (let c = -1; c < NC; c++) for (let r = -1; r < NR; r++) {
     const out = c < 0 || r < 0 || c >= NC - 1 || r >= NR - 1, kind = CELLS[c + ',' + r];
@@ -171,7 +176,7 @@ function baseMap() {
       else { const h1 = Math.round(R.h * .5); P.bld += rect(R.x, R.y, R.w, h1, 12) + rect(R.x, R.y + h1 + 12, Math.round(R.w * .64), R.h - h1 - 12, 12) } }
   }
   const es = Object.values(EDGES), ns = Object.values(NODES), circ = (x, y, r) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0z`;
-  for (const e of es) { const A = NODES[e.a], B = NODES[e.b], d = `M${A.x} ${A.y}L${B.x} ${B.y}`; P[e.wide ? 'asphW' : e.oneway ? 'asphO' : 'asph'] += d; if (e.wide) P.dash += d }
+  for (const e of es) { const A = NODES[e.a], B = NODES[e.b], d = `M${A.x} ${A.y}L${B.x} ${B.y}`; P[e.wide ? 'asphW' : e.oneway ? 'asphO' : 'asph'] += d; if (e.wide) P.dash += d; if (e.busl) for (const q of [-9, 9]) P.busl += e.vert ? `M${A.x + q} ${A.y + 40}V${B.y - 40}` : `M${A.x + 40} ${A.y + q}H${B.x - 40}` }
   for (const n of ns) if (n.t === 'rb') { const k = n.rb2 ? 1.3 : 1; P.rbO += circ(n.x, n.y, 35 * k); P.rbA += circ(n.x, n.y, 30 * k); P.rbG += circ(n.x, n.y, 14 * k) }
   let sgn = '';
   for (const e of es) for (const f of e.feats) {
@@ -188,7 +193,7 @@ function baseMap() {
   let s = `<rect x="-600" y="-600" width="${XL + 1200}" height="${YL + 1200}" fill="${C.land}"/>` + p(P.bld, `fill="${C.bld}"`) + p(P.shops, 'fill="#D9DCE6"') + p(P.shopsL, 'fill="#fff"') + p(P.school, 'fill="#F3D98A"') + p(P.schoolB, `fill="${C.bld}"`) + p(P.park, 'fill="#BCE2C6"') + p(P.tree, `fill="${C.green}"`) + p(P.lake, 'fill="#9CCFEA"')
     + p(P.asph + P.asphW + P.asphO, `stroke="${C.edge}" stroke-width="30" stroke-linecap="round" fill="none"`) + p(P.asphW, `stroke="${C.edge}" stroke-width="40" stroke-linecap="round" fill="none"`) + p(P.rbO, `fill="${C.edge}"`)
     + p(P.asph, `stroke="${C.asph}" stroke-width="20" stroke-linecap="round" fill="none"`) + p(P.asphO, `stroke="${C.asph}" stroke-width="15" stroke-linecap="round" fill="none"`) + p(P.asphW, `stroke="${C.asph}" stroke-width="30" stroke-linecap="round" fill="none"`)
-    + p(P.dash, 'stroke="#5B6377" stroke-width="1.6" stroke-dasharray="10 9" fill="none"') + p(P.rbA, `fill="${C.asph}"`) + p(P.rbG, `fill="${C.green}"`) + p(P.cw, 'fill="#fff"') + p(P.bus, `fill="${C.yel}"`) + sgn
+    + p(P.busl, 'stroke="#FFC917" stroke-width="3" opacity=".75" fill="none"') + p(P.dash, 'stroke="#5B6377" stroke-width="1.6" stroke-dasharray="10 9" fill="none"') + p(P.rbA, `fill="${C.asph}"`) + p(P.rbG, `fill="${C.green}"`) + p(P.cw, 'fill="#fff"') + p(P.bus, `fill="${C.yel}"`) + sgn
     + p(lt[0], `fill="${C.ink}"`) + p(lt[1], `fill="${C.red}"`) + p(lt[2], `fill="${C.yel}"`) + p(lt[3], `fill="${C.green}"`);
   // שמות רחובות: כל כמה מקטעים לאורך הרחוב
   const byName = {};
@@ -199,6 +204,7 @@ function baseMap() {
       s += `<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="central" font-size="${e.wide ? 15 : 12.5}" font-weight="700" fill="#fff" ${e.vert ? `transform="rotate(-90 ${x} ${y})"` : ''}>${name}</text>` }
   }
   for (const pl of PLACES) s += `<text x="${pl.x}" y="${pl.y + (pl.kind === 'park' || pl.kind === 'lake' ? 0 : 34)}" text-anchor="middle" dominant-baseline="central" font-size="${pl.big ? 19 : 14}" font-weight="800" fill="${pl.kind === 'park' ? C.greenD : pl.kind === 'lake' ? '#1D5BBF' : C.mute}">${pl.name}</text>`;
+  for (const [k, u, v] of [['old', .82, .16], ['sea', .18, .16], ['new', .82, .84], ['ind', .18, .84], ['mid', .5, .44]]) s += `<text x="${XL * u}" y="${YL * v}" text-anchor="middle" dominant-baseline="central" font-size="86" font-weight="800" fill="${C.ink}" opacity=".13" pointer-events="none">${HOODS[k]}</text>`;
   for (const n of ns) if (n.name) s += `<text x="${n.x}" y="${n.y + (n.rb2 ? 54 : 46)}" text-anchor="middle" dominant-baseline="central" font-size="10.5" font-weight="700" fill="${C.mute}">${n.name}</text>`;
   return baseCache = s;
 }

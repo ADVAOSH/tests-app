@@ -1,6 +1,7 @@
 // מעטפת האפליקציה: מפת הבית, שיעורים, טסט, דוח, התקדמות והגדרות.
 import { NODES, EDGES, BOUNDS, XS, YS, NC, NR, mapSvg, pin, stroke, pathD, ptsD, boundsOf, nodePt, edgeBetween, describeRoute, routeLen, genRoute, nearNodes, MAPC } from './map.js';
-import { LESSONS, TESTS, WEAK2F, RULES, CATS, FACTS, BOOK, lessonMinutes, testMinutes, lessonOpt, lessonIntro } from './content.js';
+import { LESSONS, TESTS, WEAK2F, RULES, CATS, FACTS, BOOK, UNITS, LEVELS, simOpts, lessonMinutes, testMinutes, lessonOpt, lessonIntro } from './content.js';
+import { SIGNS, GROUPS, signImg } from './signs.js';
 import * as V from './voice.js';
 
 const $ = id => document.getElementById(id);
@@ -34,7 +35,7 @@ const store = {
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.d)) } catch (e) { } }
 };
 store.load();
-const K2L = { mo: 'start', mm: 'start', kr: 'lanes', wl: 'lanes', mg: 'merge', cb: 'curve', lf: 'pass', sl: 'pass', sr: 'pass', ul: 'change', ur: 'change', ml: 'pass', mr: 'pass', um: 'change', so: 'solid', us: 'rb2', sq: 'change', sn: 'change', mc: 'change', ts: 'turnR', tm: 'turnL', tv: 'curve', wr: 'trap', rx: 'rb', rv: 'rb', st: 'stop', rl: 'light', yl: 'light', ne: 'trap', sp: 'school', bp: 'bump', sw: 'pace', hs: 'pace', ja: 'yield', fd: 'gap', oc: 'pass', oj: 'pass', ox: 'pass', cy: 'cyc', bs: 'bus', yd: 'stop', yr: 'right', lo: 'lightL', ry: 'rb', pd: 'ped', pj: 'ped', pb: 'school', pc: 'ppar', pn: 'ppar', ps: 'ppar', pg: 'ppar', np: 'pdrive', pw: 'ped', pr: 'ppar', rf: 'ppar', bt: 'start', cr: 'surprise', sc: 'scoot', ph: 'ped' };
+const K2L = { mo: 'start', mm: 'start', kr: 'lanes', wl: 'lanes', mg: 'merge', cb: 'curve', lf: 'pass', sl: 'pass', sr: 'pass', ul: 'change', ur: 'change', ml: 'pass', mr: 'pass', um: 'change', bl: 'busl', nr: 'works', jb: 'jam', em: 'amb', wp: 'van', so: 'solid', us: 'rb2', sq: 'change', sn: 'change', mc: 'change', ts: 'turnR', tm: 'turnL', tv: 'curve', wr: 'trap', rx: 'rb', rv: 'rb', st: 'stop', rl: 'light', yl: 'light', ne: 'trap', sp: 'school', bp: 'bump', sw: 'pace', hs: 'pace', ja: 'yield', fd: 'gap', oc: 'pass', oj: 'pass', ox: 'pass', cy: 'cyc', bs: 'bus', yd: 'stop', yr: 'right', lo: 'lightL', ry: 'rb', pd: 'ped', pj: 'ped', pb: 'school', pc: 'ppar', pn: 'ppar', ps: 'ppar', pg: 'ppar', np: 'pdrive', pw: 'ped', pr: 'ppar', rf: 'ppar', bt: 'start', cr: 'surprise', sc: 'scoot', ph: 'ped' };
 const L = id => LESSONS.find(l => l.id === id);
 const mmss = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
 const times = n => n === 1 ? 'פעם אחת' : n === 2 ? 'פעמיים' : n + ' פעמים';
@@ -127,9 +128,22 @@ $('btnProgress').onclick = () => show('progress');
 // כל השיעורים: רשימה אנכית, כל שורה עם מצב כתוב במילים
 function drawLessons() { const d = store.d, nx = nextLesson(), done = LESSONS.filter(l => d.lessons[l.id] && d.lessons[l.id].pass).length;
   $('lesKick').textContent = `${done} מתוך ${LESSONS.length} הושלמו`;
-  $('lesList').innerHTML = LESSONS.map((l, i) => { const [k, lab] = pinKind(l, i), m = lessonMeta(l), stt = k === 'done' ? 'הושלם' : nx && nx.id === l.id ? 'הבא בתור' : ''; return `<li><button data-l="${l.id}">${signSvg(k, lab)}<span><b>${l.title}</b><small>${m.min} דקות · ${m.what}</small></span>${stt ? `<em class="${k}">${stt}</em>` : ''}</button></li>` }).join('');
+  $('lesList').innerHTML = UNITS.map((u, ui) => { const ls = LESSONS.filter(l => l.unit === u.id), dn = ls.filter(l => d.lessons[l.id] && d.lessons[l.id].pass).length;
+    return `<li class="unit"><h2>${ui + 1}. ${u.title}</h2><small>${u.sub} · ${dn} מתוך ${ls.length}</small><ul class="lessons">` + ls.map(l => { const i = LESSONS.indexOf(l), [k, lab] = pinKind(l, i), m = lessonMeta(l), stt = k === 'done' ? 'הושלם' : nx && nx.id === l.id ? 'הבא בתור' : ''; return `<li><button data-l="${l.id}">${signSvg(k, lab)}<span><b>${l.title}</b><small>${m.min} דקות · ${m.what}</small></span>${stt ? `<em class="${k}">${stt}</em>` : ''}</button></li>` }).join('') + '</ul></li>' }).join('');
   $('lesList').querySelectorAll('button').forEach(b => b.onclick = () => openLesson(b.dataset.l)) }
 $('btnLessons').onclick = () => { drawLessons(); show('lessons'); document.querySelector('#lessons .page').scrollTop = 0 };
+// תמרורים: ספר עם ציור והסבר, ותרגול קצר של זיהוי. כל התמרורים כאן מופיעים בנסיעות
+const signFig = k => `<img src="${signImg(k)}" alt="">`;
+function drawSigns() { $('signBook').innerHTML = Object.entries(GROUPS).map(([g, t]) => `<h2>${t}</h2><ul class="signs">` + Object.entries(SIGNS).filter(([, x]) => x[2] === g).map(([k, x]) => `<li>${signFig(k)}<div><b>${x[0]}</b><span>${x[1]}</span></div></li>`).join('') + '</ul>').join(''); $('quiz').hidden = true; $('signBook').hidden = $('btnQuiz').hidden = false }
+const quiz = { q: [], i: 0, ok: 0 }, mix = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1));[a[i], a[j]] = [a[j], a[i]] } return a };
+function startQuiz() { quiz.q = mix(Object.keys(SIGNS)).slice(0, 10); quiz.i = quiz.ok = 0; $('signBook').hidden = $('btnQuiz').hidden = true; $('quiz').hidden = false; drawQuiz(); document.querySelector('#signs .page').scrollTop = 0 }
+function drawQuiz() { const el = $('quiz'), k = quiz.q[quiz.i];
+  if (!k) { el.innerHTML = `<h2>${quiz.ok} מתוך ${quiz.q.length} נכונות</h2><p>${quiz.ok === quiz.q.length ? 'מצוין. עכשיו לזהות אותם בנסיעה.' : 'כדאי לעבור שוב על הרשימה ולנסות עוד פעם.'}</p><button class="pill ink wide" id="qAgain">עוד סיבוב</button><button class="lnk" id="qBook">לרשימת התמרורים</button>`; $('qAgain').onclick = startQuiz; $('qBook').onclick = drawSigns; return }
+  const opts = mix([k, ...mix(Object.keys(SIGNS).filter(x => x !== k)).slice(0, 3)]);
+  el.innerHTML = `<small>${quiz.i + 1} מתוך ${quiz.q.length}</small><img class="qimg" src="${signImg(k)}" alt="תמרור לזיהוי"><div class="qopts">` + opts.map(o => `<button data-o="${o}">${SIGNS[o][0]}</button>`).join('') + '</div><p id="qFb" role="status"></p>';
+  el.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { const good = b.dataset.o === k; if (good) quiz.ok++; el.querySelectorAll('[data-o]').forEach(x => { x.disabled = true; if (x.dataset.o === k) x.classList.add('ok') }); if (!good) b.classList.add('no');
+    $('qFb').textContent = (good ? 'נכון. ' : 'לא הפעם. ') + SIGNS[k][1]; const n = document.createElement('button'); n.className = 'pill ink wide'; n.textContent = quiz.i + 1 < quiz.q.length ? 'הבא' : 'סיום'; n.onclick = () => { quiz.i++; drawQuiz() }; el.append(n); n.focus({ preventScroll: true }); n.scrollIntoView({ block: 'nearest' }) }) }
+$('btnQuiz').onclick = startQuiz; $('btnSigns').onclick = () => { drawSigns(); show('signs'); document.querySelector('#signs .page').scrollTop = 0 };
 $('btnTest2').onclick = () => openTest();
 $('btnRules0').onclick = () => { state.factsFrom = 'home'; drawRules(); show('rules') };
 $('btnSettings').onclick = () => { $('setDate').value = store.d.testDate || ''; $('setAssist').checked = store.d.assist; $('setVoice').checked = store.d.voice; $('setGyro').checked = store.d.gyro; $('setBig').checked = !!store.d.big; $('resetAsk').hidden = true; show('settings') };
@@ -140,22 +154,22 @@ function freshRoute(l) { const r = genRoute(l.n, { ...lessonOpt(l), starts: near
 function openLesson(id) { state.lesson = L(id); state.lroute = freshRoute(state.lesson); $('lAssist').checked = store.d.assist; show('lesson') }
 function drawLesson() {
   const l = state.lesson, route = state.lroute || l.route, i = LESSONS.indexOf(l), m = lessonMeta(l), pts = lessonPath(route, l.park);
-  $('lKick').textContent = `שיעור ${i + 1} · ${m.min} דקות`; $('lTitle').textContent = l.title; $('lRules').innerHTML = l.rules.map(r => `<li>${r}</li>`).join('');
+  $('lKick').textContent = `שיעור ${i + 1} · ${m.min} דקות`; $('lTitle').textContent = l.title; $('lWhy').textContent = l.why; $('lSigns').innerHTML = l.signs.map(k => `<li>${signFig(k)}<span>${SIGNS[k][0]}</span></li>`).join(''); $('lRules').innerHTML = l.rules.map(r => `<li>${r}</li>`).join('');
   maps.lesson = maps.lesson || new MapView($('lessonMap')); maps.lesson.fit(boundsOf(pts, 110), visRect($('lessonMap'), $('lessonSheet')));
   maps.lesson.overlay(u => { let s = stroke(ptsD(pts), MAPC.blue, 9 * u); route.slice(1, -1).forEach(n => { s += `<circle cx="${NODES[n].x}" cy="${NODES[n].y}" r="${5.5 * u}" fill="#fff" stroke="${MAPC.ink}" stroke-width="${2.5 * u}"/>` });
     const e = pts[pts.length - 1]; return s + pin(l.park ? 'park' : 'end', e[0], e[1], '', u * (l.park ? .62 : .8)) + puck(pts[0][0], pts[0][1], u * .9, 'look') });
 }
 $('lAssist').onchange = e => { store.d.assist = e.target.checked; store.save() };
-$('btnDrive').onclick = () => { const l = state.lesson; goFull(); startDrive({ mode: 'lesson', route: state.lroute || l.route, park: l.park || 'none', events: l.events, quiet: l.quiet, arrows: l.arrows, bus: l.bus, merge: l.merge, noov: l.noov, intro: lessonIntro(l) }, { lesson: l, title: l.title }) };
+$('btnDrive').onclick = () => { const l = state.lesson; goFull(); startDrive({ mode: 'lesson', route: state.lroute || l.route, ...simOpts(l), intro: lessonIntro(l) }, { lesson: l, title: l.title }) };
 
 // ---------- טסט
 // סוג הטסט נבחר בשורת הכפתורים. "הגרלה" בוחרת סוג אקראי בכל התנעה
-const TTYPES = [...TESTS, { id: 'rand', title: 'הגרלה', sub: 'סוג טסט אקראי בכל פעם', n: 13, park: 'any' }];
-const ttype = () => TTYPES.find(t => t.id === store.d.ttype) || TTYPES[0];
+const TTYPES = [...TESTS, { id: 'rand', lv: 'mid', title: 'הגרלה', sub: 'סוג טסט אקראי בכל פעם', n: 13, park: 'any' }];
+const ttype = () => TTYPES.find(t => t.id === store.d.ttype) || TTYPES.find(t => t.id === 'full');
 function drawTestType() { const t = ttype(); $('tKick').textContent = t.title; $('tMin').textContent = testMinutes(t); $('tSub').textContent = t.sub;
   $('tTypeName').textContent = t.title;
   $('tTypes').querySelectorAll('button').forEach(b => { const on = b.dataset.t === t.id; b.classList.toggle('on', on); b.setAttribute('aria-checked', on) }) }
-$('tTypes').innerHTML = TTYPES.map(t => `<button role="radio" data-t="${t.id}"><b>${t.title}</b><small>${t.sub}</small></button>`).join('');
+$('tTypes').innerHTML = LEVELS.map(([lv, name]) => `<h3>${name}</h3>` + TTYPES.filter(t => t.lv === lv).map(t => `<button role="radio" data-t="${t.id}"><b>${t.title}</b><small>${t.sub}</small></button>`).join('')).join('');
 function closeTT() { $('ttModal').hidden = true; try { $('btnTType').focus({ preventScroll: true }) } catch (e) { } }
 $('tTypes').querySelectorAll('button').forEach(b => b.onclick = () => { store.d.ttype = b.dataset.t; store.save(); drawTestType(); closeTT() });
 $('btnTType').onclick = () => { $('ttModal').hidden = false; const on = $('tTypes').querySelector('.on') || $('tTypes').firstElementChild; on.scrollIntoView({ block: 'center' }); try { on.focus({ preventScroll: true }) } catch (e) { } };
@@ -167,7 +181,7 @@ function testCfg() { let t = ttype(); if (t.id === 'rand') { const c = TESTS.fil
   const opt = { need: t.need, max: t.max, w: t.w };
   if (t.id === 'weak') { const top = Object.entries(store.d.weak).sort((a, b) => b[1].n - a[1].n).map(([k]) => WEAK2F[k]).filter(Boolean).slice(0, 4); if (top.length) { opt.w = { S: [.3, 3] }; for (const f of top) opt.w[f] = [5, 4] } }
   const route = genRoute(t.n, opt), park = t.park === 'any' ? (Math.random() < .5 ? 'par' : 'perp') : t.park;
-  return { cfg: { mode: 'test', route: [...route], park, events: t.events, bus: t.bus, arrows: t.arrows, dense: t.dense }, title: t.title } }
+  return { cfg: { mode: 'test', route: [...route], ...simOpts(t), park }, title: t.title } }
 function startTest() { goFull(); const t = testCfg(); startDrive(t.cfg, { title: t.title }) }
 { const b = $('btnIgnite'); let t0 = 0, raf = 0; const stop = () => { cancelAnimationFrame(raf); t0 = 0; b.style.setProperty('--p', 0) };
   const tick = () => { const p = Math.min(1, (performance.now() - t0) / 650); b.style.setProperty('--p', p); if (p >= 1) { stop(); startTest() } else raf = requestAnimationFrame(tick) };
@@ -244,6 +258,8 @@ function drawReport() {
   const v = $('rVerdict'); v.textContent = res.pass ? 'עברת.' : 'לא עברת.'; v.className = 'verdict ' + (res.pass ? 'ok' : 'no');
   $('rKind').textContent = `${ctx.title} · ${dt.getDate()}.${dt.getMonth() + 1}`;
   $('rStats').innerHTML = `<div><b>${mmss(res.time)}</b><span>דקות נסיעה</span></div><div><b>${num(res.n.l)}</b><span>טעויות קלות</span></div><div><b>${num(res.n.h) + num(res.n.x)}</b><span>חמורות</span></div>`;
+  // בשיעור: האם מה שהשיעור בא ללמד הצליח, גם אם הייתה טעות בנושא אחר
+  { const g = $('rGoal'), l = ctx.lesson; g.hidden = !l; if (l) { const miss = res.errs.find(e => K2L[e.k] === l.id), ok = res.complete && !miss; g.className = 'goal ' + (ok ? 'ok' : 'no'); g.textContent = ok ? `מטרת השיעור הושגה: ${l.title}` : miss ? 'מה לתרגל שוב: ' + miss.txt : 'מטרת השיעור עוד מחכה: הנסיעה לא הושלמה' } }
   $('rList').innerHTML = res.errs.length ? res.errs.map((e, i) => { const r = RULES[e.k]; return `<li><span class="n ${e.sev === 'l' ? '' : 'h'}">${i + 1}</span><div><b>${esc(e.txt)}</b><small>דקה ${mmss(e.t)} · ${esc(e.street)}${r ? ' · ' + CATS[r[0]] : ''}</small>${r ? `<span>${r[1]}</span>` : ''}</div></li>` }).join('')
     : `<li class="clean">נסיעה נקייה. אף טעות לא נרשמה.</li>`;
   $('rNote').textContent = (!res.complete && !res.stopped ? 'הנסיעה לא הושלמה. ' : '') + 'עוברים עם עד 2 טעויות קלות, בלי טעות חמורה ובלי עצירת טסט.';
@@ -287,4 +303,4 @@ $('btnStart').onclick = () => { store.d.onboarded = 1; store.d.testDate = $('obD
 
 addEventListener('pointerdown', V.unlock, true); addEventListener('keydown', V.unlock, true); V.init();
 (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(() => show(store.d.onboarded ? 'home' : 'onboard'));
-if (DEBUG) window.__app = { store, show, openLesson, openTest, startDrive, startTest, testCfg, freshRoute, state, genRoute, LESSONS, TESTS };
+if (DEBUG) window.__app = { store, show, openLesson, openTest, startDrive, startTest, testCfg, freshRoute, state, genRoute, LESSONS, TESTS, simOpts, drawLessons, drawSigns };
