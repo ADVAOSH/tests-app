@@ -370,7 +370,8 @@ export function createDrive(cfg, hooks = {}) {
   const inp = { gas: 0, brake: 0, steer: 0, lookYaw: 0, lookPitch: 0, dragYaw: 0, dragPitch: 0, gyroYaw: 0, gyroPitch: 0, sig: 0 }; const keys = {};
   on(window, 'keydown', e => { keys[e.code] = 1; if (e.repeat) return; if (e.code === 'KeyQ') toggleSig(-1); if (e.code === 'KeyE') toggleSig(1); if (e.code === 'KeyR') gear(); if (e.code === 'Enter' && park.zone) parkDone() }); on(window, 'keyup', e => { keys[e.code] = 0 });
   const buzz = n => { try { navigator.vibrate && navigator.vibrate(n) } catch (_) { } };
-  const hold = (el, k) => { const dn = e => { e.preventDefault(); inp[k] = 1; el.classList.add('on'); buzz(8) }, off = () => { inp[k] = 0; el.classList.remove('on') };['pointerup', 'pointercancel'].forEach(t => on(el, t, off)); on(el, 'pointerleave', e => { if (e.pointerType === 'mouse') off() }); on(el, 'pointerdown', e => { try { el.setPointerCapture(e.pointerId) } catch (_) { } dn(e) }) };
+  const tap = {}; // נגיעה מהירה שמתחילה ונגמרת בין שני פריימים נספרת גם היא, למשך עשירית שנייה
+  const hold = (el, k) => { const dn = e => { e.preventDefault(); inp[k] = 1; tap[k] = .1; el.classList.add('on'); buzz(8) }, off = () => { inp[k] = 0; el.classList.remove('on') };['pointerup', 'pointercancel'].forEach(t => on(el, t, off)); on(el, 'pointerleave', e => { if (e.pointerType === 'mouse') off() }); on(el, 'pointerdown', e => { try { el.setPointerCapture(e.pointerId) } catch (_) { } dn(e) }) };
   ['gesturestart', 'gesturechange', 'dblclick'].forEach(t => on(document, t, e => e.preventDefault(), { passive: false }));
   on(document, 'touchmove', e => { if (!e.target.closest('.scr')) e.preventDefault() }, { passive: false });
   hold($('gas'), 'gas'); hold($('brake'), 'brake'); hold($('stL'), 'stL'); hold($('stR'), 'stR');
@@ -479,7 +480,7 @@ export function createDrive(cfg, hooks = {}) {
     const run = mode => { let x = ego.x, z = ego.z, h = ego.hd, v = v0, s = ego.s, d = ego.d, pi = 0; const aim = st.opp ? -1.8 : box_ ? (ego.d > 2.85 ? 4.3 : 1.8) : nearest(lanesAt(G, ego.s + 4), Math.max(ego.d, .5)); if (mode === 'path') { let bd = 1e9; G.path.forEach((p, i) => { const q = Math.hypot(p[0] - x, p[1] - z); if (q < bd) { bd = q; pi = i } }) }
       for (let t = 0, D = .07; v > .4 && t < 4; t += D) { const ds = v * D; if (t >= delay) v = Math.max(0, v - dec * D);
         if (mode === 'path') { let left = ds; while (left > 0 && pi < G.path.length - 1) { const p = G.path[pi + 1], L = Math.hypot(p[0] - x, p[1] - z); if (L < .05) { pi++; continue } h = Math.atan2(p[0] - x, -(p[1] - z)); const k = Math.min(1, left / L); x += (p[0] - x) * k; z += (p[1] - z) * k; left -= L * k; if (k >= 1) pi++ } }
-        else if (mode === 'lane') { s += ds; const nd = st.ref && !box_ ? refAt(st.ref.u + (s - ego.s) / Math.max(9, v0 * 3.2)) : d + clamp(aim - d, -.35 * ds, .35 * ds); h = G.hd + Math.atan2(nd - d, Math.max(ds, .01)); d = nd;[x, z] = W(G, s, d) }
+        else if (mode === 'lane') { s += ds; const nd = st.ref && !box_ ? refAt(st.ref.u + (s - ego.s) / Math.max(9, v0 * 2.8)) : d + clamp(aim - d, -.35 * ds, .35 * ds); h = G.hd + Math.atan2(nd - d, Math.max(ds, .01)); d = nd;[x, z] = W(G, s, d) }
         else { h += ds / 2.6 * Math.tan(ego.steer); x += Math.sin(h) * ds; z -= Math.cos(h) * ds }
         for (const n of near) { const ox = n.x + n.vx * t, oz = n.z + n.vz * t, a = (ox - x) * Math.sin(h) - (oz - z) * Math.cos(h); if (a < .5 || a > 14) continue; const m = Math.abs(angDiff(h, n.h)) < .6 && Math.hypot(n.vx, n.vz) < v0 ? Math.min(1.5, (v0 - Math.hypot(n.vx, n.vz)) * .15) : 0;
           if (obb(x + Math.sin(h) * m / 2, z - Math.cos(h) * m / 2, h, assist ? .82 : .97, 2.1 + m / 2, ox, oz, n.h, n.o.w - .05, n.o.len / 2)) return n.o } } return null };
@@ -489,7 +490,9 @@ export function createDrive(cfg, hooks = {}) {
     if (cfg.bot && window.__manual !== 2) bot(dt);
     const kg = keys.ArrowUp || keys.KeyW, kb = keys.ArrowDown || keys.KeyS, kl = keys.ArrowLeft || keys.KeyA, kr = keys.ArrowRight || keys.KeyD;
     let gas = Math.max(inp.gas, kg ? 1 : 0), brk = Math.max(inp.brake, kb ? 1 : 0);
-    let sT = (inp.stR || kr ? 1 : 0) - (inp.stL || kl ? 1 : 0);
+    let sT = (inp.stR || tap.stR > 0 || kr ? 1 : 0) - (inp.stL || tap.stL > 0 || kl ? 1 : 0); tap.stL -= dt; tap.stR -= dt;
+    // ההגה המצויר מסתובב מיד עם הלחיצה, גם כשהרכב עומד וגם כשהגלגלים כמעט לא זזים במהירות גבוהה
+    st.press = (st.press || 0) + ((st.iv || park.demo ? 0 : sT) - (st.press || 0)) * Math.min(1, dt * (sT ? 14 : 7));
     if (PK && park.zone) { const o = pilotNow(dt); if (o) { gas = o.gas; brk = o.brk; sT = o.st } else if (park.lead && PK.hold(PCAP)) { gas = 0; brk = 1 } }
     if (st.ending && (ego.v < .05 || st.t - st.ending > 2.5)) { finish(true); return }
     guard(brk); const iv = st.iv; let bf = brk * BR; // אחרי התערבות מתחילים מחדש: דוושה או הגה שנשארו לחוצים לא נספרים עד שעוזבים ולוחצים שוב
@@ -511,9 +514,9 @@ export function createDrive(cfg, hooks = {}) {
       else { const Ls = lanesAt(g, ego.s + 4); if (st.tgt != null && ((st.ref && st.ref.to === st.tgt && st.ref.u >= 1) || (st.tgt > 0 && !Ls.includes(st.tgt)))) st.tgt = null;
         // מעבר נתיב הוא עקומה רכה שמתארכת עם המהירות, ולא קפיצה של ההגה אל הנתיב השני
         if (st.tgt == null) st.ref = null; else if (!st.ref || st.ref.to !== st.tgt) st.ref = { from: st.ref ? refAt(st.ref.u) : ego.d, to: st.tgt, u: 0, t0: st.t };
-        const look = Math.max(st.ref && ego.v < 7 ? 5 : 8, ego.v * (st.ref ? .9 : 1.3)); let d;
-        if (st.ref) { const L = iv ? Math.max(8, ego.v * 2.2) : Math.max(9, ego.v * 3.2); st.ref.u += ego.v * dt / L; d = refAt(st.ref.u + look / L) }
-        else { const c = st.opp ? -1.8 : nearest(Ls, Math.max(ego.d - (st.off || 0), .5)); d = st.opp ? c : clamp(c + (st.off || 0), Math.min(c, 1), Math.max(c, Math.min(c + .6, 4.6))) }
+        const look = Math.max(st.ref && ego.v < 7 ? 5 : 8, ego.v * (st.ref ? .9 : 1.3)) * (st.offT > 2.6 && !st.ref ? .62 : 1); let d; // אחרי נגיעה הרכב מגיב מיד, ואז חוזר למבט רגוע קדימה
+        if (st.ref) { const L = iv ? Math.max(8, ego.v * 2.2) : Math.max(9, ego.v * 2.8); st.ref.u += ego.v * dt / L; d = refAt(st.ref.u + look / L) }
+        else { const c = st.opp ? -1.8 : nearest(Ls, Math.max(ego.d - (st.off || 0), .5)); d = st.opp ? c : clamp(c + (st.off || 0), Math.min(c, 1), Math.max(c, Math.min(c + .7, 4.6))) }
         aim = W(g, ego.s + look, d) }
       const er = angDiff(Math.atan2(aim[0] - ego.x, -(aim[1] - ego.z)), ego.hd), dist = Math.max(3, Math.hypot(aim[0] - ego.x, aim[1] - ego.z)); sIn = clamp(Math.atan(5.2 * Math.sin(er) / dist) / cap, -1, 1)
     }
@@ -521,7 +524,7 @@ export function createDrive(cfg, hooks = {}) {
     if (crawl) { const s = ego.gear, u = Math.abs(ego.v), mx = s > 0 ? 2.2 : 1.3; ego.v = s * Math.max(0, u + ((gas && u < mx ? 1.1 : 0) - (gas ? 0 : .9) - brk * BR) * dt) }
     else if (ego.gear > 0) ego.v = clamp(ego.v + (gas * 2.4 - bf - .3 - .003 * ego.v * ego.v) * dt, 0, g.limit > 50 ? 25 : Math.max(19, ego.v - 2 * dt)); else ego.v = clamp(ego.v - gas * 1.6 * dt + (brk * BR + .3) * dt, -2.8, 0);
     ego.hd += ego.v / 2.6 * Math.tan(ego.steer) * dt;
-    const da = angDiff(ego.hd, g.hd); st.al = Math.abs(sIn) < .05 && !st.ref && !inBox && !park.man ? Math.min(1, (st.al || 0) + dt * 1.5) : 0; if (st.al && Math.abs(da) < .6 && ego.v > 0) ego.hd -= da * (1 - Math.exp(-1.6 * st.al * dt));
+    const da = angDiff(ego.hd, g.hd); st.al = Math.abs(sIn) < .05 && !st.ref && !(st.offT > 2.6) && !inBox && !park.man ? Math.min(1, (st.al || 0) + dt * 1.5) : 0; if (st.al && Math.abs(da) < .6 && ego.v > 0) ego.hd -= da * (1 - Math.exp(-1.6 * st.al * dt));
     // היד נכנסת מהר ויוצאת לאט יותר. ההגה מסתובב לצד הנתיב וחוזר, יותר ממה שהגלגלים זזים, כדי שיראו את זה
     { const w = iv && iv.m === 'w', u = w && st.ref ? st.ref.u : 1; st.hk = clamp((st.hk || 0) + (w ? dt / .22 : -dt / .4), 0, 1); const to = w && u < 1 ? iv.dir * (u < .5 ? .7 : .35) * Math.sin(2 * Math.PI * u) * st.hk : 0; st.wv = (st.wv || 0) + (to - (st.wv || 0)) * Math.min(1, dt * 12) }
     if (iv) ivEnd(iv);
@@ -728,10 +731,10 @@ if (!COACH) { instr(PT === 'par' ? SAYT.parkPar : SAYT.parkPerp); return }
   const AY = 3.4, refAt = u => { const k = clamp(u, 0, 1), r = st.ref; return r.from + (r.to - r.from) * k * k * k * (k * (k * 6 - 15) + 10) };
   // ההגה עם עזר נהיגה: נגיעה קצרה מזיזה מעט בתוך הנתיב ומתיישרת לבד, ולחיצה של שליש שנייה מעבירה נתיב. לפני צומת כל לחיצה היא פנייה
   function steerPress(g, sT, inBox, dt) {
-    if (st.offT > 0 && (st.offT -= dt) <= 0) st.offW = 0; st.off = (st.off || 0) + clamp((st.offW || 0) - (st.off || 0), -.5 * dt, .5 * dt);
-    if (!sT) { const p = st.prs; st.prs = null; if (p && !p.used && !inBox) { st.offW = clamp((st.offW || 0) + p.dir * .3, -.6, .6); st.offT = 5; if (COACH && !st.offTip) { st.offTip = 1; flash('נגיעה קצרה מזיזה מעט. לחיצה ארוכה מעבירה נתיב', '#23A55A') } } return }
-    if (!st.prs || st.prs.dir !== sT) st.prs = { dir: sT, t: 0, used: false }; const p = st.prs; p.t += dt; if (p.used) return;
-    if (g.jt && g.jt !== 'rb' && g.jt !== 'bend' && ego.s > g.len - 32) { p.used = true; turnReq(g, sT) } else if (!inBox && p.t > .3) { p.used = true; st.offW = 0; laneShift(sT) } }
+    if (st.offT > 0 && (st.offT -= dt) <= 0) st.offW = 0; st.off = (st.off || 0) + clamp((st.offW || 0) - (st.off || 0), -1.6 * dt, 1.6 * dt);
+    if (!sT) { const p = st.prs; st.prs = null; if (p && !p.used && p.nudge) { if (COACH && !st.offTip) { st.offTip = 1; flash('נגיעה קצרה מזיזה מעט. לחיצה ארוכה מעבירה נתיב', '#23A55A') } } return }
+    if (!st.prs || st.prs.dir !== sT) { st.prs = { dir: sT, t: 0, used: false, nudge: !inBox }; if (!inBox && !(g.jt && g.jt !== 'rb' && g.jt !== 'bend' && ego.s > g.len - 32)) { st.offW = clamp((st.offW || 0) + sT * .45, -.7, .7); st.offT = 4 } } const p = st.prs; p.t += dt; if (p.used) return;
+    if (g.jt && g.jt !== 'rb' && g.jt !== 'bend' && ego.s > g.len - 32) { p.used = true; turnReq(g, sT) } else if (!inBox && p.t > .27) { p.used = true; st.offW = 0; laneShift(sT) } }
   function laneShift(dir) { const G = segs[ego.ci], Ls = [-1.8, ...lanesAt(G, ego.s + 6)], cur = st.tgt != null ? st.tgt : st.opp ? -1.8 : nearest(lanesAt(G, ego.s), Math.max(ego.d, .5)); const i = clamp(Ls.indexOf(nearest(Ls, cur)) + dir, 0, Ls.length - 1); st.tgt = Ls[i]; st.opp = st.tgt < 0 }
   function parkDone() { if (!park.zone || st.done || park.demo) return; if (Math.abs(ego.v) > .3) { flash('עצור לגמרי ואז לחץ'); return }
     const { lvl } = measure(PT, pose(), PS);
@@ -820,7 +823,7 @@ if (!COACH) { instr(PT === 'par' ? SAYT.parkPar : SAYT.parkPerp); return }
     if (rain) { rain.position.set(ego.x, 5 - (st.t * 13) % 10 - 5, ego.z); rain.rotation.set(-Math.min(.6, ego.v / 26), -ego.hd, 0, 'YXZ'); const a = (1 - Math.cos(st.t * 4.2)) / 2 * 1.5 - .1; wipers.forEach(w => { w.rotation.z = 1.35 - a * 1.6 }) }
     if (sunG) { const h = sunG.userData.h; sunG.position.set(ego.x + Math.sin(h) * 260, 34, ego.z - Math.cos(h) * 260) }
     for (const a of ambs) if (a.on) a.bl.forEach((q, k) => { q.visible = (st.t * 5 + k) % 2 < 1 });
-    cab.position.set(ego.x, sus.y, ego.z); cab.rotation.y = -ego.hd; cab.rotation.x = sus.p; cab.updateMatrixWorld(true); wheel.rotation.z = -ego.steer * 4 - (st.wv || 0); drawHand();
+    cab.position.set(ego.x, sus.y, ego.z); cab.rotation.y = -ego.hd; cab.rotation.x = sus.p; cab.updateMatrixWorld(true); wheel.rotation.z = -clamp(ego.steer * (4 + Math.abs(ego.v) * .5) + .75 * (st.press || 0), -2.5, 2.5) - (st.wv || 0); drawHand();
     cam.position.copy(HEAD).applyMatrix4(cab.matrixWorld); cam.rotation.set((-2 + inp.lookPitch) * DEG + sus.p * Math.cos(inp.lookYaw * DEG), -ego.hd + inp.lookYaw * DEG, 0, 'YXZ');
     if (cfg.bot && window.__top) { cam.position.set(ego.x + Math.sin(ego.hd) * (window.__topF ?? 15), window.__top, ego.z - Math.cos(ego.hd) * (window.__topF ?? 15) + .01); cam.rotation.set(-Math.PI / 2, -ego.hd, 0, 'YXZ') }
     if (PK) PK.draw(st.t, COACH && park.zone, calm);
@@ -858,7 +861,7 @@ if (!COACH) { instr(PT === 'par' ? SAYT.parkPar : SAYT.parkPerp); return }
     dispose() { if (disposed) return; disposed = true; V.siren(0); V.rain(0); $('belt').hidden = true; cancelAnimationFrame(raf); ac.abort(); clearTimeout(flash.tm); V.stop(); parkHudOff(); if (PK) PK.dispose();
       S.traverse(o => { if (o.geometry && o.geometry !== UB) o.geometry.dispose(); const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach(x => { if (x.map) x.map.dispose(); x.dispose() }) }); UB.dispose();
       mirrors.forEach(m => m.rt.dispose()); rcamT.dispose(); R.dispose(); try { R.forceContextLoss() } catch (e) { } R.domElement.remove() },
-    debug: { ego, inp, st, segs, sus, q, bs, keys, step, finish, park, PK, demoStart, demoStop, parkAgain, render, PG, PS, PT, obs, onc, crosses, opps, peds, leads, cycs, scoots, jays, balls, dads, ambs, rings, mirrors, lightState, lanesAt, R, S, cam, cab, lamps: () => segs.flatMap(g => g.lamps || []), info: () => R.info.render }
+    debug: { ego, wheel, inp, st, segs, sus, q, bs, keys, step, finish, park, PK, demoStart, demoStop, parkAgain, render, PG, PS, PT, obs, onc, crosses, opps, peds, leads, cycs, scoots, jays, balls, dads, ambs, rings, mirrors, lightState, lanesAt, R, S, cam, cab, lamps: () => segs.flatMap(g => g.lamps || []), info: () => R.info.render }
   };
   return api;
 }
