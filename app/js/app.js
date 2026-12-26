@@ -89,22 +89,52 @@ function pinKind(l, i) { const done = store.d.lessons[l.id] && store.d.lessons[l
 // ---------- ניווט בין מסכים
 const state = { screen: null, lesson: null, cfg: null, ctx: null, res: null, drive: null };
 const maps = {};
-function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); state.screen = id; document.querySelector('meta[name=theme-color]').content = { test: '#1A2030', stopped: '#E8452C', onboard: '#23A55A', drive: '#111111' }[id] || '#EFE6CF';
-  const scr = $(id), h = scr && id !== 'drive' && scr.querySelector('h1'); if (h) { h.tabIndex = -1; try { h.focus({ preventScroll: true }) } catch (e) { } }
+// חמישה עמודים ראשיים בכביש התחתון, ומעליהם ערימה: מסך שנפתח מתוך עמוד נוסף לערימה, וחזרה מורידה אותו ומחזירה למקום שממנו באנו
+const TABS = ['home', 'lessons', 'test', 'progress', 'account'], SUBS = ['signs', 'rules', 'facts', 'settings', 'doc'], ROOTS = [...TABS, 'onboard'];
+let stack = ['home']; const pos = {}, scroller = id => $(id).querySelector('.page.scr,.sheet.scr');
+function show(id) {
+  const prev = state.screen, at = stack.indexOf(id), fresh = at < 0 && !ROOTS.includes(id);
+  if (prev && prev !== id) { const p = scroller(prev); if (p) pos[prev] = p.scrollTop }
+  if (ROOTS.includes(id)) stack = [id]; else if (id !== 'drive') { if (at < 0) stack.push(id); else stack.length = at + 1 }
+  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); state.screen = id;
+  if (prev !== id) { $(id).classList.toggle('push', fresh); const p = scroller(id); if (p) p.scrollTop = fresh ? 0 : pos[id] || 0 }
+  document.querySelector('meta[name=theme-color]').content = { test: '#1A2030', stopped: '#E8452C', onboard: '#23A55A', account: '#23A55A', drive: '#111111' }[id] || '#EFE6CF';
+  // הכביש מופיע בעמודים הראשיים ובדפי הקריאה שלהם. במסכים שיש בהם פעולה אחת (שיעור, דוח, קנייה, נהיגה) הוא יורד
+  const root = TABS.indexOf(stack[0]), bar = root >= 0 && (TABS.includes(id) || SUBS.includes(id) && !stack.includes('pass'));
+  $('tabs').hidden = !bar; document.body.classList.toggle('nb', bar);
+  if (bar) { $('tabs').style.setProperty('--i', root); $('tabs').querySelectorAll('button').forEach((b, i) => i === root ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')) }
+  const scr = $(id), h = prev !== id && id !== 'drive' && scr.querySelector('h1'); if (h) { h.tabIndex = -1; try { h.focus({ preventScroll: true }) } catch (e) { } }
   hist(id);
-  requestAnimationFrame(() => { try { ({ home: drawHome, lesson: drawLesson, report: drawReport, pass: drawPass, progress: drawProgress, stopped: drawStopped }[id] || (() => { }))() } catch (e) { console.error(e); if (id !== 'home') show('home') } }) }
+  requestAnimationFrame(() => { try { ({ home: drawHome, lessons: drawLessons, test: drawTest, account: drawAccount, settings: drawSettings, lesson: drawLesson, report: drawReport, pass: drawPass, progress: drawProgress, stopped: drawStopped }[id] || (() => { }))() } catch (e) { console.error(e); if (id !== 'home') show('home') } }) }
+// לחיצה על העמוד שכבר נמצאים בו גוללת לראש העמוד
+$('tabs').querySelectorAll('button').forEach(b => b.onclick = () => { const id = b.dataset.tab, p = scroller(id); if (state.screen === id) { if (p) p.scrollTo({ top: 0, behavior: 'smooth' }) } else show(id) });
+// צעד אחד אחורה: מהחידון לרשימה, ממסמך למסמך הקודם, ממסך למסך שפתח אותו, ומעמוד ראשי לבית
+function back() {
+  if (state.screen === 'signs' && !$('quiz').hidden) return drawSigns();
+  if (state.screen === 'doc' && docs.length > 1) { docs.pop(); return loadDoc() }
+  if (stack.length > 1) stack.pop(); else stack = ['home'];
+  show(stack[stack.length - 1]) }
 // חזרה (כפתור הטלפון או Escape): סוגר חלון פתוח, עוצר נסיעה להפסקה, או חוזר מסך אחד
 function goBack() {
   if (!$('howto').hidden) return $('btnHowGo').click();
   if (!$('ttModal').hidden) return closeTT();
   if (!$('pause').hidden) return resumeDrive();
   if (state.screen === 'drive') return state.drive ? pauseDrive(true) : undefined;
-  const b = document.querySelector('.screen.on [data-back]'); if (b) b.click(); else if (state.screen !== 'home' && state.screen !== 'onboard') show('home') }
+  if (state.screen !== 'home' && state.screen !== 'onboard') back() }
 addEventListener('keydown', e => { if (e.key === 'Escape' && state.screen !== 'home' && state.screen !== 'onboard') { e.preventDefault(); goBack() } });
 // כשחלון פתוח, המסך שמאחוריו לא מקבל מגע, פוקוס או קורא מסך
-{ const modals = [...document.querySelectorAll('body > .modal')], sync = () => { const open = modals.some(m => !m.hidden); document.querySelectorAll('.screen').forEach(s => { s.inert = open }) };
+{ const modals = [...document.querySelectorAll('body > .modal')], sync = () => { const open = modals.some(m => !m.hidden); document.querySelectorAll('.screen,#tabs').forEach(s => { s.inert = open }) };
   const mo = new MutationObserver(sync); modals.forEach(m => mo.observe(m, { attributes: true, attributeFilter: ['hidden'] })) }
-document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => show(b.dataset.back === 'progress' && state.factsFrom ? state.factsFrom : b.dataset.back)));
+document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', back));
+// המסמכים המשפטיים נשארים קבצים רגילים (החנויות מקשרות אליהם), ובתוך האפליקציה הם נפתחים כמסך עם חזרה, בלי לטעון דף חדש
+const DOCS = /^(privacy|terms|cancel|accessibility|contact)\.html(?:#([\w-]+))?$/; let docs = [];
+const docTo = h => { const t = h && [...$('docBody').querySelectorAll('[id]')].find(x => x.id === h); t ? t.scrollIntoView() : scroller('doc').scrollTop = 0 };
+async function loadDoc() { const [, file, hash] = docs[docs.length - 1].match(DOCS);
+  try { const r = await fetch(file + '.html'); if (!r.ok) throw new Error(r.status); const m = new DOMParser().parseFromString(await r.text(), 'text/html').querySelector('main'); m.querySelectorAll('script,style,nav.top').forEach(x => x.remove()); [...m.children].forEach(x => { if (x.tagName === 'IMG') x.remove() });
+    $('docBody').replaceChildren(...m.childNodes); $('docEn').hidden = !$('docBody').querySelector('[id=en]'); docTo(hash) } catch (e) { console.warn('doc', e && e.message); location.href = file + '.html' } }
+function openDoc(href) { docs = state.screen === 'doc' ? [...docs, href] : [href]; $('docBody').replaceChildren(); if (state.screen !== 'doc') show('doc'); return loadDoc() }
+document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[href]'); if (!a) return; const h = a.getAttribute('href'); if (DOCS.test(h)) { e.preventDefault(); openDoc(h) } else if (h[0] === '#' && $('docBody').contains(a)) { e.preventDefault(); docTo(h.slice(1)) } });
+$('docEn').onclick = () => docTo('en');
 addEventListener('resize', () => { clearTimeout(state.rz); state.rz = setTimeout(() => { if (state.screen && state.screen !== 'drive') show(state.screen) }, 150) });
 
 // כפתור "חזרה" של הטלפון: מסך שאינו הבית מוסיף צעד אחד להיסטוריה, וחזרה מפעילה את כפתור החזרה של המסך. בנסיעה היא פותחת הפסקה
@@ -117,7 +147,7 @@ addEventListener('popstate', () => { if (skipPop) { skipPop--; return } deep = f
 // ---------- בית
 function drawHome() {
   const nx = nextLesson(), d = store.d; maps.home = maps.home || new MapView($('homeMap'), id => id === 'test' ? openTest() : openLesson(id));
-  $('hDays').textContent = daysTxt(); $('pctTxt').textContent = pctGreen() + '% ירוק'; $('lesTxt').textContent = LESSONS.filter(l => d.lessons[l.id] && d.lessons[l.id].pass).length + ' מתוך ' + LESSONS.length;
+  $('hDays').textContent = daysTxt() || 'מתי הטסט?';
   if (nx) { const m = lessonMeta(nx), i = LESSONS.indexOf(nx); $('hKick').textContent = d.drives ? 'היעד הבא' : 'מתחילים כאן'; $('hTitle').textContent = nx.title; $('hMeta').textContent = `${m.min} דקות · ${m.what} · שיעור ${i + 1} מתוך ${LESSONS.length}` }
   else { $('hKick').textContent = 'סיימת את כל השיעורים'; $('hTitle').textContent = 'טסט מלא'; $('hMeta').textContent = 'מסלול אקראי בכל העיר, עם חניה בסוף' }
   const sheet = $('homeSheet'), vis = visRect($('homeMap'), sheet), c = nx ? lessonPin(nx) : TEST_PIN, start = nx ? nodePt(nx.route[0]) : TEST_PIN;
@@ -133,8 +163,7 @@ function drawHome() {
     return (car ? pin('halo', start[0], start[1], '', u * .75) : '') + dots + s + (car ? puck(start[0], start[1], u) : '') });
 }
 $('btnGo').onclick = () => { const nx = nextLesson(); nx ? openLesson(nx.id) : openTest() };
-$('btnTest').onclick = () => openTest();
-$('btnProgress').onclick = () => show('progress');
+$('hDays').onclick = () => { show('account'); $('setDate').focus() };
 // כל השיעורים: רשימה אנכית, כל שורה עם מצב כתוב במילים
 function drawLessons() { const d = store.d, nx = nextLesson(), done = LESSONS.filter(l => d.lessons[l.id] && d.lessons[l.id].pass).length;
   $('btnPassL').hidden = Pay.unlocked();
@@ -142,10 +171,9 @@ function drawLessons() { const d = store.d, nx = nextLesson(), done = LESSONS.fi
   $('lesList').innerHTML = UNITS.map((u, ui) => { const ls = LESSONS.filter(l => l.unit === u.id), dn = ls.filter(l => d.lessons[l.id] && d.lessons[l.id].pass).length;
     return `<li class="unit"><h2>${ui + 1}. ${u.title}</h2><small>${u.sub} · ${dn} מתוך ${ls.length}</small><ul class="lessons">` + ls.map(l => { const i = LESSONS.indexOf(l), [k, lab] = pinKind(l, i), m = lessonMeta(l), shut = !lessonOpen(l), stt = shut ? 'בפס' : k === 'done' ? 'הושלם' : nx && nx.id === l.id ? 'הבא בתור' : ''; return `<li><button data-l="${l.id}">${signSvg(k, lab)}<span><b>${l.title}</b><small>${m.min} דקות · ${m.what}</small></span>${stt ? `<em class="${shut ? 'shut' : k}">${stt}</em>` : ''}</button></li>` }).join('') + '</ul></li>' }).join('');
   $('lesList').querySelectorAll('button').forEach(b => b.onclick = () => openLesson(b.dataset.l)) }
-$('btnLessons').onclick = () => { drawLessons(); show('lessons'); document.querySelector('#lessons .page').scrollTop = 0 };
 // תמרורים: ספר עם ציור והסבר, ותרגול קצר של זיהוי. כל התמרורים כאן מופיעים בנסיעות
 const signFig = k => `<img src="${signImg(k)}" alt="">`;
-function drawSigns() { $('signBook').innerHTML = Object.entries(GROUPS).map(([g, t]) => `<h2>${t}</h2><ul class="signs">` + Object.entries(SIGNS).filter(([, x]) => x[2] === g).map(([k, x]) => `<li>${signFig(k)}<div><b>${x[0]}</b><span>${x[1]}</span></div></li>`).join('') + '</ul>').join(''); $('quiz').hidden = true; $('signBook').hidden = $('btnQuiz').hidden = false }
+function drawSigns() { $('signBook').innerHTML = Object.entries(GROUPS).map(([g, t]) => `<h2>${t}</h2><ul class="signs">` + Object.entries(SIGNS).filter(([, x]) => x[2] === g).map(([k, x]) => `<li>${signFig(k)}<div><b>${x[0]}</b><span>${x[1]}</span></div></li>`).join('') + '</ul>').join(''); $('quiz').hidden = true; $('signBook').hidden = $('btnQuiz').hidden = false; scroller('signs').scrollTop = 0 }
 const quiz = { q: [], i: 0, ok: 0 }, mix = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1));[a[i], a[j]] = [a[j], a[i]] } return a };
 function startQuiz() { quiz.q = mix(Object.keys(SIGNS)).slice(0, 10); quiz.i = quiz.ok = 0; $('signBook').hidden = $('btnQuiz').hidden = true; $('quiz').hidden = false; drawQuiz(); document.querySelector('#signs .page').scrollTop = 0 }
 function drawQuiz() { const el = $('quiz'), k = quiz.q[quiz.i];
@@ -154,10 +182,10 @@ function drawQuiz() { const el = $('quiz'), k = quiz.q[quiz.i];
   el.innerHTML = `<small>${quiz.i + 1} מתוך ${quiz.q.length}</small><img class="qimg" src="${signImg(k)}" alt="תמרור לזיהוי"><div class="qopts">` + opts.map(o => `<button data-o="${o}">${SIGNS[o][0]}</button>`).join('') + '</div><p id="qFb" role="status"></p>';
   el.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { const good = b.dataset.o === k; if (good) quiz.ok++; el.querySelectorAll('[data-o]').forEach(x => { x.disabled = true; if (x.dataset.o === k) x.classList.add('ok') }); if (!good) b.classList.add('no');
     $('qFb').textContent = (good ? 'נכון. ' : 'לא הפעם. ') + SIGNS[k][1]; const n = document.createElement('button'); n.className = 'pill ink wide'; n.textContent = quiz.i + 1 < quiz.q.length ? 'הבא' : 'סיום'; n.onclick = () => { quiz.i++; drawQuiz() }; el.append(n); n.focus({ preventScroll: true }); n.scrollIntoView({ block: 'nearest' }) }) }
-$('btnQuiz').onclick = startQuiz; $('btnSigns').onclick = () => { drawSigns(); show('signs'); document.querySelector('#signs .page').scrollTop = 0 };
-$('btnTest2').onclick = () => openTest();
-$('btnRules0').onclick = () => { state.factsFrom = 'home'; drawRules(); show('rules') };
-$('btnSettings').onclick = () => { $('setDate').value = store.d.testDate || ''; $('setAssist').checked = store.d.assist; $('setVoice').checked = store.d.voice; $('setGyro').checked = store.d.gyro; $('setBig').checked = !!store.d.big; $('resetAsk').hidden = true; drawPassRow(); show('settings') };
+$('btnQuiz').onclick = startQuiz; $('btnSigns').onclick = () => { drawSigns(); show('signs') };
+$('btnRules0').onclick = () => { drawRules(); show('rules') }; $('btnFacts').onclick = () => show('facts');
+$('btnSettings').onclick = () => show('settings');
+function drawSettings() { $('setAssist').checked = store.d.assist; $('setVoice').checked = store.d.voice; $('setGyro').checked = store.d.gyro; $('setBig').checked = !!store.d.big; $('resetAsk').hidden = true }
 
 // ---------- שיעור
 // בכל פתיחה של שיעור מוגרל מסלול חדש באותו אזור, עם אותן דרישות. אם אין כזה, נשארים עם מסלול ברירת המחדל
@@ -172,7 +200,7 @@ function drawLesson() {
     const e = pts[pts.length - 1]; return s + pin(l.park ? 'park' : 'end', e[0], e[1], '', u * (l.park ? .62 : .8)) + puck(pts[0][0], pts[0][1], u * .9, 'look') });
 }
 $('lAssist').onchange = e => { store.d.assist = e.target.checked; store.save() };
-$('btnDrive').onclick = () => { const l = state.lesson; if (!lessonOpen(l)) return openPass('lesson'); goFull(); startDrive({ mode: 'lesson', route: state.lroute || l.route, ...simOpts(l), demo: l.teach && !(store.d.lessons[l.id] && store.d.lessons[l.id].pass), intro: lessonIntro(l) }, { lesson: l, title: l.title }) };
+$('btnDrive').onclick = () => { const l = state.lesson; if (!lessonOpen(l)) return openPass(); goFull(); startDrive({ mode: 'lesson', route: state.lroute || l.route, ...simOpts(l), demo: l.teach && !(store.d.lessons[l.id] && store.d.lessons[l.id].pass), intro: lessonIntro(l) }, { lesson: l, title: l.title }) };
 
 // ---------- טסט
 // סוג הטסט נבחר בשורת הכפתורים. "הגרלה" בוחרת סוג אקראי בכל התנעה
@@ -188,16 +216,18 @@ function closeTT() { $('ttModal').hidden = true; try { $('btnTType').focus({ pre
 $('tTypes').querySelectorAll('button').forEach(b => b.onclick = () => { store.d.ttype = b.dataset.t; store.save(); drawTestType(); closeTT() });
 $('btnTType').onclick = () => { $('ttModal').hidden = false; const on = $('tTypes').querySelector('.on') || $('tTypes').firstElementChild; on.scrollIntoView({ block: 'center' }); try { on.focus({ preventScroll: true }) } catch (e) { } };
 $('btnTTClose').onclick = closeTT;
-function openTest() { $('tAssist').checked = store.d.assist; const t = store.d.tests[store.d.tests.length - 1], b = $('tLast'); b.hidden = !(t && store.d.last && store.d.last.mode === 'test'); if (t) b.textContent = 'הטסט האחרון: ' + (t.pass ? 'עברת' : 'לא עברת'); drawTestType(); show('test') }
+const openTest = () => show('test');
+function drawTest() { $('tAssist').checked = store.d.assist; const t = store.d.tests[store.d.tests.length - 1], b = $('tLast'); b.hidden = !(t && store.d.last && store.d.last.mode === 'test'); if (t) b.textContent = 'הטסט האחרון: ' + (t.pass ? 'עברת' : 'לא עברת'); drawTestType() }
 $('tAssist').onchange = e => { store.d.assist = e.target.checked; store.save() };
-$('tLast').onclick = () => { if (!store.d.last) return; state.res = store.d.last.res; state.ctx = { title: store.d.last.title || 'טסט מלא', mode: 'test', when: store.d.last.when }; show('report') };
+function openLast() { const l = store.d.last; if (!l) return; state.res = l.res; state.ctx = { title: l.title || 'טסט מלא', mode: l.mode, lesson: l.lessonId ? L(l.lessonId) : null, when: l.when }; show('report') }
+$('tLast').onclick = $('btnLast').onclick = openLast;
 function testCfg() { let t = ttype(); if (t.id === 'rand') { const c = TESTS.filter(x => x.id !== 'weak' && x.id !== 'long'); t = c[Math.floor(Math.random() * c.length)] }
   const opt = { need: t.need, max: t.max, w: t.w };
   if (t.id === 'weak') { const top = Object.entries(store.d.weak).sort((a, b) => b[1].n - a[1].n).map(([k]) => WEAK2F[k]).filter(Boolean).slice(0, 4); if (top.length) { opt.w = { S: [.3, 3] }; for (const f of top) opt.w[f] = [5, 4] } }
   const route = genRoute(t.n, opt), park = t.park === 'any' ? (Math.random() < .5 ? 'par' : 'perp') : t.park;
   return { cfg: { mode: 'test', route: [...route], ...simOpts(t), park }, title: t.title } }
-function startTest() { const id = ttype().id; if (!testOpen(id)) return openPass('test'); goFull(); const t = testCfg(); startDrive(t.cfg, { title: t.title, tid: id }) }
-$('btnShut').onclick = () => openPass('test');
+function startTest() { const id = ttype().id; if (!testOpen(id)) return openPass(); goFull(); const t = testCfg(); startDrive(t.cfg, { title: t.title, tid: id }) }
+$('btnShut').onclick = () => openPass();
 { const b = $('btnIgnite'); let t0 = 0, raf = 0; const stop = () => { cancelAnimationFrame(raf); t0 = 0; b.style.setProperty('--p', 0) };
   const tick = () => { const p = Math.min(1, (performance.now() - t0) / 650); b.style.setProperty('--p', p); if (p >= 1) { stop(); startTest() } else raf = requestAnimationFrame(tick) };
   b.addEventListener('pointerdown', e => { e.preventDefault(); b.classList.remove('nudge'); t0 = performance.now(); tick() }); ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => b.addEventListener(t, () => { if (t0 && t === 'pointerup') { void b.offsetWidth; b.classList.add('nudge'); try { navigator.vibrate && navigator.vibrate(30) } catch (_) { } } stop() }));
@@ -217,7 +247,7 @@ document.addEventListener('click', askMotion);
 function exitFull() { keepAwake(false); if (nat('ScreenOrientation', 'unlock')) return; try { screen.orientation && screen.orientation.unlock && screen.orientation.unlock() } catch (e) { } try { if (document.fullscreenElement) document.exitFullscreen().catch(() => { }) } catch (e) { } }
 const portraitMq = matchMedia('(orientation:portrait) and (pointer:coarse)');
 async function startDrive(cfg, ctx) {
-  state.cfg = cfg; state.ctx = { ...ctx, mode: cfg.mode, when: Date.now() }; show('drive'); $('loading').hidden = false; $('howto').hidden = true;
+  state.cfg = cfg; state.ctx = { ...ctx, mode: cfg.mode, when: Date.now() }; stack = stack.filter(x => x !== 'stopped' && x !== 'report'); show('drive'); $('loading').hidden = false; $('howto').hidden = true;
   await new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)));
   // אם התלת מימד לא נפתח במכשיר (אין WebGL, נגמר הזיכרון), חוזרים למפה עם הסבר במקום להיתקע על מסך הטעינה
   try { const { createDrive } = await import('./sim.js'); if (state.drive) { const old = state.drive; state.drive = null; old.dispose() }
@@ -245,7 +275,7 @@ function endDrive() { const drv = state.drive; state.drive = null; window.__driv
 // הודעה קצרה שנעלמת לבד, נקראת גם על ידי קורא מסך
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(state.toastT); state.toastT = setTimeout(() => { t.hidden = true }, 7000) }
 $('toast').onclick = () => { $('toast').hidden = true };
-function quitDrive() { $('pause').hidden = true; $('howto').hidden = true; endDrive(); show('home') }
+function quitDrive() { $('pause').hidden = true; $('howto').hidden = true; endDrive(); show(stack[stack.length - 1]) }
 $('rotQuit').onclick = quitDrive;
 function finishDrive(res) {
   endDrive(); const d = store.d, ctx = state.ctx; d.drives++;
@@ -256,7 +286,7 @@ function finishDrive(res) {
   for (const e of res.errs) { const w = d.weak[e.k] || { n: 0 }; w.n++; w.txt = e.txt.replace(/\d+/g, m => m); w.x = Math.round(e.x); w.z = Math.round(e.z); w.street = e.street; d.weak[e.k] = w }
   res.path = res.path.map(p => [Math.round(p[0]), Math.round(p[1])]); res.errs.forEach(e => { e.x = Math.round(e.x); e.z = Math.round(e.z); e.t = Math.round(e.t) });
   d.last = { res, mode: ctx.mode, title: ctx.title, lessonId: ctx.lesson ? ctx.lesson.id : null, when: ctx.when }; store.save(); state.res = res;
-  show(res.stopped ? 'stopped' : 'report');
+  stack.length = 1; show(res.stopped ? 'stopped' : 'report');
 }
 
 // ---------- עצירת טסט
@@ -265,8 +295,8 @@ function drawStopped() {
   $('sHead').innerHTML = (state.ctx.mode === 'test' ? 'הטסט' : 'השיעור') + '<br>נעצר.'; $('sWhen').textContent = `דקה ${mmss(e.t)} · ${e.street}`; $('sTxt').textContent = e.txt; $('sTip').textContent = rule ? rule[1] : '';
   const r = $('sMap').getBoundingClientRect(), w = 320, h = w * (r.height || 118) / (r.width || 342); $('sMap').innerHTML = mapSvg(pin('stop', e.x, e.z, '', .8), [e.x - w / 2, e.z - h / 2, w, h]);
 }
-$('btnRetry').onclick = () => { const l = state.ctx.lesson; if (!l) return startTest(); if (!lessonOpen(l)) return openPass('stopped'); goFull(); startDrive(state.cfg, state.ctx) };
-$('btnFull').onclick = () => show('report');
+$('btnRetry').onclick = () => { const l = state.ctx.lesson; if (!l) return startTest(); if (!lessonOpen(l)) return openPass(); goFull(); startDrive(state.cfg, state.ctx) };
+$('btnFull').onclick = () => { stack.length = 1; show('report') };
 
 // ---------- דוח
 function drawReport() {
@@ -295,7 +325,7 @@ const heDate = d => d.toLocaleDateString('he-IL', { day: 'numeric', month: 'long
 const pay = { pick: 'testi_pass_month', items: null, busy: false, msg: '' };
 $('pasSeller').textContent = SELLER; $('pasSeller').hidden = !SELLER;
 $('pasAge').onchange = () => { pay.msg = ''; drawPass() };
-function openPass(from) { exitFull(); $('pasAge').checked = false; $('passBack').dataset.back = from; pay.msg = ''; show('pass'); document.querySelector('#pass .page').scrollTop = 0; if (Pay.sells && !Pay.active()) loadPasses() }
+function openPass() { exitFull(); $('pasAge').checked = false; pay.msg = ''; show('pass'); if (Pay.sells && !Pay.active()) loadPasses() }
 async function loadPasses() { pay.items = null; drawPass(); let got = []; try { got = await Pay.products() } catch (e) { console.warn('products', e && e.message) } pay.items = got; if (got.length && !got.some(x => x.pass.id === pay.pick)) pay.pick = got[0].pass.id; if (state.screen === 'pass') drawPass() }
 function perMonth(x) { const { price, currencyCode } = x.item; if (!x.pass.months || !(price > 0)) return ''; try { return new Intl.NumberFormat('he-IL', { style: 'currency', currency: currencyCode || 'ILS', maximumFractionDigits: 2, minimumFractionDigits: 0 }).format(price / x.pass.months) + ' לחודש' } catch (e) { return '' } }
 function drawPass() {
@@ -313,30 +343,37 @@ function drawPass() {
   if (D) $('pasDealL').innerHTML = [['מה נקנה', `פס הכנה, ${D.pass.name} (${D.pass.len})`], ['מחיר', D.price || 'מופיע בקבלה מהחנות'], ['תאריך הקנייה', heDate(new Date(D.at))], [on ? 'פתוח עד' : 'הסתיים ב', heDate(Pay.endDate())], ['מספר עסקה', D.order], ['המוכר', SELLER]].filter(x => x[1]).map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('');
   const m = pay.msg || (gone ? 'החנות לא זמינה כרגע. כדאי לבדוק את החיבור לאינטרנט ולנסות שוב.' : ''); if ($('pasMsg').textContent !== m) $('pasMsg').textContent = m;
 }
-function passDone() { pay.msg = ''; show($('passBack').dataset.back); toast(`הפס פעיל עד ${heDate(Pay.endDate())}. הכול פתוח.`) }
+function passDone() { pay.msg = ''; back(); toast(`הפס פעיל עד ${heDate(Pay.endDate())}. הכול פתוח.`) }
 async function payStep(work, after) { if (pay.busy) return; pay.busy = true; pay.msg = ''; drawPass(); let r; try { r = await work() } catch (e) { console.warn('pay', e && e.message); r = 'error' } pay.busy = false; if (state.screen !== 'pass') return; if (Pay.active()) return passDone(); pay.msg = after(r); drawPass() }
 $('btnBuy').onclick = () => { if (pay.items && !pay.items.length) return loadPasses(); if (!$('pasAge').checked) { pay.msg = 'לפני הקנייה מסמנים את התיבה למעלה.'; drawPass(); $('pasAge').focus(); return } payStep(() => Pay.buy(pay.pick), r => ({ cancel: 'הקנייה בוטלה ולא חויבת.', pending: 'הקנייה ממתינה לאישור, למשל של הורה. הפס ייפתח לבד ברגע שהיא תאושר.' })[r] || 'הקנייה לא הושלמה. אם חויבת, לוחצים על "שחזור רכישה" והפס ייפתח.') };
 $('btnRestore').onclick = () => payStep(() => Pay.restore(), r => r === 'error' ? 'לא הצלחנו לשאול את החנות. כדאי לבדוק את החיבור לאינטרנט ולנסות שוב.' : 'לא נמצא פס פעיל בחשבון החנות הזה. אם קנית בחשבון אחר, מתחברים אליו בחנות ומנסים שוב.');
-$('btnMore').onclick = () => openPass('report'); $('btnPassL').onclick = () => openPass('lessons'); $('btnPassS').onclick = () => openPass('settings');
+$('btnMore').onclick = () => openPass(); $('btnPassL').onclick = () => openPass(); $('btnPassS').onclick = () => openPass();
 // הפס נפתח או נגמר בזמן שהאפליקציה פתוחה: מציירים מחדש את המסך. בנסיעה לא נוגעים
-Pay.onChange(() => { if (state.screen === 'pass') { if (!pay.busy && Pay.active()) passDone() } else if (state.screen === 'lessons') drawLessons(); else if (state.screen === 'test') drawTestType(); else if (state.screen === 'settings') drawPassRow(); else if (['lesson', 'report'].includes(state.screen)) show(state.screen) });
-function drawPassRow() { $('btnPassS').hidden = !Pay.gated; $('btnPassS').textContent = Pay.active() ? `פס הכנה: פעיל עד ${heDate(Pay.endDate())}` : 'פס הכנה: כל השיעורים והטסטים' }
+Pay.onChange(() => { if (state.screen === 'pass') { if (!pay.busy && Pay.active()) passDone() } else if (state.screen === 'lessons') drawLessons(); else if (state.screen === 'test') drawTestType(); else if (state.screen === 'account') drawAccount(); else if (['lesson', 'report'].includes(state.screen)) show(state.screen) });
+
+// ---------- החשבון שלי: מה שנשמר במכשיר
+function drawAccount() { const d = store.d, done = LESSONS.filter(l => d.lessons[l.id] && d.lessons[l.id].pass).length, on = Pay.active();
+  $('acSum').innerHTML = d.drives ? [`נסיעות: ${d.drives}`, `שיעורים: ${done} מתוך ${LESSONS.length}`, `טסטים: ${d.tests.length}`].map(t => `<span>${t}</span>`).join('') : 'עוד לא יצאנו לנסיעה. השיעור הראשון מחכה בבית.';
+  $('setDate').value = d.testDate || ''; $('btnPassS').hidden = !Pay.gated; $('acOpen').hidden = Pay.gated; $('btnRestore2').hidden = !Pay.sells || on;
+  $('acPassH').textContent = on ? 'הפס פעיל' : 'הגרסה החינמית'; $('acPassT').textContent = on ? `הכול פתוח עד ${heDate(Pay.endDate())}. פרטי העסקה כאן.` : `${FREE_LESSONS.size} שיעורים וטסט קצר אחד ביום. עם פס הכנה הכול נפתח.` }
+$('btnRestore2').onclick = () => { openPass(); $('btnRestore').click() };
 
 // ---------- המפה שלי
 function drawProgress() {
-  const d = store.d, weak = Object.entries(d.weak).sort((a, b) => b[1].n - a[1].n).slice(0, 3);
+  const d = store.d, weak = Object.entries(d.weak).sort((a, b) => b[1].n - a[1].n).slice(0, 3), ok = l => d.lessons[l.id] && d.lessons[l.id].pass;
   $('pPct').textContent = pctGreen() + '%';
   $('pWeak').innerHTML = weak.length ? weak.map(([, w]) => `<li><span>${esc(w.txt)}</span><small>${times(w.n)}</small></li>`).join('') : '<li><span>עוד אין נקודות חלשות. צא לנסיעה ראשונה.</span></li>';
+  $('pUnits').innerHTML = UNITS.map(u => { const ls = LESSONS.filter(l => l.unit === u.id), n = ls.filter(ok).length; return `<li><span>${u.title}</span><small>${n} מתוך ${ls.length}</small><i style="--p:${n / ls.length}"></i></li>` }).join('');
+  const T = d.tests, won = T.filter(t => t.pass).length; $('pTestSum').textContent = T.length ? `עברת ${won} מתוך ${T.length}${T.length === 20 ? ' האחרונים' : ''}.` : 'עוד לא עשית טסט. אפשר להתחיל בטסט קצר.';
+  $('pTests').innerHTML = T.slice(-5).reverse().map(t => { const x = new Date(t.t); return `<li><b class="${t.pass ? 'ok' : 'no'}">${t.pass ? 'עברת' : 'לא עברת'}</b><small>${x.getDate()}.${x.getMonth() + 1} · ${mmss(t.time)} דקות</small></li>` }).join(''); $('btnLast').hidden = !d.last;
   const target = weak.length && K2L[weak[0][0]] ? L(K2L[weak[0][0]]) : nextLesson(), b = $('btnWeak'); b.textContent = weak.length && target ? 'תרגול: ' + target.title : target ? 'לשיעור הבא' : 'טסט מלא'; b.onclick = () => target ? openLesson(target.id) : openTest();
   maps.prog = maps.prog || new MapView($('progMap')); maps.prog.fit([BOUNDS.x0 + 60, BOUNDS.y0 + 60, BOUNDS.x1 - BOUNDS.x0 - 120, BOUNDS.y1 - BOUNDS.y0 - 120], visRect($('progMap'), $('progSheet')));
   maps.prog.overlay(u => { let s = ''; for (const e of drivable) if (d.edges[e.id] === 1) { const A = NODES[e.a], B = NODES[e.b]; s += `<path d="M${A.x} ${A.y}L${B.x} ${B.y}" stroke="${MAPC.green}" stroke-width="${e.wide ? 20 : 14}" stroke-linecap="round" fill="none"/>` }
     for (const [, w] of weak) s += pin('weak', w.x, w.z, '', u * .8); return s });
 }
-$('btnFacts').onclick = () => { state.factsFrom = 'progress'; show('facts') }; $('btnFacts2').onclick = () => { state.factsFrom = 'settings'; show('facts') };
 function drawRules() { const w = store.d.weak || {}, by = {}; for (const r of BOOK) (by[RULES[r[0][0]][0]] ||= []).push(r);
   $('ruleSum').textContent = `${BOOK.length} חוקים שהבוחן של טסטי בודק בכל נסיעה, לפי הסעיפים של טופס הבוחן. עוברים עם עד 2 טעויות קלות, בלי חמורה ובלי עצירת טסט.`;
   $('ruleList').innerHTML = Object.keys(CATS).filter(c => by[c]).map(c => `<h2>${CATS[c]}</h2><ul>` + by[c].map(([ks, t, sv]) => { const n = ks.reduce((a, k) => a + ((w[k] && w[k].n) || 0), 0); return `<li><i class="sv ${sv}"></i><div><b>${t}</b><em class="tag ${sv}">${{ l: 'קלה', h: 'חמורה', x: 'עצירת טסט' }[sv] || ''}</em><span class="t">${RULES[ks[0]][1]}</span>${n ? `<small>קרה לך ${n === 1 ? 'פעם אחת' : n + ' פעמים'}</small>` : ''}</div></li>` }).join('') + '</ul>').join('') }
-$('btnRules').onclick = () => { state.factsFrom = 'progress'; drawRules(); show('rules') }; $('btnRules2').onclick = () => { state.factsFrom = 'settings'; drawRules(); show('rules') };
 $('factList').innerHTML = FACTS.map(([t, x]) => `<li><b>${t}</b><span>${x}</span></li>`).join('');
 
 // ---------- הגדרות ופתיחה
@@ -353,4 +390,4 @@ $('btnStart').onclick = () => { store.d.onboarded = 1; store.d.testDate = $('obD
 
 addEventListener('pointerdown', V.unlock, true); addEventListener('keydown', V.unlock, true); V.init(); Pay.init();
 (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(() => show(store.d.onboarded ? 'home' : 'onboard'));
-if (DEBUG) window.__app = { store, show, openLesson, openTest, startDrive, startTest, testCfg, freshRoute, state, genRoute, LESSONS, TESTS, simOpts, drawLessons, drawSigns, Pay, openPass, finishDrive };
+if (DEBUG) window.__app = { store, show, openLesson, openTest, startDrive, startTest, testCfg, freshRoute, state, genRoute, LESSONS, TESTS, simOpts, drawLessons, drawSigns, Pay, openPass, finishDrive, openDoc, stack: () => [...stack] };

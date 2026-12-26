@@ -21,28 +21,21 @@
 <section role="main" class="screen" id="home">
   <div class="mapwrap" id="homeMap"></div>
   <img class="logo" src="img/testi-logo-plate.svg" alt="טסטי">
-  <button class="circ tl" id="btnSettings" aria-label="הגדרות"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M18.5 5.5l-1.8 1.8M7.3 16.7l-1.8 1.8"/></svg></button>
   <div class="sheet" id="homeSheet">
     
-    <div class="row between"><span class="kick" id="hKick">היעד הבא</span><span class="kick ink" id="hDays"></span></div>
+    <div class="row between"><span class="kick" id="hKick">היעד הבא</span><button class="kick ink days" id="hDays"></button></div>
     <h1 class="big" id="hTitle"></h1>
     <p class="meta" id="hMeta"></p>
     <div class="row gap">
       <button class="pill ink grow" id="btnGo">סע<span class="dot"><svg viewBox="0 0 24 24"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg></span></button>
-      <button class="pill yel" id="btnTest">טסט</button>
     </div>
-    <nav class="nav3" aria-label="עוד באפליקציה">
-      <button id="btnLessons"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg><b>כל השיעורים</b><small id="lesTxt"></small></button>
-      <button id="btnProgress"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><b>ההתקדמות שלי</b><small id="pctTxt"></small></button>
-      <button id="btnRules0"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5zM9 10h6M9 14h6"/></svg><b>חוקי הטסט</b><small>על מה נכשלים</small></button>
-    </nav>
   </div>
 </section>
 
 <!-- שיעור: המסלול -->
 <section role="main" class="screen" id="lesson">
   <div class="mapwrap" id="lessonMap"></div>
-  <button class="circ tr back" data-back="home" aria-label="חזרה למפה"><svg viewBox="0 0 24 24"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg></button>
+  <button class="circ tr back" data-back aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg></button>
   <div class="sheet" id="lessonSheet">
     
     <span class="kick" id="lKick"></span>
@@ -58,7 +51,6 @@
 
 <!-- טסט: התנעה -->
 <section role="main" class="screen dark" id="test">
-  <button class="circ tr back dk" data-back="home" aria-label="חזרה למפה"><svg viewBox="0 0 24 24"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg></button>
   <div class="testTxt">
     <button class="ttbtn" id="btnTType" aria-haspopup="dialog"><small>סוג הטסט</small><b id="tTypeName">טסט מלא</b><span>החלפה</span></button>
     <span class="kick yel" id="tKick" hidden>טסט מלא</span>
@@ -109,7 +101,7 @@
     </div>
     <div id="rcam" hidden><svg viewBox="0 0 160 90" preserveAspectRatio="none"><path d="M40 90 L62 40 M120 90 L98 40" stroke="#FFC917" stroke-width="2" fill="none"/><path d="M50 68h60" stroke="#E8452C" stroke-width="2"/><path d="M57 52h46" stroke="#FFC917" stroke-width="2"/><path d="M62 40h36" stroke="#23A55A" stroke-width="2"/></svg><b>מצלמה אחורית</b></div>
   </div>
-  <div id="rot"><img src="img/testi-mascot-look.svg" alt=""><h2>מסובבים את הטלפון לרוחב</h2><p>הנסיעה מתחילה כשהטלפון שוכב. אם המסך לא מסתובב, מבטלים את נעילת הסיבוב.</p><button class="lnk" id="rotQuit">חזרה למפה</button></div>
+  <div id="rot"><img src="img/testi-mascot-look.svg" alt=""><h2>מסובבים את הטלפון לרוחב</h2><p>הנסיעה מתחילה כשהטלפון שוכב. אם המסך לא מסתובב, מבטלים את נעילת הסיבוב.</p><button class="lnk" id="rotQuit">חזרה</button></div>
   <div id="loading" hidden><img src="img/testi-mascot-happy.svg" alt=""><span>בונה את הרחובות…</span></div>
 </section>
 
@@ -133,7 +125,7 @@
 <!-- דוח -->
 <section role="main" class="screen" id="report">
   <div class="mapwrap" id="reportMap"></div>
-  <button class="circ tr back" data-back="home" aria-label="חזרה למפה"><svg viewBox="0 0 24 24"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg></button>
+  <button class="circ tr back" data-back aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg></button>
   <div class="sheet tall scr" id="reportSheet">
     
     <div class="row between end"><h1 class="verdict" id="rVerdict"></h1><span class="kick" id="rKind"></span></div>
@@ -150,34 +142,42 @@
 <!-- המפה שלי -->
 <section role="main" class="screen" id="progress">
   <div class="mapwrap" id="progMap"></div>
-  <button class="circ tr back" data-back="home" aria-label="חזרה למפה"><svg viewBox="0 0 24 24"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg></button>
   <div class="sheet scr" id="progSheet">
     
+    <h1 class="ttl">ההתקדמות שלי</h1>
     <div class="row end gap"><span class="pct" id="pPct" dir="ltr"></span><span class="pctl">מהעיר<br>כבר ירוקה</span></div>
     <p class="muted">רחוב נצבע בירוק אחרי שעוברים בו בלי טעות. צהוב מסמן מקום שכדאי לחזור אליו.</p>
+    <h2 class="sub">מה לתרגל שוב</h2>
     <ul class="weak" id="pWeak"></ul>
+    <h2 class="sub">השיעורים</h2>
+    <ul class="roads" id="pUnits"></ul>
+    <h2 class="sub">הטסטים</h2>
+    <p class="muted" id="pTestSum"></p>
+    <ul class="hist" id="pTests"></ul>
+    <button class="lnk" id="btnLast" hidden>לדוח של הנסיעה האחרונה</button>
     <div class="flex1"></div>
-    <div class="row gap two"><button class="pill pale sm grow" id="btnRules">כל חוקי הטסט</button><button class="pill pale sm grow" id="btnFacts">מה קורה בטסט האמיתי</button></div>
     <div class="stick"><button class="pill ink wide" id="btnWeak"></button></div>
   </div>
 </section>
 
 <!-- כל השיעורים -->
 <section role="main" class="screen paper" id="lessons">
-  <button class="circ tr back" data-back="home" aria-label="חזרה למפה"><svg viewBox="0 0 24 24"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg></button>
   <div class="page scr" tabindex="0">
     <span class="kick" id="lesKick"></span>
-    <h1 class="big">כל השיעורים</h1>
+    <h1 class="big">שיעורים</h1>
     <button class="rowb hot" id="btnPassL" hidden>פס הכנה: כל השיעורים והטסטים</button>
-    <button class="rowb" id="btnSigns">תמרורים: ללמוד ולתרגל זיהוי</button>
+    <div class="nav3" role="group" aria-label="ללמוד בלי לנהוג">
+      <button id="btnSigns"><svg viewBox="0 0 24 24"><path d="M12 3.5l9 15.5H3zM12 9.5v4.5M12 16.6v.1"/></svg><b>תמרורים</b><small>ללמוד ולזהות</small></button>
+      <button id="btnRules0"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5zM9 10h6M9 14h6"/></svg><b>חוקי הטסט</b><small>על מה נכשלים</small></button>
+      <button id="btnFacts"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><b>יום הטסט</b><small>מה קורה שם</small></button>
+    </div>
     <ul class="units" id="lesList"></ul>
-    <button class="pill yel wide" id="btnTest2">טסט מלא</button>
   </div>
 </section>
 
 <!-- תמרורים -->
 <section role="main" class="screen paper" id="signs">
-  <button class="circ tr back" data-back="lessons" aria-label="חזרה לשיעורים"><svg viewBox="0 0 24 24"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg></button>
+  <button class="circ tr back" data-back aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg></button>
   <div class="page scr" tabindex="0">
     <span class="kick">מה רואים בדרך</span>
     <h1 class="big">תמרורים</h1>
@@ -190,7 +190,7 @@
 
 <!-- ספר החוקים -->
 <section role="main" class="screen paper" id="rules">
-  <button class="circ tr back" data-back="progress" aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg></button>
+  <button class="circ tr back" data-back aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg></button>
   <div class="page scr" tabindex="0">
     <span class="kick">על מה הבוחן מסתכל</span>
     <h1 class="big">כל חוקי הטסט</h1>
@@ -203,7 +203,7 @@
 
 <!-- מה קורה בטסט -->
 <section role="main" class="screen paper" id="facts">
-  <button class="circ tr back" data-back="progress" aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg></button>
+  <button class="circ tr back" data-back aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg></button>
   <div class="page scr" tabindex="0">
     <span class="kick">לפני הטסט</span>
     <h1 class="big">מה קורה בטסט האמיתי</h1>
@@ -216,35 +216,56 @@
 
 <!-- הגדרות -->
 <section role="main" class="screen paper" id="settings">
-  <button class="circ tr back" data-back="home" aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg></button>
+  <button class="circ tr back" data-back aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg></button>
   <div class="page scr" tabindex="0">
     <h1 class="big">הגדרות</h1>
-    <label class="field"><span>תאריך הטסט</span><input type="date" id="setDate"></label>
+    <div class="grp">
     <label class="toggle"><span><b>עזר נהיגה</b> · שומר נתיב. פונים ועוברים נתיב בלחיצה על ההגה</span><input type="checkbox" id="setAssist"><i></i></label>
     <label class="toggle"><span><b>קול הבוחן</b> · מקריא את ההוראות</span><input type="checkbox" id="setVoice"><i></i></label>
     <label class="toggle"><span><b>מבט בהזזת הטלפון</b> · למראות ולשטח המת</span><input type="checkbox" id="setGyro"><i></i></label>
     <label class="toggle"><span><b>טקסט גדול</b> · מגדיל את הכתב במסכים ובהוראות הבוחן</span><input type="checkbox" id="setBig"><i></i></label>
+    </div>
     <div class="list">
-      <button class="rowb hot" id="btnPassS" hidden>פס הכנה</button>
-      <button class="rowb" id="btnHow2">איך נוהגים</button>
-      <button class="rowb" id="btnRules2">כל חוקי הטסט</button>
-      <button class="rowb" id="btnFacts2">מה קורה בטסט האמיתי</button>
-      <a class="rowb" href="privacy.html">מדיניות פרטיות</a>
-      <a class="rowb" href="terms.html">תנאי שימוש</a>
-      <a class="rowb" href="cancel.html">ביטול עסקה</a>
-      <a class="rowb" href="accessibility.html">הצהרת נגישות</a>
-      <a class="rowb" href="contact.html">יצירת קשר</a>
       <button class="rowb dangr" id="btnReset">מחיקת כל הנתונים שלי</button>
     </div>
     <div id="resetAsk" hidden class="ask"><span>למחוק מהמכשיר את ההתקדמות, הטעויות ותאריך הטסט? אי אפשר לשחזר.</span><button class="pill ink sm" id="btnResetYes">למחוק</button><button class="pill pale sm" id="btnResetNo">ביטול</button></div>
+  </div>
+</section>
+
+<!-- החשבון שלי: הכול מהמכשיר, בלי הרשמה ובלי שרת -->
+<section role="main" class="screen paper" id="account">
+  <div class="page scr" tabindex="0">
+    <div class="acHead"><h1 class="big">החשבון שלי</h1><p id="acSum"></p><img src="img/testi-mascot-happy.svg" alt=""></div>
+    <button class="acPass" id="btnPassS"><span><b id="acPassH"></b><small id="acPassT"></small></span></button>
+    <div class="acPass flat" id="acOpen"><span><b>הכול פתוח</b><small>בגרסה הזאת כל השיעורים והטסטים פתוחים בלי תשלום.</small></span></div>
+    <label class="field"><span>תאריך הטסט</span><input type="date" id="setDate"></label>
+    <div class="grp">
+      <button class="rowb" id="btnSettings">הגדרות</button>
+      <button class="rowb" id="btnHow2">איך נוהגים</button>
+      <button class="rowb" id="btnRestore2">שחזור רכישה</button>
+      <a class="rowb" href="contact.html">יצירת קשר</a>
+    </div>
+    <h2 class="sub">מידע ומסמכים</h2>
+    <div class="grp">
+      <a class="rowb" href="privacy.html">מדיניות פרטיות</a>
+      <a class="rowb" href="terms.html">תנאי שימוש</a>
+      <a class="rowb" href="cancel.html">ביטול עסקה והחזרים</a>
+      <a class="rowb" href="accessibility.html">הצהרת נגישות</a>
+    </div>
     <p class="muted small">אין לטסטי שרת ואין איסוף מידע. ההתקדמות נשמרת רק במכשיר הזה. קנייה נבדקת מול חנות האפליקציות, וטסטי לא רואה את פרטי התשלום.</p>
     <p class="muted small">טסטי היא אפליקציית תרגול. היא לא קשורה למשרד התחבורה ולא מחליפה שיעורי נהיגה. את חוקי הבוחן עדיין צריך לאשר מול מורה נהיגה מוסמך.</p>
   </div>
 </section>
 
+<!-- מסמך: פרטיות, תנאים, ביטול, נגישות, יצירת קשר. נטען מהקובץ שלו ומוצג בתוך האפליקציה -->
+<section role="main" class="screen paper" id="doc">
+  <button class="circ tr back" data-back aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg></button>
+  <div class="page scr" tabindex="0"><button class="lnk" id="docEn" lang="en" hidden>English</button><div class="doc" id="docBody"></div></div>
+</section>
+
 <!-- פס הכנה -->
 <section role="main" class="screen paper" id="pass">
-  <button class="circ tr back" id="passBack" data-back="home" aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg></button>
+  <button class="circ tr back" data-back aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg></button>
   <div class="page scr" tabindex="0">
     <span class="kick">פס הכנה</span>
     <h1 class="big" id="pasH"></h1>
@@ -277,6 +298,15 @@
     <button class="pill ink wide" id="btnStart">למפה<span class="dot"><svg viewBox="0 0 24 24"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg></span></button>
   </div>
 </section>
+<!-- הכביש התחתון: חמשת העמודים הראשיים. טסטי נוסע לעמוד שנמצאים בו -->
+<nav id="tabs" aria-label="עמודים ראשיים" hidden>
+  <span class="puck" aria-hidden="true"><img src="img/testi-mascot-happy.svg" alt=""></span>
+  <button id="btnHome" data-tab="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5L12 4.5l8 7M6.5 10v9.5h11V10"/></svg><b>בית</b></button>
+  <button id="btnLessons" data-tab="lessons"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 6H20M8.5 12H20M8.5 18H20M4 6h.1M4 12h.1M4 18h.1"/></svg><b>שיעורים</b></button>
+  <button id="btnTest" data-tab="test"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.2"/><path d="M3.8 11h6M14.2 11h6M12 14.2v6"/></svg><b>טסט</b></button>
+  <button id="btnProgress" data-tab="progress"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-6M12 20V5M19 20V10"/></svg><b>התקדמות</b></button>
+  <button id="btnAccount" data-tab="account"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20c.8-4 3.7-6 7.5-6s6.7 2 7.5 6"/></svg><b>החשבון שלי</b></button>
+</nav>
 <!-- איך נוהגים והפסקה: מעל כל מסך -->
 <div id="howto" class="modal" role="dialog" aria-modal="true" aria-labelledby="howH" hidden><div class="card">
   <h2 id="howH">איך נוהגים</h2>
@@ -287,7 +317,7 @@
     <li><b>איתות</b>: שני החצים מימין. לוחצים לפני פנייה ולפני מעבר נתיב.</li>
     <li><b>מראות</b>: מסובבים את הטלפון לצד המראה, כמו ראש. סיבוב קטן מספיק: כשמסגרת המראה נדלקת בצהוב, המבט נספר. אם חיישני התנועה לא עובדים או כבויים בהגדרות, מופיעים כפתורי מראות מתחת להילוך. כל לחיצה מסתכלת וחוזרת.</li>
     <li><b>הגה</b>: שני העיגולים הגדולים מימין. הרכב שומר נתיב לבד, אבל לא פונה לבד: לפני צומת לוחצים לצד שאליו פונים. בדרך, לחיצה אחת מעבירה נתיב. בחניה מסובבים לבד.</li>
-    <li><b>הפסקה</b>: כפתור ההפסקה למעלה משמאל עוצר את הנסיעה. משם ממשיכים או יוצאים למפה.</li>
+    <li><b>הפסקה</b>: כפתור ההפסקה למעלה משמאל עוצר את הנסיעה. משם ממשיכים או יוצאים.</li>
     <li class="kb"><b>במחשב</b>: חצים לנהיגה, Q ו-E לאיתות, Z C X למראות, R לרוורס, B לחגורה.</li>
   </ol>
   <button class="pill green wide" id="btnHowGo">הבנתי, נוסעים</button>
@@ -296,7 +326,7 @@
   <h2 id="pauseH">הנסיעה בהפסקה</h2>
   <button class="pill green wide" id="btnResume">ממשיכים לנסוע</button>
   <button class="pill pale wide" id="btnPauseHow">איך נוהגים</button>
-  <button class="pill pale wide dangr" id="btnPauseQuit">יציאה למפה</button>
+  <button class="pill pale wide dangr" id="btnPauseQuit">יציאה מהנסיעה</button>
 </div></div>
 <div id="ttModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="ttH" hidden><div class="card">
   <h2 id="ttH">איזה טסט עושים?</h2>
