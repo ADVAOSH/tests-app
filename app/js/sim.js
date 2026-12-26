@@ -46,6 +46,7 @@ const flat = o => typeof o === 'string' ? [o] : Object.values(o).flatMap(flat);
 export function createDrive(cfg, hooks = {}) {
   const ac = new AbortController(), on = (t, ev, fn, o = {}) => t.addEventListener(ev, fn, { ...o, signal: ac.signal });
   const $ = id => document.getElementById(id);
+  const txt = (id, v) => { const el = $(id); if (el.textContent !== v) el.textContent = v }; // כתיבה ל-DOM רק כשהערך השתנה, כי זה רץ בכל פריים
   COL.asph = cfg.rain ? 0x2b2f38 : 0x3b404c;
   const TEST = cfg.mode === 'test', PT = cfg.park === 'back' ? 'perp' : cfg.park || 'none', PARK = PT !== 'none', COACH = !TEST;
   let assist = cfg.assist !== false, disposed = false, raf = 0;
@@ -376,7 +377,6 @@ export function createDrive(cfg, hooks = {}) {
   // הוראה חדשה מוצגת ונאמרת. silent = מוצגת בלי קול (בטסט הבוחן שותק כשממשיכים ישר)
   function instr(s, silent) { const el = $('instr'); if (el.textContent === s) return; el.textContent = s; if (silent) lastSay = ''; else if (st.t < st.introT) st.pend = s; else say(s) }
   const checked = (n, s = 5) => st.t - mirrors.find(m => m.name === n).last < s;
-  const TW = { L: 'שמאלה', R: 'ימינה', S: 'ישר' };
   const pos = o => W(o.g, o.s, o.d);
   const RTURN = { R: Math.PI / 2, S: 0, L: -Math.PI / 2 };
   function ringRem(g) { const ph = Math.atan2(ego.x - g.c[0], -(ego.z - g.c[1])); let rem = angDiff(ph, g.hd + RTURN[g.turn]); if (rem < -.3) rem += 2 * Math.PI; return { ph, rem, r: Math.hypot(ego.x - g.c[0], ego.z - g.c[1]) } }
@@ -391,7 +391,7 @@ export function createDrive(cfg, hooks = {}) {
     if (g.jt !== 'rb' && g.jt !== 'bend' && ok('S')) { o.thru = true; return true }
     const k = ['R', 'S', 'L'].find(ok); if (!k) return false; let pts;
     if (g.jt === 'rb') { const A = armFrame(g, { L: -1, S: 0, R: 1 }[k]); pts = [W(g, g.len - g.jw - 2, o.d)]; let ph = g.hd + Math.PI - .45; const end = g.hd + RTURN[k] + .45; while (angDiff(ph, end) > 0 || pts.length < 3) { pts.push([g.c[0] + g.rr * Math.sin(ph), g.c[1] - g.rr * Math.cos(ph)]); ph -= .18; if (pts.length > 60) break } for (let q = g.jw + 2; q < 130; q += 3) pts.push(W(A, q, 1.8)) }
-    else pts = turnPath(g, k === 'L' ? -1 : 1, o.d, 1.8, 130).filter((p, i, a) => { const [s] = loc(g, p[0], p[1]); return s > o.s });
+    else pts = turnPath(g, k === 'L' ? -1 : 1, o.d, 1.8, 130).filter(p => { const [s] = loc(g, p[0], p[1]); return s > o.s });
     o.path = pts; o.pi = 0; o.nextG = k === g.turn ? segs[g.i + 1] : null; const [x, z] = pos(o); o.g = IDF; o.s = -z; o.d = x; o.ho = g.hd; return true }
   function followPath(o, dt) { let move = o.v * dt; while (move > 1e-4 && o.pi < o.path.length) { const p = o.path[o.pi], dx = p[0] - o.d, dz = p[1] + o.s, L = Math.hypot(dx, dz); if (L < .01) { o.pi++; continue } const k = Math.min(1, move / L); o.d += dx * k; o.s -= dz * k; const th = Math.atan2(dx, -dz); o.ho += angDiff(th, o.ho) * Math.min(1, dt * 6); if (k >= 1) o.pi++; move -= L * k }
     if (o.nextG) { const n = o.nextG, [ns, nd] = loc(n, o.d, -o.s); if (ns > n.j0 + 14 && Math.abs(angDiff(o.ho, n.hd)) < .25) { o.g = n; o.s = ns; o.d = nd; o.ho = 0; o.path = null; o.nextG = null; o.thru = false; o.state = 'run'; return } }
@@ -710,27 +710,27 @@ if (!COACH) { instr(PT === 'par' ? SAYT.parkPar : SAYT.parkPerp); return }
       for (const o of mirrors) o.m.visible = o.fr.visible = false; R.setRenderTarget(m.rt); R.render(S, m.cam); for (const o of mirrors) o.m.visible = o.fr.visible = true }
     R.setRenderTarget(null); R.render(S, cam);
     const rv = ego.gear < 0 && !park.demo; $('rcam').hidden = !rv; $('pdone').hidden = !park.zone || st.done || !!park.demo || (COACH && !(PK.cur().id === 'end' && Math.abs(ego.v) < .3 && measure(PT, pose(), PS).lvl >= 0)); if (PK) parkHud(); $('hud').classList.toggle('pk', park.zone);
-    if (rv) { rcamC.position.set(0, 1.05, 2.15).applyMatrix4(cab.matrixWorld); rcamC.rotation.set(-28 * DEG, -ego.hd + Math.PI, 0, 'YXZ'); R.setRenderTarget(rcamT); R.render(S, rcamC); R.setRenderTarget(null);
-      const b = $('rcam').getBoundingClientRect(), c = R.domElement.getBoundingClientRect(), Wd = c.width, Hd = c.height; ocam.right = Wd; ocam.top = Hd; ocam.updateProjectionMatrix(); rq.scale.set(b.width, b.height, 1); rq.position.set(b.left - c.left + b.width / 2, Hd - (b.top - c.top + b.height / 2), 0);
+    if (!rv) rcBox = null; if (rv) { rcamC.position.set(0, 1.05, 2.15).applyMatrix4(cab.matrixWorld); rcamC.rotation.set(-28 * DEG, -ego.hd + Math.PI, 0, 'YXZ'); R.setRenderTarget(rcamT); R.render(S, rcamC); R.setRenderTarget(null);
+      const [b, c] = rcBox ||= [$('rcam').getBoundingClientRect(), R.domElement.getBoundingClientRect()], Wd = c.width, Hd = c.height; ocam.right = Wd; ocam.top = Hd; ocam.updateProjectionMatrix(); rq.scale.set(b.width, b.height, 1); rq.position.set(b.left - c.left + b.width / 2, Hd - (b.top - c.top + b.height / 2), 0);
       R.autoClear = false; R.clearDepth(); R.render(hud, ocam); R.autoClear = true }
-    $('kmh').textContent = Math.round(Math.abs(ego.v) * 3.6); const G = segs[ego.ci]; $('lim').textContent = limitAt(G); $('street').textContent = G.edge.name;
+    txt('kmh', String(Math.round(Math.abs(ego.v) * 3.6))); const G = segs[ego.ci]; txt('lim', String(limitAt(G))); txt('street', G.edge.name);
     // שלט הנתיבים של הצומת מוצג גם על המסך, כי השלט שבצד הדרך קטן מדי בטלפון. זה אותו מידע, בלי לומר באיזה נתיב לבחור
     { const key = G.mv && G.pk != null && ego.s > G.pk - 40 && ego.s < G.line ? G.mv.map(x => x.join('')).join('|') : ''; if (key !== st.laneKey) { st.laneKey = key; const el = $('lanes'); el.hidden = !key;
         if (key) { const AR = { L: '↰', S: '↑', R: '↱' }, NM = { L: 'שמאלה', S: 'ישר', R: 'ימינה' }; el.replaceChildren(...G.mv.map(set => { const b = document.createElement('b'); b.textContent = set.map(k => AR[k]).join(''); return b })); el.setAttribute('aria-label', 'שלט נתיבים. נתיב שמאלי: ' + G.mv[0].map(k => NM[k]).join(' או ') + '. נתיב ימני: ' + G.mv[1].map(k => NM[k]).join(' או ')) } } }
     const bl = st.t % .8 < .4; $('sigL').classList.toggle('on', inp.sig === -1 && bl); $('sigR').classList.toggle('on', inp.sig === 1 && bl); $('sigL').classList.toggle('act', inp.sig === -1); $('sigR').classList.toggle('act', inp.sig === 1); if (st.sigA !== inp.sig) { st.sigA = inp.sig; $('sigL').setAttribute('aria-pressed', inp.sig < 0); $('sigR').setAttribute('aria-pressed', inp.sig > 0) }
   }
-  let prev = performance.now();
+  let prev = performance.now(), redraw = true, rcBox = null; // בהפסקה לא מציירים שוב ושוב את אותה תמונה: חוסך סוללה וחום
   // איכות מסתגלת: אם הפריימים איטיים מורידים רזולוציה ואת קצב המראות, עד שהנסיעה חלקה
   const q = { pr: Math.min(devicePixelRatio || 1, 1.5), mir: 1, ft: 16, n: 0 };
   function tune(ms) { q.ft += (Math.min(ms, 100) - q.ft) * .06; if (++q.n < 75) return; q.n = 0; if (q.ft < 21) return; if (q.mir < 2) q.mir = 2; else if (q.pr > .8) { q.pr = Math.max(.8, q.pr - .2); R.setPixelRatio(q.pr); fit() } else if (q.mir < 4) q.mir = 4; q.ft = 16 }
-  function loop(now) { if (disposed) return; const raw = now - prev, dt = Math.min(.05, raw / 1000); prev = now; if (st.run && !st.done) { st.t += dt; step(dt); if (!cfg.bot) tune(raw) } render(); raf = requestAnimationFrame(loop) }
-  function fit() { const el = $('simRoot'), w = el.clientWidth, h = el.clientHeight; if (!w || !h) return; R.setSize(w, h, false); R.domElement.style.width = w + 'px'; R.domElement.style.height = h + 'px'; cam.aspect = w / h; cam.updateProjectionMatrix() }
+  function loop(now) { if (disposed) return; const raw = now - prev, dt = Math.min(.05, raw / 1000); prev = now; if (st.run && !st.done) { st.t += dt; step(dt); if (!cfg.bot) tune(raw) } else if (!cfg.bot && !redraw) { raf = requestAnimationFrame(loop); return } redraw = false; render(); raf = requestAnimationFrame(loop) }
+  function fit() { const el = $('simRoot'), w = el.clientWidth, h = el.clientHeight; if (!w || !h) return; R.setSize(w, h, false); R.domElement.style.width = w + 'px'; R.domElement.style.height = h + 'px'; cam.aspect = w / h; cam.updateProjectionMatrix(); redraw = true; rcBox = null }
   ['resize', 'orientationchange'].forEach(t => on(window, t, () => { if (t === 'orientationchange') gy0 = null; fit(); setTimeout(fit, 300); setTimeout(fit, 900) })); if (window.visualViewport) on(visualViewport, 'resize', fit);
   $('gD').classList.add('on'); $('gR').classList.remove('on'); $('instr').textContent = 'מוכן?'; $('exWho').textContent = COACH ? 'המורה אומר' : 'הבוחן אומר'; parkHudOff(); $('err').classList.remove('on'); fit(); render();
   raf = requestAnimationFrame(loop);
   const api = {
     start() { st.run = true; st.started = true; if (cfg.rain && cfg.voice) setTimeout(() => { if (!disposed) V.rain(1) }, 300); $('belt').hidden = st.belt; prev = performance.now(); fit(); V.unlock(); if (cfg.voice && cfg.intro) { V.speak(cfg.intro, 'c'); st.introT = Math.min(14, 1 + cfg.intro.length * .075) } },
-    pause(b) { if (st.done || !st.started) return; st.run = !b; if (b) { inp.gas = 0; inp.brake = 0; V.stop(); V.siren(0) } else prev = performance.now() },
+    pause(b) { if (st.done || !st.started) return; st.run = !b; if (b) { inp.gas = inp.brake = inp.stL = inp.stR = 0; for (const k in keys) keys[k] = 0; for (const id of ['gas', 'brake', 'stL', 'stR']) $(id).classList.remove('on'); V.stop(); V.siren(0); V.rain(0) } else { prev = performance.now(); if (cfg.rain && cfg.voice) V.rain(1) } },
     setAssist(v) { assist = v },
     // אחרי אישור חיישן התנועה באייפון נרשמים אליו שוב, כי הרישום שלפני האישור לא תמיד מקבל נתונים
     gyroOn() { if (disposed || cfg.gyro === false) return; window.removeEventListener('deviceorientation', onOri); on(window, 'deviceorientation', onOri) },

@@ -24,7 +24,6 @@ svg text{font-family:Rubik,system-ui,sans-serif}
 .sheet{--pb:calc(22px + var(--sb))}
 .stick{position:sticky;bottom:calc(-1*var(--pb));z-index:1;background:#fff;padding:10px 0 var(--pb);margin-bottom:calc(-1*var(--pb));box-shadow:0 -14px 14px -6px #fff}
 .sheet.tall{max-height:none}
-.grab{align-self:center;width:44px;height:5px;border-radius:3px;background:#D5CFBF;flex:none;margin-bottom:14px}
 .row{display:flex;align-items:baseline}.row.between{justify-content:space-between}.row.gap{gap:10px}.row.end{align-items:flex-end}.row.mid{align-items:center;gap:18px}
 .grow{flex:1}.sheet>.flex1,.flex1{flex:1 0 10px}
 .kick{font-size:13px;font-weight:700;color:var(--mute)}.kick.ink{color:var(--ink)}.kick.yel{color:var(--yel)}
@@ -120,7 +119,8 @@ h1:focus{outline:none}.page.scr:focus-visible,#howto ol:focus-visible{outline:3p
 .weak li span{flex:1}.weak li small{font-size:13px;font-weight:500;color:var(--mute)}
 /* דפים */
 .screen.paper{background:var(--paper)}
-.page{position:absolute;inset:0;padding:calc(76px + var(--st)) calc(24px + var(--sr)) calc(28px + var(--sb)) calc(24px + var(--sl));max-width:640px;margin:0 auto;display:flex;flex-direction:column;align-items:stretch}
+/* הדף מתחיל מתחת לכפתור החזרה, כדי שהכפתור לא ישב על השורות כשגוללים */
+.page{position:absolute;inset:calc(66px + var(--st)) 0 0;padding:10px calc(24px + var(--sr)) calc(28px + var(--sb)) calc(24px + var(--sl));max-width:640px;margin:0 auto;display:flex;flex-direction:column;align-items:stretch}
 .page>*{flex:none}
 .page::after{content:"";flex:none;height:40px;position:sticky;bottom:calc(-28px - var(--sb));margin-top:-12px;background:linear-gradient(rgba(247,241,227,0),var(--paper));pointer-events:none}
 .page .lnk{align-self:flex-start}
@@ -202,7 +202,7 @@ h1:focus{outline:none}.page.scr:focus-visible,#howto ol:focus-visible{outline:3p
 #brake{left:var(--pl);height:var(--brk);background:#C2311B;color:#fff}#gas{left:calc(var(--pl) + var(--pw) + 12px);height:var(--gs);background:var(--green)}
 .ped.on{filter:brightness(.82);transform:translateY(3px)}
 #gear{position:static;direction:ltr;width:100%;height:var(--rh);flex:none;border-radius:14px;background:var(--yel);color:var(--ink);font-size:21px;gap:6px}
-#gear span{width:32px;height:34px;border-radius:9px;display:flex;align-items:center;justify-content:center;color:#5A4A00}#gear span.on{background:var(--ink);color:var(--yel)}#gear small{font-size:12px;font-weight:800;margin-left:2px}
+#gear span{width:32px;height:34px;border-radius:9px;display:flex;align-items:center;justify-content:center;color:#5A4A00}#gear span::before{content:attr(data-g)}#gear span.on{background:var(--ink);color:var(--yel)}#gear small{font-size:12px;font-weight:800;margin-left:2px}
 .st{bottom:var(--b);width:var(--sw);height:var(--sw);border-radius:50%;background:#fff}
 .st svg{width:38px;height:38px;fill:var(--ink)}.st.on{background:var(--yel)}
 #stL{right:calc(var(--pr) + var(--sw) + 10px)}#stR{right:var(--pr)}
@@ -273,7 +273,7 @@ body.bigtxt #instr{font-size:1.2em}body.bigtxt #err{font-size:1.15em}
 }
 @media (min-aspect-ratio:1/1) and (max-height:560px){
   .peek{width:130px;height:130px;left:-40px;bottom:-56px}
-  .huge.inkc{font-size:clamp(30px,10.5vh,56px)}.obTxt p{font-size:16px;line-height:1.35;margin-top:8px}.obTxt .field{margin:10px 0 4px}.obTxt .field input{height:48px}.obTxt .obNote{font-size:13px;margin-top:8px}.obTxt .obNote a{padding:12px 6px;margin:-12px 0}.obTxt .pill{min-height:52px;margin-top:14px}
+  .huge.inkc{font-size:clamp(30px,10.5vh,56px)}.obTxt p{font-size:16px;line-height:1.35;margin-top:8px}.obTxt .field{margin:10px 0 4px}.obTxt .field input{height:48px}.obTxt .obNote{font-size:13px;margin-top:14px}.obTxt .obNote a{padding:14px 6px;margin:-14px 0}.obTxt .pill{min-height:52px;margin-top:14px}
   .huge:not(.inkc){top:calc(12% + var(--st))}.oops{width:120px;height:120px}
 }
 @media (min-aspect-ratio:1/1) and (max-height:440px){.testTxt{top:calc(12px + var(--st));max-height:calc(100% - 24px - var(--st) - var(--sb))}.ttbtn{min-height:48px;margin-bottom:8px}.toggle{min-height:48px}}
@@ -285,6 +285,8 @@ body.bigtxt #instr{font-size:1.2em}body.bigtxt #err{font-size:1.15em}
   #mid,#hud:has(#rcam:not([hidden])) #mid{left:var(--pl);right:var(--pr);top:auto;min-height:0;bottom:calc(var(--up) + var(--rh) + 10px)}
   #rcam{left:var(--pl);right:auto;bottom:calc(var(--up) + var(--rh) + 10px);width:min(44vw,220px)}
 }
+@media (max-height:380px){#hud{--gs:104px}}
+@media (max-height:430px){body.bigtxt #instr{font-size:17px;line-height:1.18}body.bigtxt #err{font-size:15.5px}}
 /* טלפון קטן מאוד לרוחב */
 @media (max-width:640px) and (max-height:499px){#hud{--sw:70px;--ml:calc(var(--pl) + 2*var(--pw) + 18px);--mr:calc(var(--pr) + 2*var(--sw) + 16px)}#hud{--lw:144px}#mirs{gap:4px}}
 @media (max-width:620px) and (max-height:499px){#hud{--pw:60px;--sw:62px}}
@@ -319,3 +321,8 @@ body:has(>.modal:not([hidden])) #toast{top:calc(8px + var(--st));bottom:auto!imp
 /* הדוח בטלפון קטן לרוחב: הכותרת והכפתורים לא נדחסים */
 #reportSheet .between{flex-wrap:wrap;column-gap:12px}
 @media (min-aspect-ratio:1/1) and (max-width:760px){#reportSheet .stick{flex-direction:column;align-items:stretch;gap:2px}#reportSheet .stick .lnk{align-self:center;min-height:44px}}
+/* טלפון לרוחב: דפי הרשימות מתחילים למעלה, ליד כפתור החזרה, והחידון נכנס כולו במסך */
+.srcs{font-size:19px;font-weight:800;margin:22px 0 8px}
+@media (min-aspect-ratio:1/1) and (max-height:440px){.page{inset:0;padding-top:calc(14px + var(--st));padding-left:max(calc(24px + var(--sl)),calc(80px + var(--sl) - max(0px,50vw - 320px)))}
+  #quiz{margin:6px 0}.qimg{width:92px;height:92px;margin:4px auto 10px}.qopts button{min-height:48px}#quiz p{min-height:0;margin:8px 0}}
+body.bigtxt .nav3 button{padding:8px 2px}body.bigtxt .nav3 b{font-size:13px}
