@@ -13,15 +13,18 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+        with: { persist-credentials: false }
       - uses: actions/setup-node@v4
         with: { node-version: 24 }
       - name: Refuse simulated purchases
         run: |
-          if grep -qE "native: *'sim'" app/js/paycfg.js; then echo "paycfg.js has simulated purchases"; exit 1; fi
+          bash tools/check-store-pay.sh
       - run: npm ci
       - run: |
           export TESTI_VERSION_NAME="${GITHUB_REF_NAME#ios-store-}"
+          [[ "$TESTI_VERSION_NAME" =~ ^[0-9]+(\.[0-9]+){1,2}$ ]] || { echo "bad version in tag"; exit 1; }
           npx cap add ios && bash tools/ios-prepare.sh && npx cap sync ios
+          bash tools/check-store-pay.sh ios/App/App/public
       - name: Archive, sign and upload
         env:
           KEY_ID: ${{ secrets.ASC_KEY_ID }}

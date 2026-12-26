@@ -17,9 +17,9 @@ const saved = { onboarded: 1, seenHow: 1, voice: false, gyro: false, assist: tru
     // התקדמות אמיתית: כמה שיעורים שהושלמו, ואז דוח של נסיעה אחת
     for (const l of ['start', 'bump', 'pace', 'turnR', 'ped']) { await start(l); await run(9999); await p.waitForTimeout(2200); if (l === 'ped') await p.screenshot({ path: `${out}/report.png` }); await p.evaluate(() => __app.show('home')) }
     await p.waitForTimeout(600); await p.screenshot({ path: `${out}/home.png` });
-    for (const f of ['lessons', 'rules', 'progress', 'signs']) {
+    for (const f of ['lessons', 'rules', 'progress', 'account', 'signs']) {
       await p.goto(URL0); await p.waitForFunction(() => window.__app); await p.waitForTimeout(500);
-      await p.evaluate(f => { const B = { lessons: 'btnLessons', rules: 'btnRules0', progress: 'btnProgress' }[f]; if (B) document.getElementById(B).click(); else { __app.drawSigns(); __app.show(f) } }, f);
+      await p.evaluate(f => { const B = { lessons: 'btnLessons', rules: 'btnRules0', progress: 'btnProgress', account: 'btnAccount' }[f]; if (B) document.getElementById(B).click(); else { __app.drawSigns(); __app.show(f) } }, f);
       await p.waitForTimeout(600); await p.screenshot({ path: `${out}/${f}.png` });
     }
   }
