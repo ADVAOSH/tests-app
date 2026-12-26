@@ -7,7 +7,8 @@ export const clipId = (who, sentence) => who + '_' + hash(sentence);
 
 let ctx = null, man = null, manP = null, tok = 0, src = null, speaking = false;
 const cache = new Map();
-export function unlock() { try { if (!ctx) { const A = window.AudioContext || window.webkitAudioContext; if (A) ctx = new A() } if (ctx && ctx.state !== 'running') ctx.resume() } catch (e) { } }
+// באייפון: כמו נגן, כדי שהמורה יישמע גם כשמתג השקט דלוק
+export function unlock() { try { if (!ctx) { if (navigator.audioSession) navigator.audioSession.type = 'playback'; const A = window.AudioContext || window.webkitAudioContext; if (A) ctx = new A() } if (ctx && ctx.state !== 'running') ctx.resume() } catch (e) { } }
 export function init() { return manP || (manP = fetch('audio/manifest.json').then(r => r.ok ? r.json() : { files: [] }).then(j => { man = new Set(j.files || []) }).catch(() => { man = new Set() })) }
 function load(id) { if (!cache.has(id)) cache.set(id, fetch('audio/' + id + '.mp3').then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no))).catch(() => null)); return cache.get(id) }
 const ready = ids => man && ctx && ctx.state === 'running' && ids.length && ids.every(id => man.has(id));

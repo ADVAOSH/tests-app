@@ -1,3 +1,8 @@
 node_modules/
 android/
 ios/
+dist/
+*.p12
+*.jks
+*.p8
+*.mobileprovision

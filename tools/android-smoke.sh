@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# רץ בתוך אמולטור ב-CI: מתקין, פותח, מצלם ובודק שהנסיעה עלתה.
+set -uo pipefail
+mkdir -p shots; PKG=app.testi.drive
+adb install -r android/app/build/outputs/apk/release/app-release.apk || exit 1
+adb logcat -c
+adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null
+sleep 2; adb exec-out screencap -p > shots/1-splash.png
+sleep 8; adb exec-out screencap -p > shots/2-home.png
+for i in $(seq 1 40); do adb logcat -d | grep -q '"step":"\(done\|failed\)"' && break; sleep 5; done
+adb exec-out screencap -p > shots/3-drive.png
+adb shell dumpsys window | grep -iE 'KEEP_SCREEN_ON|mCurrentFocus' | head -3 | tee shots/window.txt
+adb shell dumpsys package $PKG | grep -E 'versionCode|targetSdk|permission' | tee shots/package.txt
+adb logcat -d > shots/logcat.txt
+grep -E 'SMOKE|FATAL|Capacitor/Console' shots/logcat.txt | tail -20
+! grep -q 'FATAL EXCEPTION' shots/logcat.txt && grep -q '"step":"done"' shots/logcat.txt
