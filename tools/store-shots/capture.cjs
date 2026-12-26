@@ -12,7 +12,7 @@ const saved = { onboarded: 1, seenHow: 1, voice: false, gyro: false, assist: tru
   await p.goto(URL0); await p.waitForFunction(() => window.__app); await p.waitForTimeout(800);
   const start = id => p.evaluate(async id => { const A = __app, l = A.LESSONS.find(x => x.id === id); await A.startDrive({ mode: 'lesson', route: A.freshRoute(l), ...A.simOpts(l) }, { lesson: l, title: l.title }); __drive.debug.st.run = false }, id);
   const run = t => p.evaluate(t => { const d = __drive.debug; let n = 0; while (!d.st.done && d.st.t < t && n++ < 24000) { d.st.t += .05; d.step(.05) } return d.st.done }, t);
-  if (land) { await start(id); for (const t of times.split(',')) { if (await run(+t)) break; await p.waitForTimeout(700); await p.screenshot({ path: `${out}/drive-${id}-${seed}-${t}.png` }) } }
+  if (land) { await start(id); for (const t of times.split(',')) { if (await run(+t)) break; /* בטלפון עם חיישן תנועה כפתורי המראות מוסתרים */ await p.evaluate(() => { document.getElementById('mirs').hidden = true }); await p.waitForTimeout(700); await p.screenshot({ path: `${out}/drive-${id}-${seed}-${t}.png` }) } }
   else {
     // התקדמות אמיתית: כמה שיעורים שהושלמו, ואז דוח של נסיעה אחת
     for (const l of ['start', 'bump', 'pace', 'turnR', 'ped']) { await start(l); await run(9999); await p.waitForTimeout(2200); if (l === 'ped') await p.screenshot({ path: `${out}/report.png` }); await p.evaluate(() => __app.show('home')) }
