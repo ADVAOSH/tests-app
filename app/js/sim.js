@@ -319,7 +319,7 @@ export function createDrive(cfg, hooks = {}) {
   const mirrors = [];
   function mirror(name, w, h, pos, cpos, yaw, fov, ry) { const rt = new T.WebGLRenderTarget(224, Math.round(224 * h / w)); const cam = new T.PerspectiveCamera(fov, w / h, .1, 200);
     rt.texture.wrapS = T.RepeatWrapping; rt.texture.repeat.x = -1; const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: rt.texture })); m.position.copy(pos); m.rotation.y = ry; cab.add(m);
-    const fr = new T.Mesh(new T.PlaneGeometry(w + .04, h + .04), M(0x111111)); fr.position.copy(pos); fr.rotation.y = ry; fr.translateZ(-.005); cab.add(fr); mirrors.push({ name, rt, cam, m, fr, pos, cpos, yaw, last: -99 }) }
+    const fr = new T.Mesh(new T.PlaneGeometry(w + .05, h + .05), new T.MeshBasicMaterial({ color: 0x111111 })); fr.position.copy(pos); fr.rotation.y = ry; fr.translateZ(-.005); cab.add(fr); mirrors.push({ name, rt, cam, m, fr, pos, cpos, yaw, last: -99 }) }
   mirror('L', .28, .18, new T.Vector3(-1.12, 1.24, -.72), new T.Vector3(-1.15, 1.2, -.7), Math.PI - .14, 38, .5);
   mirror('R', .28, .18, new T.Vector3(1.12, 1.24, -.72), new T.Vector3(1.15, 1.2, -.7), Math.PI + .14, 38, -.5);
   mirror('C', .34, .1, new T.Vector3(0, 1.6, -.74), new T.Vector3(0, 1.45, -.3), Math.PI, 42, 0);
@@ -351,11 +351,13 @@ export function createDrive(cfg, hooks = {}) {
   on(window, 'pointermove', e => { if (e.pointerId !== lId) return; inp.dragYaw = clamp(inp.dragYaw + (e.clientX - lx) * .25, -100, 100); inp.dragPitch = clamp(inp.dragPitch + (e.clientY - ly) * .15, -25, 25); lx = e.clientX; ly = e.clientY });
   on(window, 'pointerup', e => { if (e.pointerId === lId) lId = null });
   // מבט בהזזת הטלפון. הזווית נמדדת ביחס לאחיזה שבה התחילה הנסיעה (gy0), ולא ביחס לצפון, כדי שזה יעבוד בכל זווית אחיזה
-  let gy0 = null, gyAng = null, gySettle = 0, gyLast = 0, gyRest = 0, gyRY = 0, gyRP = 0;
-  const GY_GAIN = 2, GY_DEAD = 1.5;
+  let gy0 = null, gyAng = null, gySettle = 0, gyLast = 0, gyRest = 0, gyRY = 0, gyRP = 0, gyMove = -1e9, gyVal = 0;
+  // סיבוב קטן מספיק: בערך 6 מעלות למראה שמאל ו-11 לימין. SEE הוא כמה רחוק ממרכז המראה המבט עדיין נספר
+  const SEE = { L: 30, C: 24, R: 34 }, GY_GAIN = 3, GY_DEAD = 1.5;
   const gq = new T.Quaternion(), gq1 = new T.Quaternion(-Math.sqrt(.5), 0, 0, Math.sqrt(.5)), gq0 = new T.Quaternion(), gqr = new T.Quaternion(), gE = new T.Euler(), gZ = new T.Vector3(0, 0, 1), gF = new T.Vector3();
   const soft = a => Math.sign(a) * Math.max(0, Math.abs(a) - GY_DEAD); // רעד קטן של היד לא מזיז את המבט
   function onOri(e) { if (e.alpha == null || e.beta == null || e.gamma == null) return; const now = performance.now(), ang = screen.orientation?.angle ?? window.orientation ?? 0, dt = Math.min(.1, (now - gyLast) / 1000); gyLast = now;
+    const val = e.alpha + e.beta * 3 + e.gamma * 7; if (Math.abs(val - gyVal) > .02) { gyVal = val; gyMove = now }
     gE.set(e.beta * DEG, e.alpha * DEG, -e.gamma * DEG, 'YXZ'); gq.setFromEuler(gE).multiply(gq1).multiply(gq0.setFromAxisAngle(gZ, -ang * DEG));
     // לפני שהנסיעה רצה, בהפסקה ומיד אחרי סיבוב המסך, "ישר קדימה" הוא פשוט האחיזה הנוכחית
     if (!st.run || ang !== gyAng) { gyAng = ang; gySettle = now + 400 }
@@ -366,6 +368,8 @@ export function createDrive(cfg, hooks = {}) {
     if (Math.hypot(yaw - gyRY, pit - gyRP) > 4) { gyRY = yaw; gyRP = pit; gyRest = 0 } else if (ego.gear > 0 && !park.zone && ego.v > 1) gyRest += dt;
     if (Math.hypot(yaw, pit) < 4) gy0.slerp(gq, Math.min(1, dt / 6)); else if (gyRest > 5) { gy0.slerp(gq, Math.min(1, dt * 3)); gyRY = yaw; gyRP = pit } }
   if (cfg.gyro !== false) on(window, 'deviceorientation', onOri);
+  // כפתורי המראות הם גיבוי: הם מוצגים רק כשהחיישן כבוי, חסר, בלי אישור או לא זז 4 שניות (טלפון על מעמד). אז גם המבט חוזר לישר, כדי שכל לחיצה תסתכל ותחזור
+  let gyAlive = null; function gyroCheck() { const a = performance.now() - gyMove < 4000; if (a === gyAlive) return; gyAlive = a; $('mirs').hidden = a; if (!a) { gy0 = null; inp.gyroYaw = inp.gyroPitch = 0 } }
 
   // ---------- מצב הנסיעה, הבוחן והחוקים
   const st = { t: 0, run: false, errs: [], flags: {}, inLeftT: 0, overSp: 0, done: false, lastLane: 1, frame: 0, path: [[ego.x, ego.z]], dist: 0, bad: new Set(), mo: startParked ? 0 : 2, slowT: 0, hesT: 0, stillT: 0, belt: !startParked || !!cfg.bot, sig0: 0, sigT: -9, introT: 0, pend: null };
@@ -428,15 +432,16 @@ export function createDrive(cfg, hooks = {}) {
     [ego.s, ego.d] = loc(g, ego.x, ego.z);
     { const p = st.path[st.path.length - 1]; if (Math.hypot(ego.x - p[0], ego.z - p[1]) > 10) st.path.push([ego.x, ego.z]) }
     // מבט: ג'ירו, גרירה או מקלדת
-    if (glance && performance.now() > glance.until) glance = null;
+    gyroCheck(); if (glance && performance.now() > glance.until) glance = null;
     const ky = keys.KeyZ ? 43 : keys.KeyC ? -63 : keys.KeyX ? -27 : glance ? glance.y : 0, kp = keys.KeyX ? 20 : glance ? glance.p : 0;
     if (lId == null) { inp.dragYaw *= Math.pow(.15, dt); inp.dragPitch *= Math.pow(.15, dt); if (Math.abs(inp.dragYaw) < .5) inp.dragYaw = 0; if (Math.abs(inp.dragPitch) < .5) inp.dragPitch = 0 }
     const ty = ky || clamp(inp.gyroYaw - inp.dragYaw, -100, 100), tp = ky ? kp : clamp(inp.gyroPitch - inp.dragPitch, -25, 25);
     inp.lookYaw += (ty - inp.lookYaw) * Math.min(1, dt * 10); inp.lookPitch += (tp - inp.lookPitch) * Math.min(1, dt * 10);
     const fwd = new T.Vector3(0, 0, -1).applyEuler(new T.Euler((inp.lookPitch - 2) * DEG, inp.lookYaw * DEG, 0, 'YXZ'));
-    for (const m of mirrors) { const d = m.pos.clone().sub(HEAD).normalize(); m.dwell = fwd.angleTo(d) < 24 * DEG ? (m.dwell || 0) + dt : 0; const seen = m.dwell > .12; if (seen) m.last = st.t;
-      // כפתור המראה נדלק גם כשהמבט הגיע אליה בהזזת הטלפון, כדי שהנהג יידע שזה נספר
-      if (seen !== !!m.seen) { m.seen = seen; if (seen && !glance && inp.gyroYaw) buzz(15) } const b = $('mir' + m.name); if (b) b.classList.toggle('on', seen || !!glance && glance.id === b.id) }
+    for (const m of mirrors) { const d = m.pos.clone().sub(HEAD).normalize(); m.dwell = fwd.angleTo(d) < SEE[m.name] * DEG ? (m.dwell || 0) + dt : 0; const seen = m.dwell > .12; if (seen) m.last = st.t;
+      // מסגרת המראה (והכפתור, אם הוא מוצג) נדלקת בצהוב כשהמבט נספר, ומהבהבת כשהמורה מבקש להסתכל בה
+      if (seen !== !!m.seen) { m.seen = seen; if (seen && !glance && inp.gyroYaw) buzz(15) } const b = $('mir' + m.name); if (b) b.classList.toggle('on', seen || !!glance && glance.id === b.id);
+      m.fr.material.color.setHex(seen || hintEl && hintEl === b && st.t % .8 < .4 ? 0xFFC917 : 0x111111) }
     if (inp.lookYaw > 75) mirrors[0].last = st.t; if (inp.lookYaw < -85) mirrors[1].last = st.t;
     // מעבר בין מקטעים בצומת
     if (g.jt && (ego.s > g.len - g.jw - 2 || g.inRing)) { const n = segs[ego.ci + 1], [s2, d2] = loc(n, ego.x, ego.z);
@@ -729,7 +734,7 @@ if (!COACH) { instr(PT === 'par' ? SAYT.parkPar : SAYT.parkPerp); return }
   $('gD').classList.add('on'); $('gR').classList.remove('on'); $('instr').textContent = 'מוכן?'; $('exWho').textContent = COACH ? 'המורה אומר' : 'הבוחן אומר'; parkHudOff(); $('err').classList.remove('on'); fit(); render();
   raf = requestAnimationFrame(loop);
   const api = {
-    start() { st.run = true; st.started = true; if (cfg.rain && cfg.voice) setTimeout(() => { if (!disposed) V.rain(1) }, 300); $('belt').hidden = st.belt; prev = performance.now(); fit(); V.unlock(); if (cfg.voice && cfg.intro) { V.speak(cfg.intro, 'c'); st.introT = Math.min(14, 1 + cfg.intro.length * .075) } },
+    start() { gyroCheck(); st.run = true; st.started = true; if (cfg.rain && cfg.voice) setTimeout(() => { if (!disposed) V.rain(1) }, 300); $('belt').hidden = st.belt; prev = performance.now(); fit(); V.unlock(); if (cfg.voice && cfg.intro) { V.speak(cfg.intro, 'c'); st.introT = Math.min(14, 1 + cfg.intro.length * .075) } },
     pause(b) { if (st.done || !st.started) return; st.run = !b; if (b) { inp.gas = inp.brake = inp.stL = inp.stR = 0; for (const k in keys) keys[k] = 0; for (const id of ['gas', 'brake', 'stL', 'stR']) $(id).classList.remove('on'); V.stop(); V.siren(0); V.rain(0) } else { prev = performance.now(); if (cfg.rain && cfg.voice) V.rain(1) } },
     setAssist(v) { assist = v },
     // אחרי אישור חיישן התנועה באייפון נרשמים אליו שוב, כי הרישום שלפני האישור לא תמיד מקבל נתונים
