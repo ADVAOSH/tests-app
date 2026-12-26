@@ -340,9 +340,18 @@ export function createDrive(cfg, hooks = {}) {
   box(1.9, .3, .7, 0x1a1b1e, 0, .74, -1.0, cab); box(1.9, .06, 1, 0x1a1b1e, 0, 1.9, -.5, cab);
   for (const px of [-.95, .95]) { const p = box(.08, .9, .08, 0x1a1b1e, px, 1.42, -1, cab); p.rotation.x = -.5 }
   box(.06, .45, 1.6, 0x26272b, -.98, .85, .1, cab); box(.06, .45, 1.6, 0x26272b, .98, .85, .1, cab); box(1.8, .1, 1.6, COL.green, 0, .68, -2.1, cab);
-  const wheel = new T.Mesh(new T.TorusGeometry(.17, .022, 8, 24), M(0x0d0e10)); wheel.position.set(-.4, .98, -.62); wheel.rotation.x = -.35; cab.add(wheel); const spoke = box(.3, .03, .02, 0x0d0e10, 0, 0, 0, wheel);
+  const wheel = new T.Mesh(new T.TorusGeometry(.17, .022, 8, 24), M(0x0d0e10)); wheel.position.set(-.4, .98, -.62); wheel.rotation.x = -.35; cab.add(wheel); box(.31, .035, .02, 0x23262d, 0, 0, 0, wheel); box(.035, .16, .02, 0x23262d, 0, -.08, 0, wheel); box(.09, .07, .03, 0x23262d, 0, 0, .005, wheel); { const m = new T.Mesh(new T.TorusGeometry(.17, .0235, 8, 6, .22), M(COL.yel)); m.rotation.z = Math.PI / 2 - .11; wheel.add(m) } // סימון צהוב למעלה, כדי שרואים לאן ההגה מסובב
   // היד של המורה (או הבוחן) שמגיעה מהמושב הימני אל ההגה
-  const hand = new T.Group(); { const sl = box(.5, .085, .085, 0x2f5f9a, .36, .03, .1, hand); sl.rotation.y = -.35; box(.13, .07, .1, 0xc98f68, .07, .02, 0, hand); for (let i = 0; i < 4; i++) box(.075, .022, .02, 0xc98f68, -.02, .045, -.036 + i * .024, hand); hand.position.set(-.27, 1.09, -.6); hand.visible = false; cab.add(hand) }
+  // היד מתחילה מחוץ לתמונה, נסגרת על צד ימין של ההגה ונשארת צמודה אליו כשהוא מסתובב. הזרוע נמתחת בין היד לכתף
+  const hand = new T.Group(), fist = new T.Group(), arm = new T.Group(), SKIN = 0xc98f68; hand.visible = false; cab.add(hand); hand.add(fist, arm);
+  { const cap = (r, l, c, x, y, z, rz, rx, p) => { const m = new T.Mesh(new T.CapsuleGeometry(r, l, 4, 10), M(c)); m.position.set(x, y, z); m.rotation.set(rx, 0, rz); p.add(m); return m };
+    const palm = new T.Mesh(new T.SphereGeometry(.05, 14, 10), M(SKIN)); palm.scale.set(1.05, 1.1, .62); palm.position.set(.05, 0, .022); fist.add(palm);
+    for (let i = 0; i < 4; i++) cap(.0125, .046, SKIN, -.006, .036 - i * .025, .02, Math.PI / 2 + .1 * (1.5 - i), 0, fist); cap(.0135, .04, SKIN, .012, .05, .034, .75, 0, fist);
+    cap(.034, .2, SKIN, 0, .12, 0, 0, 0, arm); cap(.056, .62, COACH ? 0x2f5f9a : 0x5a6170, 0, .55, 0, 0, 0, arm); cap(.06, .012, COACH ? 0x254d7e : 0x474d5a, 0, .235, 0, 0, 0, arm) }
+  const UP = new T.Vector3(0, 1, 0), hA = new T.Vector3(), hB = new T.Vector3(.72, 1.2, .12), hR = new T.Vector3(.5, 1.02, -.3), hD = new T.Vector3(), hE = new T.Euler();
+  function drawHand() { const k = st.hk || 0; hand.visible = k > .01; if (!hand.visible) return; const e = k * k * (3 - 2 * k), a = (st.hd > 0 ? 1.6 : 1) + wheel.rotation.z; // תופסים ליד ראש ההגה, כדי שהמשיכה לצד תיראה ולא תרד מאחורי הכפתורים
+    hA.set(.17 * Math.cos(a), .17 * Math.sin(a), .012).applyEuler(hE.set(-.35, 0, 0)).add(wheel.position); hA.lerpVectors(hR, hA, e); hA.y += .07 * Math.sin(Math.PI * e); fist.position.copy(hA); fist.rotation.set(-.35, 0, (a - .35) * e);
+    hD.copy(hB).sub(hA).normalize(); arm.position.copy(hA).addScaledVector(hD, .035); arm.quaternion.setFromUnitVectors(UP, hD) }
   if (rain) for (const x of [-.62, .12]) { const w = new T.Group(); w.position.set(x, .93, -1.02); box(.02, .62, .02, 0x0d0e10, 0, .31, 0, w); cab.add(w); wipers.push(w) }
   const mirrors = [];
   function mirror(name, w, h, pos, cpos, yaw, fov, ry) { const rt = new T.WebGLRenderTarget(224, Math.round(224 * h / w)); const cam = new T.PerspectiveCamera(fov, w / h, .1, 200);
@@ -441,9 +450,9 @@ export function createDrive(cfg, hooks = {}) {
   function stepIn(m, id) { if (!m || park.zone) return null; let to = 0, tgt = null, soft = false;
     if (m === 'w') { const G = segs[ego.ci], Ls = lanesAt(G, ego.s + 6); tgt = id === 'us' && Ls.length > 1 ? (ego.d > 2.85 ? 1.45 : 4.3) : id === 'bl' ? 1.45 : nearest(Ls, Math.max(ego.d, .5)); if (!laneFree(tgt)) { m = 'b'; tgt = null } }
     if (id === 'sp') { to = limitAt(segs[ego.ci]) / 3.6; soft = true } if (id === 'cy') to = 3.5;
-    ivOff(); st.iv = { m, to, soft, t: 0 }; if (m === 'w') { st.tgt = tgt; st.ref = null; st.opp = false; st.offW = st.off = 0; hand.visible = true } else if (st.opp && ego.d > .5) { st.tgt = null; st.ref = null; st.opp = false }
+    ivOff(); st.iv = { m, to, soft, t: 0 }; if (m === 'w') { st.tgt = tgt; st.ref = null; st.opp = false; st.offW = st.off = 0; st.iv.dir = st.hd = tgt > ego.d ? 1 : -1 } else if (st.opp && ego.d > .5) { st.tgt = null; st.ref = null; st.opp = false }
     const el = $(m === 'b' ? 'brake' : tgt > ego.d ? 'stR' : 'stL'); el.classList.add('iv'); el.dataset.who = COACH ? 'המורה' : 'הבוחן'; st.iv.el = el; if (cfg.voice) V.stepIn(m); return m }
-  function ivOff() { const v = st.iv; if (!v) return; st.iv = null; v.el.classList.remove('iv'); hand.visible = false }
+  function ivOff() { const v = st.iv; if (!v) return; st.iv = null; v.el.classList.remove('iv') }
   function ivEnd(v) { if (v.m === 'w' ? v.t > .8 && st.tgt == null || v.t > 4.5 : v.to ? ego.v <= v.to + .1 : ego.v < .05 && v.t > 1.8) ivOff() }
   // האם גם בלימת חירום ברגע זה בקושי תספיק כדי להגיע לנקודה (dist מטר) במהירות vmax, והבלימה של הנהג עצמו לא תספיק
   function late(dist, brk, vmax = 0) { const v = ego.v, e = v * v - vmax * vmax; return v > vmax + .3 && e / (2 * HB) + .1 * v >= dist && !(brk && e / (2 * BR) <= dist) }
@@ -513,6 +522,8 @@ export function createDrive(cfg, hooks = {}) {
     else if (ego.gear > 0) ego.v = clamp(ego.v + (gas * 2.4 - bf - .3 - .003 * ego.v * ego.v) * dt, 0, g.limit > 50 ? 25 : Math.max(19, ego.v - 2 * dt)); else ego.v = clamp(ego.v - gas * 1.6 * dt + (brk * BR + .3) * dt, -2.8, 0);
     ego.hd += ego.v / 2.6 * Math.tan(ego.steer) * dt;
     const da = angDiff(ego.hd, g.hd); st.al = Math.abs(sIn) < .05 && !st.ref && !inBox && !park.man ? Math.min(1, (st.al || 0) + dt * 1.5) : 0; if (st.al && Math.abs(da) < .6 && ego.v > 0) ego.hd -= da * (1 - Math.exp(-1.6 * st.al * dt));
+    // היד נכנסת מהר ויוצאת לאט יותר. ההגה מסתובב לצד הנתיב וחוזר, יותר ממה שהגלגלים זזים, כדי שיראו את זה
+    { const w = iv && iv.m === 'w', u = w && st.ref ? st.ref.u : 1; st.hk = clamp((st.hk || 0) + (w ? dt / .22 : -dt / .4), 0, 1); const to = w && u < 1 ? iv.dir * (u < .5 ? .7 : .35) * Math.sin(2 * Math.PI * u) * st.hk : 0; st.wv = (st.wv || 0) + (to - (st.wv || 0)) * Math.min(1, dt * 12) }
     if (iv) ivEnd(iv);
     const px0 = ego.x, pz0 = ego.z, ph0 = ego.hd - ego.v / 2.6 * Math.tan(ego.steer) * dt; ego.x += Math.sin(ego.hd) * ego.v * dt; ego.z -= Math.cos(ego.hd) * ego.v * dt; if (park.man) { const w = 1.3 * (ego.hd - ph0); ego.x += Math.cos(ego.hd) * w; ego.z += Math.sin(ego.hd) * w } // בחניה הרכב מסתובב סביב הסרן האחורי, ולכן האף נפתח החוצה
     st.dist += Math.abs(ego.v) * dt;
@@ -546,7 +557,7 @@ export function createDrive(cfg, hooks = {}) {
     // פס האטה: כל סרן עולה ויורד בנפרד, והמתלים ממשיכים להתנדנד רגע אחרי. מהר יותר = חבטה חזקה יותר
     { const Gb = segs[ego.ci], hAt = q => { let h = 0; for (const f of Gb.feats) if (f.t === 'bump') { const u = Math.abs(q - f.s) / .95; if (u < 1) h = Math.max(h, .13 * Math.cos(u * Math.PI / 2) ** 2) } return h };
       const hf = hAt(ego.s + 1.35), hr = hAt(ego.s - 1.35), kick = 1 + Math.min(.8, Math.abs(ego.v) / 12);
-      sus.vy += (((hf + hr) * .36 * kick - sus.y) * 150 - sus.vy * 9) * dt; sus.y += sus.vy * dt; sus.vp += (((hf - hr) / 2.7 * .62 * kick - (iv && iv.m === 'b' && !iv.soft && ego.v > .3 && !calm ? .028 : 0) - sus.p) * 150 - sus.vp * 9) * dt; sus.p += sus.vp * dt;
+      sus.vy += (((hf + hr) * .36 * kick - sus.y) * 150 - sus.vy * 9) * dt; sus.y += sus.vy * dt; sus.vp += (((hf - hr) / 2.7 * .62 * kick - (iv && iv.m === 'b' && !iv.soft && ego.v > .3 && !calm ? .05 : 0) - sus.p) * 150 - sus.vp * 9) * dt; sus.p += sus.vp * dt;
       for (const f of Gb.feats) if (f.t === 'bump') for (const ax of [1.35, -1.35]) { const k = f.s + ':' + ax, was = sus.hit[k], now = ego.s + ax > f.s; if (was === false && now && ego.v > .5) { if (cfg.voice) V.thump(ego.v / 9); try { navigator.vibrate && navigator.vibrate(ego.v > 7 ? 70 : 35) } catch (e) { } } sus.hit[k] = now } }
     const G = segs[ego.ci], box_ = G.jt && (ego.s > G.len - G.jw - 1 || G.inRing), inStart = ego.ci > 0 && ego.s < G.j0 + 20, front = ego.s + 2.1, kmh = Math.abs(ego.v) * 3.6, lim = limitAt(G);
     // ---- חוקים כלליים: חגורה, איתות, מראות, רוורס, עקיפה בצומת, מהירות לפני צומת
@@ -809,7 +820,7 @@ if (!COACH) { instr(PT === 'par' ? SAYT.parkPar : SAYT.parkPerp); return }
     if (rain) { rain.position.set(ego.x, 5 - (st.t * 13) % 10 - 5, ego.z); rain.rotation.set(-Math.min(.6, ego.v / 26), -ego.hd, 0, 'YXZ'); const a = (1 - Math.cos(st.t * 4.2)) / 2 * 1.5 - .1; wipers.forEach(w => { w.rotation.z = 1.35 - a * 1.6 }) }
     if (sunG) { const h = sunG.userData.h; sunG.position.set(ego.x + Math.sin(h) * 260, 34, ego.z - Math.cos(h) * 260) }
     for (const a of ambs) if (a.on) a.bl.forEach((q, k) => { q.visible = (st.t * 5 + k) % 2 < 1 });
-    cab.position.set(ego.x, sus.y, ego.z); cab.rotation.y = -ego.hd; cab.rotation.x = sus.p; cab.updateMatrixWorld(true); wheel.rotation.z = -ego.steer * 4; spoke.rotation.z = 0;
+    cab.position.set(ego.x, sus.y, ego.z); cab.rotation.y = -ego.hd; cab.rotation.x = sus.p; cab.updateMatrixWorld(true); wheel.rotation.z = -ego.steer * 4 - (st.wv || 0); drawHand();
     cam.position.copy(HEAD).applyMatrix4(cab.matrixWorld); cam.rotation.set((-2 + inp.lookPitch) * DEG + sus.p * Math.cos(inp.lookYaw * DEG), -ego.hd + inp.lookYaw * DEG, 0, 'YXZ');
     if (cfg.bot && window.__top) { cam.position.set(ego.x + Math.sin(ego.hd) * (window.__topF ?? 15), window.__top, ego.z - Math.cos(ego.hd) * (window.__topF ?? 15) + .01); cam.rotation.set(-Math.PI / 2, -ego.hd, 0, 'YXZ') }
     if (PK) PK.draw(st.t, COACH && park.zone, calm);
