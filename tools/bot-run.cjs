@@ -14,7 +14,7 @@ const mode = process.argv[2] || 'lessons', ids = process.argv.slice(3), N = +(pr
   for (const id of todo) for (let k = 0; k < N; k++) {
     const r = await p.evaluate(async ([mode, id]) => {
       const A = window.__app; let cfg, ctx;
-      if (mode === 'lessons') { const l = A.LESSONS.find(x => x.id === id); const route = A.freshRoute(l); cfg = { mode: 'lesson', route, park: l.park || 'none', events: l.events, quiet: l.quiet, arrows: l.arrows, bus: l.bus, merge: l.merge, noov: l.noov }; ctx = { lesson: l, title: l.title } }
+      if (mode === 'lessons') { const l = A.LESSONS.find(x => x.id === id); const route = A.freshRoute(l); cfg = { mode: 'lesson', route, ...A.simOpts(l) }; ctx = { lesson: l, title: l.title } }
       else { A.store.d.ttype = id; const t = A.testCfg(); cfg = t.cfg; ctx = { title: t.title } }
       const t0 = performance.now(); await A.startDrive(cfg, ctx); const build = performance.now() - t0;
       const D = window.__drive, d = D.debug, st = d.st; let n = 0; st.run = false; const info = d.info();

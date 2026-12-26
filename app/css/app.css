@@ -281,6 +281,19 @@ body.bigtxt #instr{font-size:1.2em}body.bigtxt #err{font-size:1.15em}
   .st{width:68px;height:68px}#stL{right:calc(var(--pr) + 84px)}.sig{bottom:calc(max(8px,var(--sb)) + 76px);height:44px}#mirs{bottom:calc(max(8px,var(--sb)) + 128px)}.mir{height:44px}
 }
 @media (max-height:700px) and (orientation:portrait){body.bigtxt .statement{font-size:28px}body.bigtxt .testTxt p{font-size:14px;margin:6px 0 4px}body.bigtxt .toggle{margin:4px 0}body.bigtxt .ignite{transform:scale(.72);bottom:calc(14px + var(--sb))}}
+
+/* פרקי שיעורים, תמרורים ומטרת השיעור */
+.units{list-style:none;margin:14px 0 18px;padding:0}.unit h2{font-size:20px;font-weight:800;margin:22px 0 2px}.unit>small{font-size:13.5px;font-weight:500;color:var(--mute)}.unit .lessons{margin:10px 0 0}
+button.rowb{width:100%;margin-top:14px}
+.why{margin:8px 0 0;font-size:15.5px;font-weight:500;line-height:1.4;color:var(--mute)}
+.lsigns{list-style:none;display:flex;flex-wrap:wrap;gap:8px 16px;margin:12px 0 0;padding:0}.lsigns li{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:700;line-height:1.2}.lsigns img{width:40px;height:40px;flex:none}
+.signs{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}.signs li{display:flex;align-items:center;gap:14px;background:#fff;border-radius:20px;padding:12px 14px}.signs img{width:62px;height:62px;flex:none}.signs b{display:block;font-size:16.5px;font-weight:800;line-height:1.25}.signs span{font-size:14.5px;font-weight:500;line-height:1.4;color:var(--mute)}
+#signBook h2{font-size:19px;font-weight:800;margin:22px 0 0}
+#btnQuiz{margin-top:12px}
+#quiz{margin:16px 0;text-align:center}#quiz small{font-size:14px;font-weight:700;color:var(--mute)}#quiz p{font-size:16px;font-weight:600;line-height:1.4;min-height:44px;margin:12px 0}
+.qimg{display:block;width:132px;height:132px;margin:10px auto 16px}.qopts{display:grid;grid-template-columns:1fr 1fr;gap:10px}.qopts button{min-height:58px;padding:8px 12px;border-radius:18px;background:#fff;font-size:15.5px;font-weight:700;line-height:1.25;color:var(--ink)}.qopts .ok{background:#D7F0DF;color:#0F5A2B}.qopts .no{background:#FBDDD8;color:#8E1F12}
+.goal{margin:12px 0 0;padding:12px 16px;border-radius:18px;font-size:16px;font-weight:700;line-height:1.35}.goal.ok{background:#D7F0DF;color:#0F5A2B}.goal.no{background:#FFF0BF;color:var(--ink)}
+#tTypes h3{grid-column:1/-1;margin:14px 0 2px;font-size:15px;font-weight:800}
 /* ההודעה הקצרה לא יושבת על כפתורים: בנהיגה היא בין הדוושות להגה, ומעל חלון פתוח היא למעלה */
 body:has(#drive.on) #toast{max-width:max(210px,min(520px,100vw - 420px));bottom:max(14px,var(--sb));font-size:14px;padding:10px 14px;line-height:1.3}
 @media (max-width:640px) and (min-height:500px){body:has(#drive.on) #toast{max-width:none;bottom:calc(max(14px,var(--sb)) + 226px)}}
