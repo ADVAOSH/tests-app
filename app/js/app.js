@@ -172,8 +172,13 @@ function startTest() { goFull(); const t = testCfg(); startDrive(t.cfg, { title:
 // באפליקציה המותקנת (Capacitor) נועלים את המסך לרוחב בזמן נסיעה ומשחררים בסיום. בדפדפן זה נעשה דרך מסך מלא
 const nat = (plugin, method, opts) => { try { const C = window.Capacitor; if (C && C.nativePromise && (!C.isNativePlatform || C.isNativePlatform())) return C.nativePromise(plugin, method, opts || {}).catch(() => { }) } catch (e) { } return null };
 let wake = null; function keepAwake(b) { try { if (b) { if (!wake && navigator.wakeLock) navigator.wakeLock.request('screen').then(w => { wake = w; w.addEventListener('release', () => { if (wake === w) wake = null }) }).catch(() => { }) } else if (wake) { wake.release().catch(() => { }); wake = null } } catch (e) { } }
-function goFull() { keepAwake(true); if (nat('ScreenOrientation', 'lock', { orientation: 'landscape' })) return; try { const p = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); if (p && p.then) p.then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => { })).catch(() => { }) } catch (e) { }
-  try { if (store.d.gyro && typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) DeviceOrientationEvent.requestPermission().catch(() => { }) } catch (e) { } }
+function goFull() { keepAwake(true); if (nat('ScreenOrientation', 'lock', { orientation: 'landscape' })) return; try { const p = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); if (p && p.then) p.then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => { })).catch(() => { }) } catch (e) { } }
+// באייפון צריך אישור לחיישן התנועה, ומותר לבקש אותו רק מתוך לחיצה רגילה. לחיצה ארוכה על "התנעה" לא נחשבת, ולכן מבקשים בכל לחיצה במסך הטסט או בנסיעה עד שמתקבלת תשובה
+let motion = ''; function askMotion() { if (motion || !store.d.gyro || !['test', 'drive'].includes(state.screen)) return; const D = window.DeviceOrientationEvent; if (!D || !D.requestPermission) { motion = 'free'; return }
+  motion = 'asking'; const drv = state.drive, was = !!(drv && drv.running); if (was) drv.pause(true);
+  const back = () => { if (was && state.drive === drv && $('pause').hidden && $('howto').hidden) resumeDrive() };
+  D.requestPermission().then(r => { motion = r; if (r === 'granted') { if (state.drive) state.drive.gyroOn() } else toast('בלי אישור לחיישן התנועה מסתכלים במראות בכפתורים או בגרירה על המסך.'); back() }).catch(() => { motion = ''; back() }) }
+document.addEventListener('click', askMotion);
 function exitFull() { keepAwake(false); if (nat('ScreenOrientation', 'unlock')) return; try { screen.orientation && screen.orientation.unlock && screen.orientation.unlock() } catch (e) { } try { if (document.fullscreenElement) document.exitFullscreen().catch(() => { }) } catch (e) { } }
 const portraitMq = matchMedia('(orientation:portrait) and (pointer:coarse)');
 async function startDrive(cfg, ctx) {
@@ -264,7 +269,7 @@ $('factList').innerHTML = FACTS.map(([t, x]) => `<li><b>${t}</b><span>${x}</span
 
 // ---------- הגדרות ופתיחה
 $('setDate').onchange = e => { store.d.testDate = e.target.value || null; store.save() };
-for (const [id, k] of [['setAssist', 'assist'], ['setVoice', 'voice'], ['setGyro', 'gyro']]) $(id).onchange = e => { store.d[k] = e.target.checked; store.save() };
+for (const [id, k] of [['setAssist', 'assist'], ['setVoice', 'voice'], ['setGyro', 'gyro']]) $(id).onchange = e => { store.d[k] = e.target.checked; store.save(); if (k === 'gyro') motion = '' };
 const applyBig = () => document.body.classList.toggle('bigtxt', !!store.d.big); applyBig();
 $('setBig').onchange = e => { store.d.big = e.target.checked; store.save(); applyBig() };
 // עזרה תוך כדי נסיעה: עוצר את הסימולציה ומציג שוב את "איך נוהגים"
