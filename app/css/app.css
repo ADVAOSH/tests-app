@@ -281,3 +281,7 @@ body.bigtxt #instr{font-size:1.2em}body.bigtxt #err{font-size:1.15em}
   .st{width:68px;height:68px}#stL{right:calc(var(--pr) + 84px)}.sig{bottom:calc(max(8px,var(--sb)) + 76px);height:44px}#mirs{bottom:calc(max(8px,var(--sb)) + 128px)}.mir{height:44px}
 }
 @media (max-height:700px) and (orientation:portrait){body.bigtxt .statement{font-size:28px}body.bigtxt .testTxt p{font-size:14px;margin:6px 0 4px}body.bigtxt .toggle{margin:4px 0}body.bigtxt .ignite{transform:scale(.72);bottom:calc(14px + var(--sb))}}
+/* ההודעה הקצרה לא יושבת על כפתורים: בנהיגה היא בין הדוושות להגה, ומעל חלון פתוח היא למעלה */
+body:has(#drive.on) #toast{max-width:max(210px,min(520px,100vw - 420px));bottom:max(14px,var(--sb));font-size:14px;padding:10px 14px;line-height:1.3}
+@media (max-width:640px) and (min-height:500px){body:has(#drive.on) #toast{max-width:none;bottom:calc(max(14px,var(--sb)) + 226px)}}
+body:has(>.modal:not([hidden])) #toast{top:calc(8px + var(--st));bottom:auto!important;max-width:520px!important;padding:8px 14px;font-size:14px;line-height:1.3}
