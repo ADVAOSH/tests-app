@@ -10,11 +10,13 @@ for i in 1 2 3 4; do adb exec-out screencap -p > shots/1-start-$i.png; sleep 1; 
 sleep 6; adb exec-out screencap -p > shots/2-home.png
 for i in $(seq 1 40); do adb logcat -d | grep -q '"step":"\(done\|failed\)"' && break; sleep 5; done
 adb exec-out screencap -p > shots/3-drive.png
-# כפתור החזרה של הטלפון בנסיעה: אמור לפתוח הפסקה, לא לסגור את האפליקציה
-adb shell input keyevent BACK; sleep 6; adb exec-out screencap -p > shots/4-back.png
+# כפתור החזרה של הטלפון בנסיעה פותח הפסקה, ולחיצה נוספת חוזרת לנסיעה. האפליקציה נשארת פתוחה
+said() { for _ in $(seq 1 15); do adb logcat -d | grep "\"step\":\"$1\"" >/dev/null && return 0; sleep 2; done; echo "missing step $1"; return 1; }
+adb shell input keyevent BACK; said back || BAD=1; adb exec-out screencap -p > shots/4-back.png
+adb shell input keyevent BACK; said back2 || BAD=1
 adb shell pidof $PKG >/dev/null || { echo "back closed the app"; exit 1; }
 adb shell dumpsys window | grep -iE 'KEEP_SCREEN_ON|mCurrentFocus' | head -3 | tee shots/window.txt
 adb shell dumpsys package $PKG | grep -E 'versionCode|targetSdk|permission' | tee shots/package.txt
 adb logcat -d > shots/logcat.txt
 grep -E 'SMOKE|FATAL|Capacitor/Console' shots/logcat.txt | tail -20
-! grep -q 'FATAL EXCEPTION' shots/logcat.txt && grep -q '"step":"done"' shots/logcat.txt
+! grep -q 'FATAL EXCEPTION' shots/logcat.txt && grep -q '"step":"done"' shots/logcat.txt && [ -z "${BAD:-}" ]
