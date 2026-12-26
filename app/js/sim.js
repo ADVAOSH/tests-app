@@ -313,7 +313,7 @@ export function createDrive(cfg, hooks = {}) {
   function gear() { if (Math.abs(ego.v) > .4) { flash('עצור לגמרי לפני החלפת הילוך'); return } ego.gear *= -1; if (park.zone) { park.gears++; park.revChk = false } $('gD').classList.toggle('on', ego.gear > 0); $('gR').classList.toggle('on', ego.gear < 0); $('gear').setAttribute('aria-label', 'הילוך: ' + (ego.gear > 0 ? 'קדימה' : 'רוורס') + '. לחיצה מחליפה'); buzz(12) }
   on($('gear'), 'pointerdown', e => { e.preventDefault(); gear() });
   function toggleSig(d) { inp.sig = inp.sig === d ? 0 : d; $('sigL').setAttribute('aria-pressed', inp.sig < 0); $('sigR').setAttribute('aria-pressed', inp.sig > 0); buzz(12) }
-  let glance = null; for (const [id, y, p] of [['mirL', 43, 0], ['mirC', -27, 20], ['mirR', -63, 0]]) { const el = $(id); if (el) { on(el, 'pointerdown', e => { e.preventDefault(); glance = { y, p, until: performance.now() + 1200, el }; el.classList.add('on'); buzz(8) }); on(el, 'contextmenu', e => e.preventDefault()) } }
+  let glance = null; for (const [id, y, p] of [['mirL', 43, 0], ['mirC', -27, 20], ['mirR', -63, 0]]) { const el = $(id); if (el) { el.classList.remove('on'); on(el, 'pointerdown', e => { e.preventDefault(); glance = { y, p, until: performance.now() + 1200, id }; el.classList.add('on'); buzz(8) }); on(el, 'contextmenu', e => e.preventDefault()) } }
   on($('sigL'), 'pointerdown', e => { e.preventDefault(); toggleSig(-1) }); on($('sigR'), 'pointerdown', e => { e.preventDefault(); toggleSig(1) });
   on($('rc'), 'pointerdown', e => { e.preventDefault(); gy0 = null; inp.dragYaw = inp.dragPitch = 0 });
   on($('pdone'), 'click', () => parkDone());
@@ -323,12 +323,21 @@ export function createDrive(cfg, hooks = {}) {
   on(R.domElement, 'pointerdown', e => { lId = e.pointerId; lx = e.clientX; ly = e.clientY });
   on(window, 'pointermove', e => { if (e.pointerId !== lId) return; inp.dragYaw = clamp(inp.dragYaw + (e.clientX - lx) * .25, -100, 100); inp.dragPitch = clamp(inp.dragPitch + (e.clientY - ly) * .15, -25, 25); lx = e.clientX; ly = e.clientY });
   on(window, 'pointerup', e => { if (e.pointerId === lId) lId = null });
-  let gy0 = null;
-  const gq = new T.Quaternion(), gq1 = new T.Quaternion(-Math.sqrt(.5), 0, 0, Math.sqrt(.5)), gq0 = new T.Quaternion(), gE = new T.Euler(), gZ = new T.Vector3(0, 0, 1), gF = new T.Vector3();
-  function onOri(e) { if (e.alpha == null) return; const so = (screen.orientation?.angle ?? window.orientation ?? 0) * DEG;
-    gE.set(e.beta * DEG, e.alpha * DEG, -e.gamma * DEG, 'YXZ'); gq.setFromEuler(gE).multiply(gq1).multiply(gq0.setFromAxisAngle(gZ, -so));
-    gF.set(0, 0, -1).applyQuaternion(gq); const yaw = Math.atan2(-gF.x, -gF.z) / DEG, pit = Math.asin(clamp(gF.y, -1, 1)) / DEG;
-    if (!gy0) gy0 = { yaw, pit }; let dy = yaw - gy0.yaw; dy = ((dy + 540) % 360) - 180; inp.gyroYaw = clamp(dy * 2, -100, 100); inp.gyroPitch = clamp((pit - gy0.pit) * 1.3, -25, 25) }
+  // מבט בהזזת הטלפון. הזווית נמדדת ביחס לאחיזה שבה התחילה הנסיעה (gy0), ולא ביחס לצפון, כדי שזה יעבוד בכל זווית אחיזה
+  let gy0 = null, gyAng = null, gySettle = 0, gyLast = 0, gyRest = 0, gyRY = 0, gyRP = 0;
+  const GY_GAIN = 2, GY_DEAD = 1.5;
+  const gq = new T.Quaternion(), gq1 = new T.Quaternion(-Math.sqrt(.5), 0, 0, Math.sqrt(.5)), gq0 = new T.Quaternion(), gqr = new T.Quaternion(), gE = new T.Euler(), gZ = new T.Vector3(0, 0, 1), gF = new T.Vector3();
+  const soft = a => Math.sign(a) * Math.max(0, Math.abs(a) - GY_DEAD); // רעד קטן של היד לא מזיז את המבט
+  function onOri(e) { if (e.alpha == null || e.beta == null || e.gamma == null) return; const now = performance.now(), ang = screen.orientation?.angle ?? window.orientation ?? 0, dt = Math.min(.1, (now - gyLast) / 1000); gyLast = now;
+    gE.set(e.beta * DEG, e.alpha * DEG, -e.gamma * DEG, 'YXZ'); gq.setFromEuler(gE).multiply(gq1).multiply(gq0.setFromAxisAngle(gZ, -ang * DEG));
+    // לפני שהנסיעה רצה, בהפסקה ומיד אחרי סיבוב המסך, "ישר קדימה" הוא פשוט האחיזה הנוכחית
+    if (!st.run || ang !== gyAng) { gyAng = ang; gySettle = now + 400 }
+    if (!gy0 || now < gySettle) { gy0 = (gy0 || new T.Quaternion()).copy(gq); gyRest = inp.gyroYaw = inp.gyroPitch = 0; return }
+    gF.set(0, 0, -1).applyQuaternion(gqr.copy(gy0).invert().multiply(gq)); const yaw = Math.atan2(-gF.x, -gF.z) / DEG, pit = Math.asin(clamp(gF.y, -1, 1)) / DEG;
+    inp.gyroYaw = clamp(soft(yaw) * GY_GAIN, -100, 100); inp.gyroPitch = clamp(soft(pit) * 1.3, -25, 25);
+    // סחיפה של החיישן ותזוזה בכיסא: סטייה קטנה נספגת לאט, ואחיזה חדשה שנשארת יציבה 5 שניות בנסיעה הופכת ל"ישר קדימה". ברוורס ובחניה לא, כי שם מסתכלים הרבה זמן במראה
+    if (Math.hypot(yaw - gyRY, pit - gyRP) > 4) { gyRY = yaw; gyRP = pit; gyRest = 0 } else if (ego.gear > 0 && !park.zone && ego.v > 1) gyRest += dt;
+    if (Math.hypot(yaw, pit) < 4) gy0.slerp(gq, Math.min(1, dt / 6)); else if (gyRest > 5) { gy0.slerp(gq, Math.min(1, dt * 3)); gyRY = yaw; gyRP = pit } }
   if (cfg.gyro !== false) on(window, 'deviceorientation', onOri);
 
   // ---------- מצב הנסיעה, הבוחן והחוקים
@@ -389,13 +398,15 @@ export function createDrive(cfg, hooks = {}) {
     [ego.s, ego.d] = loc(g, ego.x, ego.z);
     { const p = st.path[st.path.length - 1]; if (Math.hypot(ego.x - p[0], ego.z - p[1]) > 10) st.path.push([ego.x, ego.z]) }
     // מבט: ג'ירו, גרירה או מקלדת
-    if (glance && performance.now() > glance.until) { glance.el.classList.remove('on'); glance = null }
+    if (glance && performance.now() > glance.until) glance = null;
     const ky = keys.KeyZ ? 43 : keys.KeyC ? -63 : keys.KeyX ? -27 : glance ? glance.y : 0, kp = keys.KeyX ? 20 : glance ? glance.p : 0;
-    if (lId == null) { inp.dragYaw *= Math.pow(.15, dt); inp.dragPitch *= Math.pow(.15, dt) }
-    const ty = ky || (-inp.dragYaw) || inp.gyroYaw, tp = kp || (-inp.dragPitch) || inp.gyroPitch;
+    if (lId == null) { inp.dragYaw *= Math.pow(.15, dt); inp.dragPitch *= Math.pow(.15, dt); if (Math.abs(inp.dragYaw) < .5) inp.dragYaw = 0; if (Math.abs(inp.dragPitch) < .5) inp.dragPitch = 0 }
+    const ty = ky || clamp(inp.gyroYaw - inp.dragYaw, -100, 100), tp = ky ? kp : clamp(inp.gyroPitch - inp.dragPitch, -25, 25);
     inp.lookYaw += (ty - inp.lookYaw) * Math.min(1, dt * 10); inp.lookPitch += (tp - inp.lookPitch) * Math.min(1, dt * 10);
     const fwd = new T.Vector3(0, 0, -1).applyEuler(new T.Euler((inp.lookPitch - 2) * DEG, inp.lookYaw * DEG, 0, 'YXZ'));
-    for (const m of mirrors) { const d = m.pos.clone().sub(HEAD).normalize(); m.dwell = fwd.angleTo(d) < 24 * DEG ? (m.dwell || 0) + dt : 0; if (m.dwell > .12) m.last = st.t }
+    for (const m of mirrors) { const d = m.pos.clone().sub(HEAD).normalize(); m.dwell = fwd.angleTo(d) < 24 * DEG ? (m.dwell || 0) + dt : 0; const seen = m.dwell > .12; if (seen) m.last = st.t;
+      // כפתור המראה נדלק גם כשהמבט הגיע אליה בהזזת הטלפון, כדי שהנהג יידע שזה נספר
+      if (seen !== !!m.seen) { m.seen = seen; if (seen && !glance && inp.gyroYaw) buzz(15) } const b = $('mir' + m.name); if (b) b.classList.toggle('on', seen || !!glance && glance.id === b.id) }
     if (inp.lookYaw > 75) mirrors[0].last = st.t; if (inp.lookYaw < -85) mirrors[1].last = st.t;
     // מעבר בין מקטעים בצומת
     if (g.jt && (ego.s > g.len - g.jw - 2 || g.inRing)) { const n = segs[ego.ci + 1], [s2, d2] = loc(n, ego.x, ego.z);
@@ -645,6 +656,9 @@ export function createDrive(cfg, hooks = {}) {
     start() { st.run = true; st.started = true; $('belt').hidden = st.belt; prev = performance.now(); fit(); V.unlock(); if (cfg.voice && cfg.intro) { V.speak(cfg.intro, 'c'); st.introT = Math.min(14, 1 + cfg.intro.length * .075) } },
     pause(b) { if (st.done || !st.started) return; st.run = !b; if (b) { inp.gas = 0; inp.brake = 0; V.stop() } else prev = performance.now() },
     setAssist(v) { assist = v },
+    // אחרי אישור חיישן התנועה באייפון נרשמים אליו שוב, כי הרישום שלפני האישור לא תמיד מקבל נתונים
+    gyroOn() { if (disposed || cfg.gyro === false) return; window.removeEventListener('deviceorientation', onOri); on(window, 'deviceorientation', onOri) },
+    get running() { return st.run && !st.done },
     dispose() { if (disposed) return; disposed = true; $('belt').hidden = true; cancelAnimationFrame(raf); ac.abort(); clearTimeout(flash.tm); V.stop();
       S.traverse(o => { if (o.geometry && o.geometry !== UB) o.geometry.dispose(); const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach(x => { if (x.map) x.map.dispose(); x.dispose() }) }); UB.dispose();
       mirrors.forEach(m => m.rt.dispose()); rcamT.dispose(); R.dispose(); try { R.forceContextLoss() } catch (e) { } R.domElement.remove() },
