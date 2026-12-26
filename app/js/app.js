@@ -1,6 +1,6 @@
 // מעטפת האפליקציה: מפת הבית, שיעורים, טסט, דוח, התקדמות והגדרות.
-import { NODES, EDGES, BOUNDS, XS, YS, NC, NR, mapSvg, pin, stroke, ptsD, boundsOf, nodePt, describeRoute, genRoute, nearNodes, MAPC } from './map.js';
-import { LESSONS, TESTS, WEAK2F, RULES, CATS, FACTS, BOOK, UNITS, LEVELS, simOpts, lessonMinutes, testMinutes, lessonOpt, lessonIntro } from './content.js';
+import { NODES, EDGES, BOUNDS, XS, YS, NC, NR, mapSvg, pin, stroke, ptsD, boundsOf, nodePt, describeRoute, genRoute, nearNodes, zoneNodes, rng, MAPC } from './map.js';
+import { LESSONS, TESTS, WEAK2F, RULES, CATS, FACTS, BOOK, UNITS, LEVELS, simOpts, shake, lessonMinutes, testMinutes, lessonOpt, lessonIntro } from './content.js';
 import { SIGNS, GROUPS, signImg } from './signs.js';
 import * as V from './voice.js';
 import * as Pay from './pay.js';
@@ -171,7 +171,7 @@ function drawLesson() {
     const e = pts[pts.length - 1]; return s + pin(l.park ? 'park' : 'end', e[0], e[1], '', u * (l.park ? .62 : .8)) + puck(pts[0][0], pts[0][1], u * .9, 'look') });
 }
 $('lAssist').onchange = e => { store.d.assist = e.target.checked; store.save() };
-$('btnDrive').onclick = () => { const l = state.lesson; if (!lessonOpen(l)) return openPass('lesson'); goFull(); startDrive({ mode: 'lesson', route: state.lroute || l.route, ...simOpts(l), demo: l.teach && !(store.d.lessons[l.id] && store.d.lessons[l.id].pass), intro: lessonIntro(l) }, { lesson: l, title: l.title }) };
+$('btnDrive').onclick = () => { const l = state.lesson; if (!lessonOpen(l)) return openPass('lesson'); goFull(); startDrive({ mode: 'lesson', route: state.lroute || l.route, sky: ['', '', 'cloud', 'morn'][Math.floor(Math.random() * 4)], ...simOpts(l), demo: l.teach && !(store.d.lessons[l.id] && store.d.lessons[l.id].pass), intro: lessonIntro(l) }, { lesson: l, title: l.title }) };
 
 // ---------- טסט
 // סוג הטסט נבחר בשורת הכפתורים. "הגרלה" בוחרת סוג אקראי בכל התנעה
@@ -190,10 +190,16 @@ $('btnTTClose').onclick = closeTT;
 function openTest() { $('tAssist').checked = store.d.assist; const t = store.d.tests[store.d.tests.length - 1], b = $('tLast'); b.hidden = !(t && store.d.last && store.d.last.mode === 'test'); if (t) b.textContent = 'הטסט האחרון: ' + (t.pass ? 'עברת' : 'לא עברת'); drawTestType(); show('test') }
 $('tAssist').onchange = e => { store.d.assist = e.target.checked; store.save() };
 $('tLast').onclick = () => { if (!store.d.last) return; state.res = store.d.last.res; state.ctx = { title: store.d.last.title || 'טסט מלא', mode: 'test', when: store.d.last.when }; show('report') };
-function testCfg() { let t = ttype(); if (t.id === 'rand') { const c = TESTS.filter(x => x.id !== 'weak' && x.id !== 'long'); t = c[Math.floor(Math.random() * c.length)] }
+function testCfg() { let t = ttype(); if (t.id === 'rand') { const c = TESTS.filter(x => x.id !== 'weak' && x.id !== 'long' && x.id !== 'cross' && x.id !== 'daily'); t = c[Math.floor(Math.random() * c.length)] }
   const opt = { need: t.need, max: t.max, w: t.w };
   if (t.id === 'weak') { const top = Object.entries(store.d.weak).sort((a, b) => b[1].n - a[1].n).map(([k]) => WEAK2F[k]).filter(Boolean).slice(0, 4); if (top.length) { opt.w = { S: [.3, 3] }; for (const f of top) opt.w[f] = [5, 4] } }
-  const route = genRoute(t.n, opt), park = t.park === 'any' ? (Math.random() < .5 ? 'par' : 'perp') : t.park;
+  // כל טסט יוצא מאזור אחר בעיר, ובין כמה מסלולים אפשריים נבחר זה שהכי פחות דומה לטסטים האחרונים.
+  // הטסט היומי מוגרל מהתאריך, ולכן הוא זהה אצל כולם
+  const R = t.id === 'daily' ? rng([...today()].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7)) : Math.random, all = t.zone ? zoneNodes(t.zone) : Object.keys(NODES), old = store.d.recent || [];
+  let route = null, bs = -1e9; for (let k = 0; k < (t.id === 'daily' ? 1 : 3); k++) { let r = null; for (let q = 0; q < 6 && (!r || r.miss); q++) { const c = all[Math.floor(R() * all.length)], near = new Set(nearNodes(c, 3)); const x = genRoute(t.n, { ...opt, rand: R, tries: 160, starts: q < 4 ? all.filter(id => near.has(id)) : all }); if (x && (!r || x.miss < r.miss)) r = x }
+    if (!r) continue; const sc = -r.miss * 100 - r.filter(id => old.includes(id)).length; if (sc > bs) { bs = sc; route = r } }
+  route = route || genRoute(t.n, { ...opt, tries: 2000 }); if (t.id !== 'daily') { store.d.recent = [...route, ...old].slice(0, 60); store.save() }
+  t = shake(t, R); const park = t.park === 'any' ? (R() < .5 ? 'par' : 'perp') : t.park;
   return { cfg: { mode: 'test', route: [...route], ...simOpts(t), park }, title: t.title } }
 function startTest() { const id = ttype().id; if (!testOpen(id)) return openPass('test'); goFull(); const t = testCfg(); startDrive(t.cfg, { title: t.title, tid: id }) }
 $('btnShut').onclick = () => openPass('test');

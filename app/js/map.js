@@ -5,12 +5,14 @@
 export function rng(seed) { let a = seed >>> 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 } }
 const R0 = rng(20261220);
 const rshuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R0() * (i + 1));[a[i], a[j]] = [a[j], a[i]] } return a };
-export const NC = 19, NR = 19;
+// העיר המקורית היא רשת של 19 על 19. אסור לשנות אותה: ההתקדמות נשמרת לפי המקטעים שלה.
+// סביבה, ממזרח ומדרום, יש שכונות ויישובים שנבנים אחר כך מזרע נפרד
+const C0 = 19, N0 = 19; export const NC = 27, NR = 27;
 const b36 = i => i.toString(36);
 export const nid = (c, r) => b36(c) + b36(r);
 export const XS = [0], YS = [0];
-for (let i = 1; i < NC; i++) XS.push(XS[i - 1] + 170 + Math.floor(R0() * 8) * 10);
-for (let i = 1; i < NR; i++) YS.push(YS[i - 1] + 170 + Math.floor(R0() * 8) * 10);
+for (let i = 1; i < C0; i++) XS.push(XS[i - 1] + 170 + Math.floor(R0() * 8) * 10);
+for (let i = 1; i < N0; i++) YS.push(YS[i - 1] + 170 + Math.floor(R0() * 8) * 10);
 const VN = ['רחוב הרימון', 'רחוב הגפן', 'שדרות הדקלים', 'רחוב התאנה', 'רחוב האלון', 'רחוב החרוב', 'רחוב הברוש', 'שדרות ירושלים', 'רחוב האורן', 'רחוב הצבר', 'רחוב הלילך', 'רחוב היסמין', 'שדרות הנשיא', 'רחוב הורד', 'רחוב הסביון', 'רחוב הרקפת', 'שדרות העצמאות', 'רחוב החצב', 'רחוב הדולב'];
 const HN = ['רחוב הנרקיס', 'רחוב התמר', 'דרך הזית', 'רחוב השקד', 'רחוב האגוז', 'רחוב הכלנית', 'דרך הים', 'רחוב הצאלון', 'רחוב השיטה', 'רחוב האשל', 'דרך השלום', 'רחוב התות', 'רחוב הערבה', 'רחוב ההדס', 'רחוב האירוס', 'דרך הגליל', 'רחוב הנורית', 'רחוב הדפנה', 'רחוב הצבעוני'];
 const WV = new Set([2, 7, 12, 16]), WH = new Set([2, 6, 10, 15]);       // שדרות ודרכים ראשיות: שני נתיבים לכל כיוון
@@ -21,10 +23,10 @@ const RBNAMES = ['התמר', 'הזית', 'השקד', 'הים', 'הפרחים', '
 
 // ---------- בניית הגרף: רשת, בלוקים גדולים, מקטעים שהוסרו (צומתי T ופינות), ואז בקרת צמתים
 const has = new Set(), E0 = new Map();
-for (let c = 0; c < NC; c++) for (let r = 0; r < NR; r++) has.add(nid(c, r));
-for (let c = 0; c < NC; c++) for (let r = 0; r < NR; r++) {
-  if (r < NR - 1) E0.set('v' + nid(c, r), { id: 'v' + nid(c, r), a: nid(c, r), b: nid(c, r + 1), vert: true, idx: c, c, r });
-  if (c < NC - 1) E0.set('h' + nid(c, r), { id: 'h' + nid(c, r), a: nid(c, r), b: nid(c + 1, r), vert: false, idx: r, c, r });
+for (let c = 0; c < C0; c++) for (let r = 0; r < N0; r++) has.add(nid(c, r));
+for (let c = 0; c < C0; c++) for (let r = 0; r < N0; r++) {
+  if (r < N0 - 1) E0.set('v' + nid(c, r), { id: 'v' + nid(c, r), a: nid(c, r), b: nid(c, r + 1), vert: true, idx: c, c, r });
+  if (c < C0 - 1) E0.set('h' + nid(c, r), { id: 'h' + nid(c, r), a: nid(c, r), b: nid(c + 1, r), vert: false, idx: r, c, r });
 }
 const isWide = e => e.vert ? WV.has(e.idx) : WH.has(e.idx);
 const cr = id => [parseInt(id[0], 36), parseInt(id[1], 36)];
@@ -34,7 +36,7 @@ function okNode(id, bendOk) { const k = Object.keys(armsOf(id)); if (k.length >=
 function connected() { const ids = [...has], seen = new Set([ids[0]]), q = [ids[0]]; while (q.length) { const id = q.pop(); for (const e of Object.values(armsOf(id))) { const o = e.a === id ? e.b : e.a; if (!seen.has(o)) { seen.add(o); q.push(o) } } } return seen.size === ids.length }
 // בלוקים גדולים (פארק, אגם, קניון): צומת פנימי שנמחק ומאחד ארבעה תאים
 const BIG = [];
-{ const cand = []; for (let c = 2; c < NC - 2; c++) for (let r = 2; r < NR - 2; r++) if (!WV.has(c) && !WH.has(r)) cand.push([c, r]); rshuffle(cand);
+{ const cand = []; for (let c = 2; c < C0 - 2; c++) for (let r = 2; r < N0 - 2; r++) if (!WV.has(c) && !WH.has(r)) cand.push([c, r]); rshuffle(cand);
   const kinds = ['park', 'lake', 'shops', 'park', 'lake', 'shops', 'park', 'park', 'lake', 'shops'], names = { park: ['פארק העיר', 'פארק הנחל', 'יער הילדים', 'פארק הגבעה'], lake: ['האגם', 'בריכת החורף', 'אגם הברבורים'], shops: ['קניון טסטי', 'השוק הגדול', 'מתחם התחנה'] }, cnt = {};
   for (const [c, r] of cand) { if (BIG.length >= kinds.length) break; if (BIG.some(b => Math.max(Math.abs(b.c - c), Math.abs(b.r - r)) < 4)) continue;
     const kind = kinds[BIG.length]; cnt[kind] = (cnt[kind] || 0) + 1; const id = nid(c, r); for (const e of Object.values(armsOf(id))) E0.delete(e.id); has.delete(id); BIG.push({ c, r, kind, name: names[kind][cnt[kind] - 1] }) } }
@@ -46,7 +48,7 @@ export const NODES = {};
 export const EDGES = {};
 const SCHOOLS = new Set(); export const CELLS = {}; export const PLACES = [];
 for (const b of BIG) { for (const [dc, dr] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) CELLS[(b.c + dc) + ',' + (b.r + dr)] = b.kind; PLACES.push({ x: XS[b.c], y: YS[b.r], name: b.name, kind: b.kind, big: true }) }
-{ let np = 0, ns = 0, nsh = 0; const cells = []; for (let c = 0; c < NC - 1; c++) for (let r = 0; r < NR - 1; r++) if (!CELLS[c + ',' + r]) cells.push([c, r]); rshuffle(cells);
+{ let np = 0, ns = 0, nsh = 0; const cells = []; for (let c = 0; c < C0 - 1; c++) for (let r = 0; r < N0 - 1; r++) if (!CELLS[c + ',' + r]) cells.push([c, r]); rshuffle(cells);
   const far = (c, r, kind, d) => !Object.entries(CELLS).some(([k, v]) => { if (v !== kind) return false; const [a, b] = k.split(',').map(Number); return Math.max(Math.abs(a - c), Math.abs(b - r)) < d });
   const PN = ['גן הדקלים', 'גן השקד', 'גן הוורדים', 'גן הפסלים', 'גן המשחקים', 'גן הבנים', 'גן הזיתים', 'חורשת האורנים', 'גן הציפורים', 'גן הפרפרים', 'גן הסלעים', 'גן המעיין', 'גן התבלינים', 'חורשת האקליפטוס', 'גן האביב', 'גן הנדיב', 'גן השעשועים', 'גן הכלניות', 'גן התמרים', 'גן הרימונים', 'גן האגוזים', 'גן השלום'];
   const SN = ['בית ספר הדקל', 'בית ספר אלונים', 'בית ספר רימון', 'בית ספר הגפן', 'בית ספר ניצנים', 'בית ספר שקד', 'בית ספר יובלים', 'בית ספר אופק', 'בית ספר נופים', 'בית ספר מעיינות'];
@@ -79,10 +81,66 @@ for (const e0 of E0.values()) {
   if (vert) { A.arms.S = e; B.arms.N = e } else { A.arms.E = e; B.arms.W = e }
 }
 
-// שכונות: כל רבע של העיר נראה אחרת. נתיבי תחבורה ציבורית מוגרלים מזרע נפרד, כדי שהרחובות הקיימים לא ישתנו
-export const HOODS = { old: 'העיר העתיקה', sea: 'שכונת הטיילת', new: 'השכונה החדשה', ind: 'אזור התעשייה', mid: 'מרכז העיר' };
-export function hoodAt(x, y) { const u = x / XS[NC - 1] - .5, v = y / YS[NR - 1] - .5; return Math.hypot(u, v) < .2 ? 'mid' : v < 0 ? (u > 0 ? 'old' : 'sea') : (u > 0 ? 'new' : 'ind') }
-{ const R1 = rng(20261226); for (const e of Object.values(EDGES)) { const u = R1(); e.busl = e.wide && e.len >= 200 && u < .45 } }
+
+// ---------- הרחבת העיר: שכונות חדשות ממזרח ומדרום, וביניהן כבישים בין־עירוניים
+// GAP = עמודות ושורות של שדות. רק הדרכים הראשיות חוצות אותן, והמהירות שם 80
+const GAP = new Set([18, 22]), R2 = rng(20261227), shuffle2 = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R2() * (i + 1));[a[i], a[j]] = [a[j], a[i]] } return a };
+for (const A of [XS, YS]) for (let i = 19; i < 27; i++) A.push(A[i - 1] + (GAP.has(i - 1) ? 380 + Math.floor(R2() * 7) * 10 : 160 + Math.floor(R2() * 9) * 10));
+VN.push('רחוב הסיגלית', 'שדרות המייסדים', 'רחוב הנרקיסים', 'רחוב הזמיר', 'רחוב השקמה', 'רחוב הלבנה', 'שדרות הדרום', 'רחוב הקשת');
+HN.push('רחוב המרווה', 'שדרות המדע', 'רחוב הרותם', 'רחוב הלוטוס', 'רחוב האלה', 'רחוב הגומא', 'דרך הנגב', 'רחוב הערמון');
+for (const k of [20, 25]) { WV.add(k); WH.add(k) }
+export const HOODS = { old: 'העיר העתיקה', sea: 'שכונת הטיילת', new: 'השכונה החדשה', ind: 'אזור התעשייה', mid: 'מרכז העיר', garden: 'שכונת הגנים', port: 'הנמל', campus: 'קריית המדע', tower: 'רובע המגדלים', village: 'הכפר', south: 'עיר הדרום', road: 'בין־עירוני' };
+const inGap = (A, v) => (v > A[18] && v < A[19]) || (v > A[22] && v < A[23]);
+// לאיזו שכונה שייכת נקודה על המפה
+export function hoodAt(x, y) {
+  const tol = 1; if (x <= XS[18] + tol && y <= YS[18] + tol) { const u = x / XS[18] - .5, v = y / YS[18] - .5; return Math.hypot(u, v) < .2 ? 'mid' : v < 0 ? (u > 0 ? 'old' : 'sea') : (u > 0 ? 'new' : 'ind') }
+  if (inGap(XS, x) || inGap(YS, y)) return 'road';
+  const E = x > XS[18] + tol, F = y > YS[18] + tol, far = x >= XS[23] || y >= YS[23];
+  if (E && F) return far ? 'south' : 'tower'; if (far) return 'village';
+  return E ? (y < YS[9] + tol ? 'garden' : 'port') : (x < XS[9] + tol ? 'campus' : 'tower');
+}
+{ const isNew = (c, r) => c > 18 || r > 18, added = [], touched = new Set();
+  for (let c = 0; c < NC; c++) for (let r = 0; r < NR; r++) if (isNew(c, r)) has.add(nid(c, r));
+  for (let c = 0; c < NC; c++) for (let r = 0; r < NR; r++) {
+    if (r < NR - 1 && isNew(c, r + 1) && (!GAP.has(r) || WV.has(c))) added.push({ id: 'v' + nid(c, r), a: nid(c, r), b: nid(c, r + 1), vert: true, idx: c, c, r });
+    if (c < NC - 1 && isNew(c + 1, r) && (!GAP.has(c) || WH.has(r))) added.push({ id: 'h' + nid(c, r), a: nid(c, r), b: nid(c + 1, r), vert: false, idx: r, c, r }) }
+  for (const e of added) { E0.set(e.id, e); if (!isNew(...cr(e.a))) touched.add(e.a) }
+  const hwy = e => GAP.has(e.vert ? e.r : e.c);
+  { const list = shuffle2(added.filter(e => !isWide(e))); let left = Math.round(added.length * .17);
+    for (const e of list) { if (!left) break; E0.delete(e.id); const bend = R2() < .25; if (okNode(e.a, bend) && okNode(e.b, bend) && connected()) left--; else E0.set(e.id, e) } }
+  const PK2 = ['גן הזמיר', 'גן האורנים', 'גן הסיגליות', 'פארק המדע', 'גן הנמל', 'גן השקמים', 'פארק הדרום', 'גן הלבנה', 'גן הקשת', 'גן הערמונים', 'גן הרוח', 'גן הצדפים', 'גן התלמידים', 'גן הכוכבים', 'גן הדרור', 'גן האלה'], SC2 = ['בית ספר הזמיר', 'בית ספר שקמים', 'בית ספר המדע', 'בית ספר הדרום', 'בית ספר קשת', 'בית ספר ערמונים'];
+  const cells = []; for (let c = 0; c < NC - 1; c++) for (let r = 0; r < NR - 1; r++) if (isNew(c + 1, r + 1)) { if (GAP.has(c) || GAP.has(r)) CELLS[c + ',' + r] = 'field'; else cells.push([c, r]) }
+  let np = 0, ns = 0; const near = (c, r, kind, d) => { for (let i = -d; i <= d; i++) for (let j = -d; j <= d; j++) if (CELLS[(c + i) + ',' + (r + j)] === kind) return true; return false };
+  for (const [c, r] of shuffle2(cells)) { const x = (XS[c] + XS[c + 1]) / 2, y = (YS[r] + YS[r + 1]) / 2, w = WV.has(c) || WV.has(c + 1) || WH.has(r) || WH.has(r + 1), hd = hoodAt(x, y), key = c + ',' + r;
+    if (np < PK2.length && !near(c, r, 'park', 2)) { CELLS[key] = 'park'; PLACES.push({ x, y, name: PK2[np++], kind: 'park' }) }
+    else if (ns < SC2.length && !w && !near(c, r, 'school', 4)) { CELLS[key] = 'school'; SCHOOLS.add(key); PLACES.push({ x, y, name: SC2[ns++], kind: 'school' }) }
+    else if (hd === 'village' && R2() < .4) CELLS[key] = 'field';
+    else if (w && hd !== 'village' && !near(c, r, 'shops', 2)) CELLS[key] = 'shops' }
+  // צמתים: החדשים, וגם הצמתים בקצה העיר הישנה שקיבלו זרוע נוספת
+  let rn = 0; const RN2 = ['הזמיר', 'המדע', 'הנמל הישן', 'השקמה', 'הדרום', 'הלבנה', 'הקשת', 'האלה', 'המפרש', 'העוגן', 'הלוטוס', 'הגומא', 'המעבדה', 'הטלסקופ', 'הערבה', 'הנגב', 'התלם', 'האסם', 'הכוורת', 'הפעמונים', 'הדגן', 'המשעול', 'השביל', 'המגדל', 'האופק', 'הכוכב'];
+  for (const id of [...has].filter(id => isNew(...cr(id)) || touched.has(id))) { const [c, r] = cr(id), arms = armsOf(id), ks = Object.keys(arms), A = Object.values(arms), wv = (arms.N && isWide(arms.N)) || (arms.S && isWide(arms.S)), wh = (arms.E && isWide(arms.E)) || (arms.W && isWide(arms.W)), u = R2(), hd = hoodAt(XS[c], YS[r]);
+    let t, major = null, minor = null, rb2 = false;
+    if (ks.length === 2) t = 'bend';
+    else if (A.some(hwy)) { if (u < .55) t = 'light'; else { t = 'rb'; rb2 = true } }
+    else if (wv && wh) { if (u < .5) t = 'light'; else { t = 'rb'; rb2 = true } }
+    else if (wv || wh) { if (u < .32) t = 'light'; else if (u < .52) { t = 'rb'; rb2 = true } else { t = 'sign'; major = wv ? 'v' : 'h'; minor = R2() < .6 ? 'stop' : 'yield' } }
+    else { const through = ks.length === 3 ? (arms.N && arms.S ? 'v' : 'h') : (R2() < .5 ? 'v' : 'h'), rb = { garden: .38, village: .2, campus: .26 }[hd] || .16, op = rb + ({ garden: .22, village: .3, port: .08 }[hd] || .18), li = op + ({ tower: .2, campus: .12 }[hd] || .05);
+      if (u < rb) t = 'rb'; else if (u < op) t = 'open'; else if (u < li) t = 'light'; else { t = 'sign'; major = through; minor = R2() < .55 ? 'stop' : 'yield' } }
+    const old = NODES[id]; NODES[id] = { id, c, r, x: XS[c], y: YS[r], t, major, minor, rb2, name: t === 'rb' ? (old && old.name) || (rn < RN2.length ? 'כיכר ' + RN2[rn++] : null) : null, arms: old ? old.arms : {} } }
+  // חד־סטריים, כמו בעיר הישנה
+  const one = {}, busy = new Set(); let n1 = 0;
+  for (const e of shuffle2(added.filter(e => E0.has(e.id)))) { if (n1 >= 24) break; const A = NODES[e.a], B = NODES[e.b]; if (isWide(e) || touched.has(e.a) || 'rb bend'.includes(A.t) || 'rb bend'.includes(B.t) || busy.has(e.a) || busy.has(e.b) || Object.keys(armsOf(e.a)).length + Object.keys(armsOf(e.b)).length < 7) continue;
+    one[e.id] = R2() < .5 ? 'ab' : 'ba'; n1++; for (const id of [e.a, e.b]) { busy.add(id); for (const x of Object.values(armsOf(id))) { busy.add(x.a); busy.add(x.b) } } }
+  for (const e0 of added) { if (!E0.has(e0.id)) continue; const A = NODES[e0.a], B = NODES[e0.b], vert = e0.vert, len = vert ? B.y - A.y : B.x - A.x, wide = isWide(e0), hw = hwy(e0), hd = hoodAt((A.x + B.x) / 2, (A.y + B.y) / 2);
+    const around = vert ? [(e0.c - 1) + ',' + e0.r, e0.c + ',' + e0.r] : [e0.c + ',' + (e0.r - 1), e0.c + ',' + e0.r], school = !wide && around.some(k => SCHOOLS.has(k)), zone = !wide && !school && hd === 'garden', ow = one[e0.id] || null, u = R2();
+    const ft = hw ? null : ow ? (u < .3 ? 'cw' : null) : school ? (u < .45 ? 'bump' : u < .9 ? 'cw' : null) : zone ? (u < .45 ? 'bump' : u < .7 ? 'cw' : null) : hd === 'village' && !wide ? (u < .3 ? 'bump' : u < .42 ? 'cw' : u < .5 ? 'bus' : null) : wide ? (u < .28 ? 'cw' : u < .5 ? 'bus' : null) : (u < .3 ? 'cw' : u < .48 ? 'bump' : u < .58 ? 'bus' : null);
+    const e = EDGES[e0.id] = { id: e0.id, a: e0.a, b: e0.b, vert, len, name: vert ? VN[e0.idx] : HN[e0.idx], wide, oneway: ow, limit: hw ? 80 : school || zone ? 30 : 50, zone, feats: ft ? [{ t: ft, pos: Math.round(len / 2) }] : [] };
+    if (vert) { A.arms.S = e; B.arms.N = e } else { A.arms.E = e; B.arms.W = e } }
+}
+// נתיבי תחבורה ציבורית מוגרלים מזרע נפרד, כדי שהרחובות הקיימים לא ישתנו
+{ const R1 = rng(20261226); for (const e of Object.values(EDGES)) { const u = R1(); e.busl = e.wide && e.limit === 50 && e.len >= 200 && u < .45 } }
+// צמתים שמהם יוצאים כדי להתאמן בשכונה מסוימת. 'road' = ליד כביש בין־עירוני
+export function zoneNodes(z) { const hw = z === 'road' && new Set(Object.values(EDGES).filter(e => e.limit > 50).flatMap(e => [e.a, e.b]).flatMap(id => nearNodes(id, 3))); return Object.values(NODES).filter(n => hw ? hw.has(n.id) : hoodAt(n.x, n.y) === z).map(n => n.id) }
 
 export const DIR = { N: { hd: 0, dx: 0, dy: -1 }, E: { hd: Math.PI / 2, dx: 1, dy: 0 }, S: { hd: Math.PI, dx: 0, dy: 1 }, W: { hd: -Math.PI / 2, dx: -1, dy: 0 } };
 const ORDER = ['N', 'E', 'S', 'W'];
@@ -106,14 +164,14 @@ export function routeEdges(route) { const out = []; for (let i = 0; i < route.le
 export function routeLen(route) { return routeEdges(route).reduce((s, e) => s + e.len, 0) }
 // ספירת מה שיש לאורך מסלול: סוגי צמתים, פניות, תשתית. משמש לבחירת מסלול לשיעור ולטסט
 export function describeRoute(route) {
-  const c = { rb: 0, rb2: 0, rb2L: 0, rb2R: 0, rb2S: 0, light: 0, lightL: 0, stop: 0, yield: 0, open: 0, bend: 0, prio: 0, trap: 0, cw: 0, bump: 0, bus: 0, wide: 0, busl: 0, van: 0, lightS: 0, lim30: 0, L: 0, R: 0, S: 0, tj: 0 }; const streets = [];
+  const c = { rb: 0, rb2: 0, rb2L: 0, rb2R: 0, rb2S: 0, light: 0, lightL: 0, stop: 0, yield: 0, open: 0, bend: 0, prio: 0, trap: 0, cw: 0, bump: 0, bus: 0, wide: 0, busl: 0, van: 0, lightS: 0, lim30: 0, zone: 0, inter: 0, lightR: 0, L: 0, R: 0, S: 0, tj: 0 }; const streets = [];
   for (let i = 0; i < route.length - 1; i++) {
     const e = edgeBetween(route[i], route[i + 1]); if (streets[streets.length - 1] !== e.name) streets.push(e.name);
-    e.feats.forEach(f => { if (c[f.t] != null) c[f.t]++ }); if (e.wide) c.wide++; if (i > 0 && i < route.length - 2) { if (e.busl) c.busl++; else if (e.wide && e.feats.some(f => f.t === 'cw')) c.van++ } if (e.limit < 50) c.lim30++;
+    e.feats.forEach(f => { if (c[f.t] != null) c[f.t]++ }); if (e.wide) c.wide++; if (i > 0 && i < route.length - 2) { if (e.busl) c.busl++; else if (e.wide && e.feats.some(f => f.t === 'cw')) c.van++ } if (e.zone) c.zone++; else if (e.limit < 50) c.lim30++; if (e.limit > 50) c.inter++;
     if (i < route.length - 2) {
       const n = NODES[route[i + 1]], d = dirBetween(route[i], route[i + 1]), d2 = dirBetween(route[i + 1], route[i + 2]), t = turnOf(d, d2), jt = jtOf(route[i + 1], d);
       if (jt === 'rb' && n.rb2) { c.rb2++; c['rb2' + t]++ } else c[jt]++;
-      if (jt === 'light' && t === 'L') c.lightL++; if (jt === 'light' && t === 'S' && i < route.length - 3 && !edgeBetween(route[i + 1], route[i + 2]).busl) c.lightS++; if (jt !== 'bend') c[t]++; if (Object.keys(n.arms).length === 3 && jt !== 'bend') c.tj++;
+      if (jt === 'light' && t === 'L') c.lightL++; if (jt === 'light' && t === 'R') c.lightR++; if (jt === 'light' && t === 'S' && i < route.length - 3 && !edgeBetween(route[i + 1], route[i + 2]).busl) c.lightS++; if (jt !== 'bend') c[t]++; if (Object.keys(n.arms).length === 3 && jt !== 'bend') c.tj++;
       const ra = relArms(route[i + 1], d);
       if (t === 'S' && i < route.length - 3 && jt !== 'rb') { const t2 = turnOf(d2, dirBetween(route[i + 2], route[i + 3])); if (ra[t2] && ra[t2].noentry) c.trap++ }
     }
@@ -135,7 +193,7 @@ export function genRoute(n = 13, opt = {}) {
     }
     if (r.length < n) continue;
     const first = edgeBetween(r[0], r[1]), last = edgeBetween(r[n - 2], r[n - 1]);
-    if (first.wide || last.wide || last.feats.length || last.len < 170 || last.limit < 50) continue;
+    if (first.wide || last.wide || last.feats.length || last.len < 170 || (last.limit < 50 && !last.zone)) continue;
     if (NODES[r[1]].t === 'bend' || NODES[r[n - 2]].t === 'bend') continue;
     const d = describeRoute(r); let miss = 0, score = R() * 2;
     for (const key in need) miss += Math.max(0, need[key] - d[key]); for (const key in max) miss += Math.max(0, d[key] - max[key]);
@@ -157,14 +215,15 @@ let baseCache = null;
 const rect = (x, y, w, h, r = 0) => r ? `M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${-(w - 2 * r)}a${r} ${r} 0 0 1 ${-r} ${-r}v${-(h - 2 * r)}a${r} ${r} 0 0 1 ${r} ${-r}z` : `M${x} ${y}h${w}v${h}h${-w}z`;
 function baseMap() {
   if (baseCache) return baseCache;
-  const P = { bld: '', park: '', tree: '', lake: '', school: '', schoolB: '', shops: '', shopsL: '', casing: '', asph: '', asphW: '', asphO: '', dash: '', busl: '', cw: '', bus: '', rbO: '', rbA: '', rbG: '' };
+  const P = { bld: '', park: '', tree: '', lake: '', school: '', schoolB: '', shops: '', shopsL: '', field: '', furrow: '', casing: '', asph: '', asphW: '', asphO: '', dash: '', busl: '', cw: '', bus: '', rbO: '', rbA: '', rbG: '' };
   // בלוקים: כל תא נסוג מהכביש רק בצד שיש בו כביש, כך שתאים בלי כביש ביניהם מתאחדים לבלוק אחד
   for (let c = -1; c < NC; c++) for (let r = -1; r < NR; r++) {
     const out = c < 0 || r < 0 || c >= NC - 1 || r >= NR - 1, kind = CELLS[c + ',' + r];
     const eT = !out || (r === NR - 1 && c >= 0 && c < NC - 1) ? EDGES['h' + nid(Math.max(c, 0), Math.max(r, 0))] : null, eB = r + 1 < NR && c >= 0 && c < NC - 1 ? EDGES['h' + nid(c, r + 1)] : null, eL = c >= 0 && r >= 0 && r < NR - 1 ? EDGES['v' + nid(c, r)] : null, eR = c + 1 < NC && r >= 0 && r < NR - 1 ? EDGES['v' + nid(c + 1, r)] : null;
     const x0 = (c < 0 ? -420 : XS[c]) + (eL ? 22 : c < 0 ? 0 : -1), x1 = (c >= NC - 1 ? XL + 420 : XS[c + 1]) - (eR ? 22 : c >= NC - 1 ? 0 : -1), y0 = (r < 0 ? -420 : YS[r]) + (r >= 0 && eT ? 22 : r < 0 ? 0 : -1), y1 = (r >= NR - 1 ? YL + 420 : YS[r + 1]) - (eB ? 22 : r >= NR - 1 ? 0 : -1);
     const R = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, closed = eL && eR && eT && eB, rx = closed ? 12 : 0;
-    if (kind === 'park') { P.park += rect(R.x, R.y, R.w, R.h, closed ? 22 : 0); for (let i = 0; i < 7; i++) { const tx = R.x + 24 + ((i * 53 + c * 17) % Math.max(1, R.w - 48)), ty = R.y + 24 + ((i * 71 + r * 29 + 17) % Math.max(1, R.h - 48)), rr = 10 + (i % 3) * 3; P.tree += `M${tx - rr} ${ty}a${rr} ${rr} 0 1 0 ${2 * rr} 0a${rr} ${rr} 0 1 0 ${-2 * rr} 0z` } }
+    if (kind === 'field') { P.field += rect(R.x, R.y, R.w, R.h, rx); for (let q = 26; q < R.h - 14; q += 26) P.furrow += `M${R.x + 14} ${R.y + q}h${Math.max(0, R.w - 28)}` }
+    else if (kind === 'park') { P.park += rect(R.x, R.y, R.w, R.h, closed ? 22 : 0); for (let i = 0; i < 7; i++) { const tx = R.x + 24 + ((i * 53 + c * 17) % Math.max(1, R.w - 48)), ty = R.y + 24 + ((i * 71 + r * 29 + 17) % Math.max(1, R.h - 48)), rr = 10 + (i % 3) * 3; P.tree += `M${tx - rr} ${ty}a${rr} ${rr} 0 1 0 ${2 * rr} 0a${rr} ${rr} 0 1 0 ${-2 * rr} 0z` } }
     else if (kind === 'lake') P.lake += rect(R.x, R.y, R.w, R.h, closed ? 40 : 0);
     else if (kind === 'school') { P.school += rect(R.x, R.y, R.w, R.h, rx); P.schoolB += rect(R.x + 16, R.y + 16, R.w - 32, R.h * .42, 8) }
     else if (kind === 'shops') { P.shops += rect(R.x, R.y, R.w, R.h, rx); if (closed) { P.bld += rect(R.x + 14, R.y + 14, R.w - 28, R.h * .4, 8); for (let i = 0; i < 7; i++) P.shopsL += rect(R.x + 22 + i * 20, R.y + R.h * .62, 3, R.h * .26) } }
@@ -189,7 +248,7 @@ function baseMap() {
   let lt = ['', '', '', ''];
   for (const n of ns) if (n.t === 'light') { lt[0] += rect(n.x + 17, n.y - 33, 11, 22, 5); [27, 22, 17].forEach((dy, i) => { lt[i + 1] += circ(n.x + 22.5, n.y - dy, 2.6) }) }
   const p = (d, a) => d ? `<path d="${d}" ${a}/>` : '';
-  let s = `<rect x="-600" y="-600" width="${XL + 1200}" height="${YL + 1200}" fill="${C.land}"/>` + p(P.bld, `fill="${C.bld}"`) + p(P.shops, 'fill="#D9DCE6"') + p(P.shopsL, 'fill="#fff"') + p(P.school, 'fill="#F3D98A"') + p(P.schoolB, `fill="${C.bld}"`) + p(P.park, 'fill="#BCE2C6"') + p(P.tree, `fill="${C.green}"`) + p(P.lake, 'fill="#9CCFEA"')
+  let s = `<rect x="-600" y="-600" width="${XL + 1200}" height="${YL + 1200}" fill="${C.land}"/>` + p(P.bld, `fill="${C.bld}"`) + p(P.field, 'fill="#DDDDA6"') + p(P.furrow, 'stroke="#C6CB86" stroke-width="5" fill="none"') + p(P.shops, 'fill="#D9DCE6"') + p(P.shopsL, 'fill="#fff"') + p(P.school, 'fill="#F3D98A"') + p(P.schoolB, `fill="${C.bld}"`) + p(P.park, 'fill="#BCE2C6"') + p(P.tree, `fill="${C.green}"`) + p(P.lake, 'fill="#9CCFEA"')
     + p(P.asph + P.asphW + P.asphO, `stroke="${C.edge}" stroke-width="30" stroke-linecap="round" fill="none"`) + p(P.asphW, `stroke="${C.edge}" stroke-width="40" stroke-linecap="round" fill="none"`) + p(P.rbO, `fill="${C.edge}"`)
     + p(P.asph, `stroke="${C.asph}" stroke-width="20" stroke-linecap="round" fill="none"`) + p(P.asphO, `stroke="${C.asph}" stroke-width="15" stroke-linecap="round" fill="none"`) + p(P.asphW, `stroke="${C.asph}" stroke-width="30" stroke-linecap="round" fill="none"`)
     + p(P.busl, 'stroke="#FFC917" stroke-width="3" opacity=".75" fill="none"') + p(P.dash, 'stroke="#5B6377" stroke-width="1.6" stroke-dasharray="10 9" fill="none"') + p(P.rbA, `fill="${C.asph}"`) + p(P.rbG, `fill="${C.green}"`) + p(P.cw, 'fill="#fff"') + p(P.bus, `fill="${C.yel}"`) + sgn
@@ -203,7 +262,9 @@ function baseMap() {
       s += `<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="central" font-size="${e.wide ? 15 : 12.5}" font-weight="700" fill="#fff" ${e.vert ? `transform="rotate(-90 ${x} ${y})"` : ''}>${name}</text>` }
   }
   for (const pl of PLACES) s += `<text x="${pl.x}" y="${pl.y + (pl.kind === 'park' || pl.kind === 'lake' ? 0 : 34)}" text-anchor="middle" dominant-baseline="central" font-size="${pl.big ? 19 : 14}" font-weight="800" fill="${pl.kind === 'park' ? C.greenD : pl.kind === 'lake' ? '#1D5BBF' : C.mute}">${pl.name}</text>`;
-  for (const [k, u, v] of [['old', .82, .16], ['sea', .18, .16], ['new', .82, .84], ['ind', .18, .84], ['mid', .5, .44]]) s += `<text x="${XL * u}" y="${YL * v}" text-anchor="middle" dominant-baseline="central" font-size="86" font-weight="800" fill="${C.ink}" opacity=".13" pointer-events="none">${HOODS[k]}</text>`;
+  const mx = (a, b) => (XS[a] + XS[b]) / 2, my = (a, b) => (YS[a] + YS[b]) / 2;
+  for (const [k, x, y] of [['old', XS[18] * .82, YS[18] * .16], ['sea', XS[18] * .18, YS[18] * .16], ['new', XS[18] * .82, YS[18] * .84], ['ind', XS[18] * .18, YS[18] * .84], ['mid', XS[18] * .5, YS[18] * .44],
+    ['garden', mx(19, 22), my(3, 6)], ['port', mx(19, 22), my(12, 15)], ['village', mx(23, 26), my(8, 10)], ['campus', mx(3, 6), my(19, 22)], ['tower', mx(12, 15), my(19, 22)], ['village', mx(8, 10), my(23, 26)], ['south', mx(23, 26), my(23, 26)]]) s += `<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="central" font-size="86" font-weight="800" fill="${C.ink}" opacity=".13" pointer-events="none">${HOODS[k]}</text>`;
   for (const n of ns) if (n.name) s += `<text x="${n.x}" y="${n.y + (n.rb2 ? 54 : 46)}" text-anchor="middle" dominant-baseline="central" font-size="10.5" font-weight="700" fill="${C.mute}">${n.name}</text>`;
   return baseCache = s;
 }

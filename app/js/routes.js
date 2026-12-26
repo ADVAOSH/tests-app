@@ -42,5 +42,18 @@ export const ROUTES = {
   "pdrive":["6i","7i","8i","9i","ai"],
   "hood":["4i","4h","4g","5g","6g","6h","6i","7i","8i"],
   "city":["3i","2i","2h","2g","2f","3f","4f","5f","5e"],
-  "final":["9g","8g","7g","7f","6f","5f","5e","6e","7e","7d","7c","8c"]
+  "final":["9g","8g","7g","7f","6f","5f","5e","6e","7e","7d","7c","8c"],
+  "prioR":["i8","h8","g8","g7","f7","e7","d7"],
+  "mixed":["p8","q8","q7","p7","o7","n7","n8","n9","na"],
+  "lightR":["da","db","cb","ca","c9","d9"],
+  "rush":["qq","qp","pp","op","np","mp","mq"],
+  "port":["jc","jb","ja","ka","la","ma","m9"],
+  "rainc":["3q","4q","4p","3p","2p","2o","2n","1n"],
+  "low":["1o","2o","2n","1n","0n","0o","0p"],
+  "zone30":["j8","j7","k7","l7","m7","m8","m9","ma"],
+  "hwy":["mm","ml","mk","nk","nl","nm"],
+  "slow":["mq","mp","np","no","oo","po","pn","pm","om"],
+  "village":["nd","nc","nb","ob","oa","na","n9"],
+  "newtown":["pq","oq","nq","np","no","oo","po","pp","qp","qo","qn"],
+  "cross":["fj","gj","hj","ij","ik","jk","kk","kj","lj","lk","mk","nk","nj"]
 };

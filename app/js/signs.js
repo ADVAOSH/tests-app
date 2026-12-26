@@ -6,7 +6,8 @@ const arrow = (g, x0, y0, x1, y1, c, w) => { const L = Math.hypot(x1 - x0, y1 - 
 const noTurn = s => g => { disc(g, '#d0021b', '#fff', 14); g.save(); g.translate(64, 64); g.scale(s, 1); g.translate(-64, -64); g.strokeStyle = '#111'; g.lineWidth = 11; g.lineJoin = 'miter'; g.beginPath(); g.moveTo(50, 96); g.lineTo(50, 54); g.lineTo(68, 54); g.stroke(); arrow(g, 62, 54, 94, 54, '#111', 11); g.restore(); g.strokeStyle = '#d0021b'; g.lineWidth = 11; g.beginPath(); if (s > 0) { g.moveTo(26, 26); g.lineTo(102, 102) } else { g.moveTo(102, 26); g.lineTo(26, 102) } g.stroke() };
 const ring = n => (g => { g.fillStyle = '#fff'; g.beginPath(); g.arc(64, 64, 62, 0, 7); g.fill(); g.lineWidth = 16; g.strokeStyle = '#d0021b'; g.beginPath(); g.arc(64, 64, 54, 0, 7); g.stroke(); g.fillStyle = '#000'; g.font = 'bold 56px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(n, 64, 68) });
 const warn = fn => (g => { const tri = m => { g.beginPath(); g.moveTo(64, 6 + m * 1.6); g.lineTo(124 - m * 1.5, 116 - m * .7); g.lineTo(4 + m * 1.5, 116 - m * .7); g.fill() }; g.fillStyle = '#d0021b'; tri(0); g.fillStyle = '#fff'; tri(13); g.strokeStyle = g.fillStyle = '#111'; g.lineWidth = 9; g.lineCap = 'round'; g.lineJoin = 'round'; fn(g) });
-export const DRAW = { 50: ring('50'), 30: ring('30'),
+export const DRAW = { 50: ring('50'), 30: ring('30'), 80: ring('80'),
+  zone: (g => { g.fillStyle = '#fff'; g.fillRect(4, 4, 120, 120); g.strokeStyle = '#1f5ccc'; g.lineWidth = 7; g.strokeRect(8, 8, 112, 112); g.lineWidth = 9; g.strokeStyle = '#d0021b'; g.beginPath(); g.arc(64, 48, 30, 0, 7); g.stroke(); g.fillStyle = '#111'; g.font = '800 34px Rubik, Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('30', 64, 50); g.fillStyle = '#1f5ccc'; g.fillRect(24, 92, 80, 18); g.fillStyle = '#fff'; g.font = '700 15px Rubik, Arial'; g.fillText('אזור', 64, 102) }),
   stop: (g => { const oct = r => { g.beginPath(); for (let i = 0; i < 8; i++) { const a = Math.PI / 8 + i * Math.PI / 4; g.lineTo(64 + r * Math.cos(a), 64 + r * Math.sin(a)) } g.fill() }; g.fillStyle = '#fff'; oct(62); g.fillStyle = '#d0021b'; oct(55);
     g.fillStyle = '#fff'; g.beginPath(); g.roundRect(44, 58, 40, 38, 10); g.fill(); for (let i = 0; i < 4; i++) { g.beginPath(); g.roundRect(44 + i * 10.5, 30 + (i % 3 ? 0 : 6), 8, 34, 4); g.fill() } g.beginPath(); g.roundRect(80, 60, 9, 24, 4); g.fill() }),
   cw: (g => { g.fillStyle = '#fff'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#1f5ccc'; g.fillRect(6, 6, 116, 116); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(64, 14); g.lineTo(114, 104); g.lineTo(14, 104); g.fill(); g.fillStyle = '#000'; g.beginPath(); g.arc(64, 46, 7, 0, 7); g.fill(); g.fillRect(58, 54, 11, 26); g.fillRect(52, 78, 7, 18); g.fillRect(68, 78, 7, 18); for (let i = 0; i < 4; i++) g.fillRect(30 + i * 18, 98, 10, 4) }),
@@ -56,6 +57,8 @@ export const SIGNS = {
   noov: ['אסור לעקוף', 'נשארים מאחורי הרכב שלפניך ברווח בטוח.', 'ban'],
   nostop: ['אסור לעצור ולחנות', 'לא עוצרים כאן, גם לא לרגע, אלא אם התנועה מחייבת.', 'ban'],
   30: ['מהירות מרבית 30', 'עד 30 קמ"ש. זה הגבול העליון, לא המהירות הרצויה.', 'ban'],
+  80: ['מהירות מרבית 80', 'כביש בין־עירוני. שומרים מרחק גדול, ומחפשים את התמרור שמוריד את המהירות לפני הצומת.', 'ban'],
+  zone: ['אזור מיתון תנועה', 'עד 30 קמ"ש בכל הרחובות של האזור, עד שהוא נגמר. ילדים והולכי רגל בכל מקום.', 'info'],
   50: ['מהירות מרבית 50', 'עד 50 קמ"ש. בגשם או בצפיפות נוסעים לאט יותר.', 'ban'],
   busl: ['נתיב תחבורה ציבורית', 'הנתיב שמימין לקו הצהוב שמור לאוטובוסים ולמוניות. נוסעים בנתיב השמאלי עד שהקו נגמר.', 'info'],
   cw: ['מעבר חצייה', 'כאן המעבר עצמו. הולך רגל שחוצה מקבל זכות קדימה.', 'info'],

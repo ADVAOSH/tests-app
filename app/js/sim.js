@@ -33,7 +33,7 @@ function armFrame(g, t) { const h = g.hd + t * Math.PI / 2; return { ox: g.c[0],
   parkPar: 'חנה במקביל בין שני הרכבים מימין', parkPerp: 'חנה בניצב במקום הפנוי מימין', parkSoonPar: 'בהמשך תחנה במקביל בצד ימין', parkSoonPerp: 'בהמשך תחנה בניצב בחניון מימין' };
 /*SAY-C*/ const SAYC = { moveOut: 'אותת שמאלה, הבט במראה השמאלית, וצא מהחניה', careful: 'צא לדרך בזהירות', backRight: 'חזור לנתיב הימני', exitNow: 'אותת ימינה וצא מהכיכר', rbYield: 'זכות קדימה למי שבכיכר',
   rb2: { L: 'כיכר דו־נתיבית: לפנייה שמאלה נכנסים מהנתיב השמאלי', R: 'כיכר דו־נתיבית: לפנייה ימינה נכנסים מהנתיב הימני', S: 'כיכר דו־נתיבית: ישר אפשר משני הנתיבים' },
-  merge: 'הנתיב הימני מסתיים. עבור לנתיב השמאלי', busl: 'הנתיב הימני שמור לתחבורה ציבורית. סע בנתיב השמאלי', jam: 'הצומת חסום. חכה לפני הקו עד שיתפנה מקום', amb: 'רכב חירום מאחור. היצמד לימין והאט', bend: { L: 'עקומה חדה שמאלה לפניך. האט', R: 'עקומה חדה ימינה לפניך. האט' },
+  merge: 'הנתיב הימני מסתיים. עבור לנתיב השמאלי', fast: 'כביש בין־עירוני. מותר עד 80, בנתיב הימני', slow: 'המהירות יורדת ל־50. שחרר את הגז והאט', zone: 'אזור מיתון תנועה. סע לאט, עד 30', busl: 'הנתיב הימני שמור לתחבורה ציבורית. סע בנתיב השמאלי', jam: 'הצומת חסום. חכה לפני הקו עד שיתפנה מקום', amb: 'רכב חירום מאחור. היצמד לימין והאט', bend: { L: 'עקומה חדה שמאלה לפניך. האט', R: 'עקומה חדה ימינה לפניך. האט' },
   stop: 'תמרור עצור: עצירה מלאה', yield: 'תן זכות קדימה', open: 'אין תמרורים: ימין קודם', sigMir: 'אותת והבט במראה', arrows: 'בחר נתיב לפי החצים', now: { L: 'עכשיו סובב את ההגה שמאלה כדי לפנות', R: 'עכשיו סובב את ההגה ימינה כדי לפנות' },
   noov: 'תמרור אין עקיפה', parkFix: 'חנה בחניה. אפשר לתקן כמה שצריך', parkBtn: 'בסיום לחץ "סיימתי לחנות"',
   pk: { demo: 'קודם אני מראה לך איך חונים. אחר כך תורך', turn: 'עכשיו תורך', sig: 'אותת ימינה והבט במראה הימנית', stopPar: 'עצור על הסימון הצהוב, ליד הרכב הקדמי', stopFront: 'עצור על הסימון הצהוב, לפני מקום החניה', stopBack: 'עבור את המקום, ועצור על הסימון הצהוב',
@@ -68,7 +68,7 @@ export function createDrive(cfg, hooks = {}) {
   // נתיבים: wide = שני נתיבים בכיוון הנסיעה, mg = הימני מסתיים, pk = נתיבי פנייה עם חצים לפני הצומת
   segs.forEach((g, i) => {
     if (g === PG && PARK) g.wide = false;
-    if (g.wide && !g.bl && i > 0 && g !== PG && g.len > 175 && !g.feats.length && Math.random() < (cfg.merge ? 1 : .4)) g.mg = rnd(70, Math.min(100, g.len - 95));
+    if (g.wide && !g.bl && g.limit <= 50 && i > 0 && g !== PG && g.len > 175 && !g.feats.length && Math.random() < (cfg.merge ? 1 : .4)) g.mg = rnd(70, Math.min(100, g.len - 95));
     if (plain(g) && g !== PG && (g.wide || ((g.jt === 'light' || g.jt === 'stop') && Math.random() < (cfg.arrows ? .9 : .35)))) {
       const A = ['L', 'S', 'R'].filter(k => g.arms[k] && !g.arms[k].noentry);
       g.mv = A.length === 3 ? pick([[['L'], ['S', 'R']], [['L', 'S'], ['R']], [['L', 'S'], ['S', 'R']]])
@@ -85,13 +85,15 @@ export function createDrive(cfg, hooks = {}) {
   const nearCw = (g, s, r) => g.feats.some(f => f.t === 'cw' && Math.abs(s - f.s) < r);
   const busBay = (g, s, sx) => sx > 0 && g.feats.some(f => f.t === 'bus' && Math.abs(s - f.s) < 12);
   const solid = (g, s) => s > g.len - 35 || (g.i !== 0 && s < g.j0 + 10) || g.noov || (g.wide && (!g.mg || s < g.mg)) || nearCw(g, s, 18);
-  const limitAt = g => g.limit;
+  // בכביש בין־עירוני המהירות יורדת ל־50 לפני הצומת. התמרור עומד 45 מטר לפני שהיא נכנסת לתוקף
+  const fast = g => g.limit > 50, DROP = 115, limitAt = (g, s = ego.s) => fast(g) && s > g.len - DROP ? 50 : g.limit;
   // הפתעות: מחלקים אירועים למקומות פנויים לאורך המסלול
   const pool = shuffle([...(cfg.events || [])]);
-  const okEvent = (t, g, s) => g.bl ? t === 'jay' || t === 'scoot' : t === 'works' ? !g.wide && !two(g, s + 22) && s > g.j0 + 48 && s < g.len - 62 : t === 'amb' ? !g.wide && s > g.j0 + 48 && s < g.len - 100 : t === 'cyc' ? (!g.wide && g.pk == null && s < g.len - 90) : t === 'pull' ? (!g.wide && !two(g, s)) : t === 'dad' ? !(g.pk != null && s > g.len - 115) : true;
+  const okEvent = (t, g, s) => g.limit > 50 ? t === 'truck' : g.bl ? t === 'jay' || t === 'scoot' : t === 'works' ? !g.wide && !two(g, s + 22) && s > g.j0 + 48 && s < g.len - 62 : t === 'amb' ? !g.wide && s > g.j0 + 48 && s < g.len - 100 : t === 'cyc' ? (!g.wide && g.pk == null && s < g.len - 90) : t === 'pull' ? (!g.wide && !two(g, s)) : t === 'dad' ? !(g.pk != null && s > g.len - 115) : true;
   segs.forEach((g, i) => {
     const stat = g.feats[0]; let slots = [];
     if (g === PG || g.mg) slots = [];
+    else if (g.limit > 50) slots = [g.len * .42];
     else if (i === 0) slots = stat ? [] : [g.len * .62];
     else if (stat) { const A = g.j0 + 56; if (stat.s - A >= 40) slots = [A] }
     else slots = g.len >= 185 ? [g.j0 + 62, g.len - 76] : [g.len * .5];
@@ -111,9 +113,14 @@ export function createDrive(cfg, hooks = {}) {
   if (cfg.rain) { S.background.set(0x98a4ae); S.fog = new T.Fog(0xa2adb6, 35, 150); S.children[0].intensity = .95; sun.intensity = .55; sun.color.set(0xdfe8f0);
     const p = []; for (let i = 0; i < 420; i++) { const x = rnd(-14, 14), y = rnd(0, 10), z = rnd(-24, 6); if (Math.abs(x) < 1.3 && Math.abs(z) < 2.6) continue; for (const q of [0, 10]) p.push(x, y + q, z, x + .02, y + q + .55, z) }
     const G = new T.BufferGeometry(); G.setAttribute('position', new T.Float32BufferAttribute(p, 3)); rain = new T.LineSegments(G, new T.LineBasicMaterial({ color: 0xdde6ee, transparent: true, opacity: .5 })); rain.frustumCulled = false; S.add(rain) }
+  // שעה ביום: משנה רק אור וצבעים. "low" = שמש נמוכה מולך, רואים פחות טוב
+  const SKY = { cloud: [0xc9d3d9, 0xccd5da, 60, 210, 1.35, .8, 0xf2f5f8], morn: [0xcfe6ee, 0xe6e4dc, 55, 210, 1.15, 1.7, 0xffe6c0], low: [0xf0c08c, 0xefc391, 40, 170, .95, 1.5, 0xffb870] }[cfg.rain ? '' : cfg.sky];
+  let sunG = null; if (SKY) { S.background.set(SKY[0]); S.fog = new T.Fog(SKY[1], SKY[2], SKY[3]); S.children[0].intensity = SKY[4]; sun.intensity = SKY[5]; sun.color.set(SKY[6]) }
   const mats = {}; const M = c => mats[c] || (mats[c] = new T.MeshLambertMaterial({ color: c }));
   const box = (w, h, d, c, x, y, z, p = S, ry = 0) => { const m = new T.Mesh(new T.BoxGeometry(w, h, d), typeof c === 'number' ? M(c) : c); m.position.set(x, y, z); m.rotation.y = ry; p.add(m); return m };
   const tex = (w, h, fn) => { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d')); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t };
+  if (cfg.sky === 'low' && !cfg.rain) { const h = segs[Math.floor(segs.length / 2)].hd; sun.position.set(Math.sin(h) * 60, 14, -Math.cos(h) * 60);
+    sunG = new T.Mesh(new T.PlaneGeometry(110, 110), new T.MeshBasicMaterial({ map: tex(128, 128, g => { const q = g.createRadialGradient(64, 64, 4, 64, 64, 64); q.addColorStop(0, 'rgba(255,250,225,1)'); q.addColorStop(.13, 'rgba(255,240,195,1)'); q.addColorStop(.2, 'rgba(255,214,150,.55)'); q.addColorStop(1, 'rgba(255,190,120,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128) }), transparent: true, fog: false, depthWrite: false })); sunG.userData.h = h; sunG.rotation.y = -h; S.add(sunG) }
   const UB = new T.BoxGeometry(1, 1, 1), dm = new T.Object3D(), tc = new T.Color(), instMat = new T.MeshLambertMaterial({ color: 0xffffff });
   // חזיתות: דירות עם מרפסות, אבן ירושלמית, ומבני תעשייה. BT = סוגי הבניינים: [גובה, חזית]
   const facade = tex(128, 96, g => { g.fillStyle = '#efe6d0'; g.fillRect(0, 0, 128, 96); g.fillStyle = '#d8ccb0'; g.fillRect(0, 88, 128, 8);
@@ -121,11 +128,15 @@ export function createDrive(cfg, hooks = {}) {
   const stone = tex(128, 96, g => { g.fillStyle = '#f2e6c9'; g.fillRect(0, 0, 128, 96); g.strokeStyle = '#d5c49c'; g.lineWidth = 1.5; for (let y = 0; y < 8; y++) { g.strokeRect(-2, y * 12, 132, 12); for (let x = 0; x < 6; x++) { g.beginPath(); g.moveTo(x * 24 + (y % 2) * 12, y * 12); g.lineTo(x * 24 + (y % 2) * 12, y * 12 + 12); g.stroke() } }
     for (let x = 0; x < 2; x++) { g.fillStyle = '#c8b487'; g.beginPath(); g.arc(32 + x * 64, 40, 18, Math.PI, 0); g.lineTo(50 + x * 64, 76); g.lineTo(14 + x * 64, 76); g.fill(); g.fillStyle = '#4e6474'; g.beginPath(); g.arc(32 + x * 64, 40, 13, Math.PI, 0); g.lineTo(45 + x * 64, 72); g.lineTo(19 + x * 64, 72); g.fill() } });
   const hangar = tex(128, 96, g => { g.fillStyle = '#d9dcdf'; g.fillRect(0, 0, 128, 96); g.fillStyle = '#bcc1c6'; for (let x = 0; x < 16; x++) g.fillRect(x * 8, 0, 3, 96); g.fillStyle = '#5c6b7a'; g.fillRect(0, 14, 128, 14) });
-  const BT = [[9, facade], [12, facade], [15, facade], [18, facade], [27, facade], [36, facade], [9, stone], [12, stone], [8, hangar], [11, hangar]];
+  const cottage = tex(128, 96, g => { g.fillStyle = '#f7f0df'; g.fillRect(0, 0, 128, 96); for (let x = 0; x < 2; x++) { g.fillStyle = '#7a5a3c'; g.fillRect(10 + x * 64, 24, 44, 40); g.fillStyle = '#6f8b9b'; g.fillRect(14 + x * 64, 28, 36, 32); g.fillStyle = '#f7f0df'; g.fillRect(31 + x * 64, 28, 3, 32) } });
+  const glassF = tex(128, 96, g => { g.fillStyle = '#8fb0c2'; g.fillRect(0, 0, 128, 96); g.fillStyle = '#6d92a8'; for (let x = 0; x < 4; x++) for (let y = 0; y < 2; y++) if ((x + y) % 2) g.fillRect(x * 32, y * 48, 32, 48); g.fillStyle = '#e3ebef'; for (let x = 0; x < 4; x++) g.fillRect(x * 32, 0, 3, 96); for (let y = 0; y < 2; y++) g.fillRect(0, y * 48, 128, 5) });
+  const BT = [[9, facade], [12, facade], [15, facade], [18, facade], [27, facade], [36, facade], [9, stone], [12, stone], [8, hangar], [11, hangar], [5, cottage], [30, glassF], [45, glassF]];
   const bldMat = BT.map(([h, f]) => { const t = f.clone(); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(2, h / 3); t.needsUpdate = true; return new T.MeshLambertMaterial({ map: t }) });
   // מראה השכונות: סוגי הבניינים לבתים ולרחובות מסחריים, וצבעים
   const HOOD = { old: { h: [6, 6, 7], s: [7, 7, 6], c: [0xffffff, 0xfff3dc, 0xf6e8c8] }, sea: { h: [0, 1, 1], s: [1, 2], c: [0xffffff, 0xffffff, 0xf4f8fb, 0xeaf3f7], palm: true }, new: { h: [3, 4, 4, 5], s: [4, 5, 3], c: [0xffffff, 0xe6eaee, 0xf3ead8] },
-    ind: { h: [8, 8, 9], s: [9, 8, 1], c: [0xffffff, 0xcfd9e2, 0xe6dfd0, 0xd9e2d3] }, mid: { h: [0, 1, 2], s: [1, 2, 3, 3], c: [0xfff6e2, 0xf3e6c8, 0xffffff, 0xeadfc6, 0xf7ead0] } };
+    ind: { h: [8, 8, 9], s: [9, 8, 1], c: [0xffffff, 0xcfd9e2, 0xe6dfd0, 0xd9e2d3] }, garden: { h: [10, 10, 0], s: [0, 1], c: [0xffffff, 0xfdf3e0, 0xf3ead8], green: 1 }, port: { h: [9, 8, 1], s: [8, 0, 1], c: [0xdfe8ee, 0xe9d8c4, 0xffffff, 0xc7dbe6], palm: true, crate: 1 }, campus: { h: [11, 3, 11], s: [11, 4], c: [0xffffff, 0xe9f1f5], green: 1 },
+    tower: { h: [5, 12, 11, 4], s: [12, 5, 11], c: [0xffffff, 0xe8edf1, 0xf1ece2] }, village: { h: [10], s: [10, 0], c: [0xffffff, 0xfbeed6, 0xf0e4cc], green: 1 }, south: { h: [6, 0, 6], s: [7, 6], c: [0xf3dfb8, 0xecd3a4, 0xffffff], palm: true }, road: { h: [10], s: [10], c: [0xffffff] },
+    mid: { h: [0, 1, 2], s: [1, 2, 3, 3], c: [0xfff6e2, 0xf3e6c8, 0xffffff, 0xeadfc6, 0xf7ead0] } };
   // Chunk: כל הקופסאות של מקטע או צומת מצוירות בקריאת ציור אחת, ונחתכות כשהן מחוץ למסך
   class Chunk {
     constructor() { this.b = []; this.bl = BT.map(() => []) }
@@ -168,9 +179,11 @@ export function createDrive(cfg, hooks = {}) {
   function tree(C, g, s, d, palm) { const [x, z] = W(g, s, d); if (palm) { C.box(x, 3.2, z, .3, 6.4, .3, COL.palm); C.box(x, 6.5, z, 3.4, .35, 1, COL.leaf2, .3); C.box(x, 6.6, z, 1, .35, 3.4, COL.leaf, .3); C.box(x, 6.3, z, 2.6, .3, 2.6, COL.leaf2, 1.1) } else { const k = rnd(.85, 1.25); C.box(x, 1.2, z, .22, 2.4, .22, COL.trunk); C.box(x, 3.1 * k, z, 2.4 * k, 2 * k, 2.4 * k, COL.leaf, rnd(0, 1)); C.box(x, 4.2 * k, z, 1.5 * k, 1.2 * k, 1.5 * k, COL.leaf2, rnd(0, 1)) } }
   function runs(a, b, step, fn) { const out = []; let cur = null; for (let s = a; s < b - 1e-6; s += step) { const v = fn(s + step / 2); if (cur && cur[2] === v) cur[1] = Math.min(b, s + step); else out.push(cur = [s, Math.min(b, s + step), v]) } return out }
   function street(g, isRoute) {
-    const a = g.j0, b = g.len - g.jw, L = b - a, mid = (a + b) / 2, C = new Chunk(), e = g.edge, hood = HOOD[hoodAt(...W(g, g.len / 2, 0))], ind = hood === HOOD.ind, palm = hood.palm || e.name.includes('דקלים');
+    const a = g.j0, b = g.len - g.jw, L = b - a, mid = (a + b) / 2, C = new Chunk(), e = g.edge, hz = hoodAt(...W(g, g.len / 2, 0)), hood = HOOD[hz], hw = e.limit > 50, ind = hood === HOOD.ind, palm = hood.palm || e.name.includes('דקלים');
     C.gb(g, mid, 0, 0, JW * 2, .02, L, COL.asph);
-    for (const sx of [-1, 1]) {
+    // כביש בין־עירוני: שוליים סלולים וקו צהוב במקום מדרכה ואבני שפה
+    if (hw) for (const sx of [-1, 1]) { C.gb(g, mid, sx * 7.2, 0, 3, .02, L, 0x4a4f5a); C.gb(g, mid, sx * 5.75, .012, .16, .02, L, COL.yel); for (let s = a + 6; s < b; s += 24) C.gb(g, s, sx * 8.9, .45, .12, .9, .12, COL.white) }
+    else for (const sx of [-1, 1]) {
       if (isRoute && g === PG && PT === 'perp' && sx > 0) { C.gb(g, (a + PS - 16) / 2, 7.8, .075, 4, .15, PS - 16 - a, COL.walk); C.gb(g, (PS + 16 + b) / 2, 7.8, .075, 4, .15, b - PS - 16, COL.walk) }
       else C.gb(g, mid, sx * 7.8, .075, 4, .15, L, COL.walk);
       // אבני שפה: אדום-לבן ליד צומת ומעבר חצייה, כחול-לבן בחניה מוסדרת, אפור בשאר
@@ -193,7 +206,12 @@ export function createDrive(cfg, hooks = {}) {
     // צידי הרחוב: בתים, חנויות, גן או בית ספר
     for (const sx of [-1, 1]) {
       const type = sideType(g, sx);
-      if (type === 'lake') { C.gb(g, mid, sx * 31, .05, 42, .1, L, 0x6fb7d9); C.gb(g, mid, sx * 10.2, .3, .4, .6, L, COL.wall); for (let k = 0; k < 4; k++) tree(C, g, rnd(a + 6, b - 6), sx * rnd(11.5, 13.5), k % 2 === 0) }
+      if (type === 'field' || hw) { // שדות: תלמים, ולפעמים מטע או חממות
+        const k = (hash(e.id) + (sx > 0 ? 1 : 0)) % 3; C.gb(g, mid, sx * 31, .04, 42, .1, L, k === 1 ? 0xc9b678 : 0x9dbb6a);
+        if (k === 0) for (let s = a + 10; s < b - 6; s += 9) for (const q of [15, 24, 33]) tree(C, g, s, sx * q, false);
+        else if (k === 1) for (let q = 13; q < 50; q += 3) C.gb(g, mid, sx * q, .12, 1.1, .16, L - 6, 0xb39c5c);
+        else { for (let q = 12; q < 30; q += 3) C.gb(g, mid, sx * q, .22, 1.2, .4, L - 6, 0x6f9a4a); for (let s = a + 30; s < b - 24; s += 46) { C.gb(g, s, sx * 40, 1.6, 12, 3.2, 30, 0xe9eef0) } } }
+      else if (type === 'lake') { C.gb(g, mid, sx * 31, .05, 42, .1, L, 0x6fb7d9); C.gb(g, mid, sx * 10.2, .3, .4, .6, L, COL.wall); for (let k = 0; k < 4; k++) tree(C, g, rnd(a + 6, b - 6), sx * rnd(11.5, 13.5), k % 2 === 0) }
       else if (type === 'park') { C.gb(g, mid, sx * 28, .06, 36, .12, L, COL.grass); for (let k = 0; k < 9; k++) tree(C, g, rnd(a + 6, b - 6), sx * rnd(13, 44), false); for (let k = 0; k < 2; k++) { const s = rnd(a + 20, b - 20); C.gb(g, s, sx * 10.6, .45, .5, .1, 1.8, COL.trunk); C.gb(g, s, sx * 10.85, .75, .08, .5, 1.8, COL.trunk) } }
       else if (type === 'school') { C.gb(g, mid, sx * 26, .05, 32, .1, L - 10, 0xe6d9b0); for (let s = a + 4; s < b - 3; s += 3) C.gb(g, s, sx * 10.1, .8, .08, 1.6, .08, COL.blue); for (const y of [.5, 1.5]) C.gb(g, mid, sx * 10.1, y, .06, .06, L - 8, COL.blue);
         C.gb(g, mid, sx * 27, 4.2, 14, 8.4, Math.min(64, L - 40), 0xf3e2b3); C.gb(g, mid, sx * 19.9, 3.4, .2, 1.4, Math.min(60, L - 44), COL.blue); C.gb(g, mid, sx * 19.9, 6.4, .2, 1.4, Math.min(60, L - 44), COL.blue) }
@@ -201,9 +219,11 @@ export function createDrive(cfg, hooks = {}) {
         const shops = type === 'shops', lat = shops ? 16 : 18;
         if (!shops && !ind) for (const [r0, r1, v] of runs(a + 8, b - 6, 2, s => !lot(g, s, sx))) if (v) { C.gb(g, (r0 + r1) / 2, sx * 10.1, .45, .3, .9, r1 - r0, COL.wall); C.gb(g, (r0 + r1) / 2, sx * 10.9, .6, 1.1, 1.2, r1 - r0 - 1, COL.hedge) }
         for (let s = a + 10; s < b - 8; s += rnd(13.5, 17)) { if (lot(g, s - 7, sx) || lot(g, s + 7, sx)) continue; const [x, z] = W(g, s, sx * (lat + rnd(-.3, .8))); if (!bldFree(x, z)) continue; const k = pick(shops ? hood.s : hood.h), bh = BT[k][0];
-          C.bl[k].push([x, bh / 2, z, 12, bh, 12, pick(hood.c), -g.hd]); if (bh < 16 && !ind) for (const q of [-3, 2]) { C.gb(g, s + q, sx * (lat - 3), bh + .55, .7, .7, 1.7, 0xf4f4f4); C.gb(g, s + q, sx * (lat - 4.2), bh + .35, 1.3, .5, 1.6, 0x26364a) } // דודי שמש
+          C.bl[k].push([x, bh / 2, z, 12, bh, 12, pick(hood.c), -g.hd]); if (k === 10) { C.gb(g, s, sx * lat, bh + .3, 13, .6, 13, 0xb4523a); C.gb(g, s, sx * lat, bh + 1.1, 8.6, 1.1, 13, 0xa54831); C.gb(g, s, sx * lat, bh + 1.9, 4, .7, 13, 0x9a4029) } else if (bh < 16 && !ind && k < 8) for (const q of [-3, 2]) { C.gb(g, s + q, sx * (lat - 3), bh + .55, .7, .7, 1.7, 0xf4f4f4); C.gb(g, s + q, sx * (lat - 4.2), bh + .35, 1.3, .5, 1.6, 0x26364a) } // דודי שמש
           if (shops && !ind) C.gb(g, s, sx * 10.7, 3.05, 1.5, .14, 10, pick([0xb5412f, 0x2b5fa5, 0x2f7d4f, 0xd9a520, 0x8a8f96])) }
       }
+      if (hw) continue;
+      if (hood.crate && type !== 'park') for (let s = a + 26; s < b - 20; s += rnd(34, 60)) for (let q = 0; q < 2; q++) C.gb(g, s, sx * 11.3, 1.3 + q * 2.5, 2.4, 2.4, 6, pick([0xb5412f, 0x2b5fa5, 0x2f7d4f, 0xd9822b])); // מכולות
       for (let s = a + 8; s < b - 6; s += rnd(9, 14)) { if (nearCw(g, s, 6) || lot(g, s, sx) || busBay(g, s, sx) || (isRoute && g.i === 0 && sx > 0 && Math.abs(s - s0) < 3)) continue; tree(C, g, s, sx * 6.9, palm) }
       for (let s = a + rnd(20, 40); s < b - 14; s += rnd(55, 90)) if (!nearCw(g, s, 6) && !lot(g, s, sx) && !busBay(g, s, sx)) [0x2f7d4f, 0xe07b28, 0x2b5fa5].forEach((c, k) => C.gb(g, s + k * 1.15, sx * 9.3, .65, .8, 1.3, .95, c)); // פחי מיחזור
       for (let s = a + (sx > 0 ? 18 : 36); s < b - 10; s += 36) { if (lot(g, s, sx)) continue; C.gb(g, s, sx * 6.35, 3.2, .14, 6.4, .14, COL.pole); C.gb(g, s, sx * 5.6, 6.35, 1.6, .1, .14, COL.pole); C.gb(g, s, sx * 4.9, 6.28, .5, .1, .3, 0xfff3c4) }
@@ -246,14 +266,15 @@ export function createDrive(cfg, hooks = {}) {
   const rings = [], peds = [], crosses = [], opps = [], dads = [], leads = [], cycs = [], scoots = [], jays = [], balls = [], ambs = [];
   segs.forEach((g, i) => {
     if (i > 0 && g.limit !== segs[i - 1].limit || (i === 0 && g.limit < 50)) sign(g.limit, g, g.j0 + 7, 6.2);
-    if (g.limit < 50) sign('kids', g, g.j0 + 16, 6.2);
+    if (g.edge.zone) { if (!i || !segs[i - 1].edge.zone) sign('zone', g, g.j0 + 16, 6.2, 1, 1) } else if (g.limit < 50) sign('kids', g, g.j0 + 16, 6.2);
+    if (fast(g)) { sign('80', g, g.len * .45, 6.4); sign('50', g, g.len - DROP - 45, 6.4, 1, 1) }
     if (g.noov) sign('noov', g, g.j0 + 6, 6.2);
     if (g.mg) { sign('merge', g, Math.max(g.mg - 45, g.j0 + 4), 6.2); for (let k = 0; k < 6; k++) { const [x, z] = W(g, g.mg + 1 + k * 2.2, 3.2 + k * .45); box(.25, .03, 2.2, COL.white, x, .012, z, S, -g.hd) } }
     if (g.bl) { sign('busl', g, g.bl[0], 6.2); for (const ss of [g.bl[0] + 9, (g.bl[0] + g.bl[1]) / 2 + 6, g.bl[1] - 6]) decal(natz, g, ss, 4.3, 1.9, 3.4) }
     if ((g.wide || g.noov) && Math.random() < .5) sign('nostop', g, g.j0 + 26, 6.2);
     if (PARK && g === PG) sign('parkS', g, PS - 24, 6.2);
     if (!g.jt) return;
-    if (g.jt === 'light') sign('lightW', g, g.len - 66, 6.2); if (g.jt === 'rb') sign('rbW', g, g.len - 72, 6.2);
+    if (g.jt === 'light') sign('lightW', g, g.len - (fast(g) ? 104 : 66), 6.2); if (g.jt === 'rb') sign('rbW', g, g.len - (fast(g) ? 104 : 72), 6.2);
     // תמרור עצור שמוסתר חלקית: תמיד עם תמרור אזהרה מוקדם וקו עצירה, כדי שזה יהיה קשה אבל הוגן
     if (g.jt === 'stop') { const hid = Math.random() < (cfg.hid ?? (TEST ? .25 : 0)); if (hid || Math.random() < .4) sign('stopW', g, g.len - 58, 6.2); if (hid) { const [x, z] = W(g, g.line - 3.6, 6.05); box(1.15, 1.5, 1.15, COL.leaf, x, 2.95, z); box(.9, .7, .9, COL.leaf2, x, 3.9, z); box(.16, 2.3, .16, COL.trunk, ...(([a, b]) => [a, 1.15, b])(W(g, g.line - 3.6, 6.4))) } }
     if (plain(g)) for (const k of ['R', 'L']) if (g.arms[k] && g.arms[k].noentry) sign('no' + k, g, g.len - (k === 'R' ? 19 : 22), 6.2);
@@ -274,7 +295,7 @@ export function createDrive(cfg, hooks = {}) {
     if (lat) { const dir = g.jt === 'open' ? (cfg.quiet ? 1 : pick([1, -1, -1])) : pick([1, -1]); const c = addV(carMesh(pick(pal)), g, g.len - dir * 1.8, -dir * rnd(25, 45), dir * Math.PI / 2, rnd(8, 10), 'cross'); c.dir = dir; crosses.push(c) }
     if (g.turn === 'L' && g.arms.S && !g.arms.S.edge.oneway && ['light', 'prio', 'open'].includes(g.jt) && !cfg.quiet && Math.random() < .7) { const o = addV(carMesh(pick(pal)), g, g.len + rnd(58, 72), -1.8, Math.PI, 0, 'opp'); o.state = 'wait'; opps.push(o) }
     // צומת חסום: רכבים עומדים מיד אחרי הרמזור. נכנסים רק כשיש מקום לצאת
-    if (g.jt === 'light' && g.turn === 'S' && n !== PG && !n.bl && !cfg.quiet && Math.random() < (cfg.jam ?? (TEST ? .2 : 0))) { g.jam = { on: true, rel: 0, cars: lanesAt(n, n.j0 + 5).flatMap((d, j) => [0, 1].map(k => { const o = addV(carMesh(pick(pal)), n, n.j0 + 4.5 + k * 6.2 + j * .8, d, 0, 0, 'jam'); o.state = 'jam'; o.d0 = d; o.back = !k; o.vmax = d > 3 ? 8 : 11; leads.push(o); return o })) } }
+    if (g.jt === 'light' && g.turn === 'S' && n !== PG && !n.bl && !n.mg && !cfg.quiet && Math.random() < (cfg.jam ?? (TEST ? .2 : 0))) { g.jam = { on: true, rel: 0, cars: lanesAt(n, n.j0 + 5).flatMap((d, j) => [0, 1].map(k => { const o = addV(carMesh(pick(pal)), n, n.j0 + 4.5 + k * 6.2 + j * .8, d, 0, 0, 'jam'); o.state = 'jam'; o.d0 = d; o.back = !k; o.vmax = d > 3 ? 8 : 11; leads.push(o); return o })) } }
   });
   { const g = segs[0]; sign(g.limit, g, g.j0 + 7, 6.2) }
   for (const f of [...feats]) { const g = f.g, ln = two(g, f.s) ? 4.3 : 1.8;
@@ -282,7 +303,7 @@ export function createDrive(cfg, hooks = {}) {
       if (g.wide && !g.bl && !g.mg && Math.random() < (cfg.van ?? .25)) { const p = { m: person(pick([0x3a5fa0, 0x9a3a3a, 0xd9a520])), g, s: f.s, d: 6.3, dir: -1, state: 'wait', tr: 30 }; peds.push(p);
         const m = new T.Group(); box(1.95, 1.7, 5, 0xf2f2f2, 0, 1.3, 0, m); box(1.97, .6, 1.3, glass, 0, 1.7, -1.6, m); box(1.99, .45, 4, tyre, 0, .35, 0, m); for (const sx of [-.8, .8]) box(.22, .3, .06, 0xff2a1a, sx, 1.1, 2.52, m); S.add(m);
         const o = addV(m, g, f.s - 6.8, 4.3, 0, 0, 'van', 5.2, 1); o.state = 'hold'; o.vmax = 9; o.ped = p; leads.push(o); g.feats.push({ t: 'van', s: f.s - 4, g }); g.feats.sort((a, b) => a.s - b.s); continue }
-      const np = g.limit < 50 ? 2 : Math.random() < .8 ? 1 : 0; for (let k = 0; k < np; k++) { const dir = k ? 1 : pick([-1, -1, 1]); peds.push({ m: person(pick([0x3a5fa0, 0x9a3a3a, 0x3a7a4a, 0xd9a520]), g.limit < 50 ? .82 : 1), g, s: f.s + (k ? .8 : -.4), d: -dir * 6.3, dir, state: 'wait' }) } }
+      const np = g.limit < 50 && !g.edge.zone ? 2 : Math.random() < .8 ? 1 : 0; for (let k = 0; k < np; k++) { const dir = k ? 1 : pick([-1, -1, 1]); peds.push({ m: person(pick([0x3a5fa0, 0x9a3a3a, 0x3a7a4a, 0xd9a520]), g.limit < 50 && !g.edge.zone ? .82 : 1), g, s: f.s + (k ? .8 : -.4), d: -dir * 6.3, dir, state: 'wait' }) } }
     if (f.t === 'bump') sign('bump', g, f.s - 30, 6.2);
     if (f.t === 'bus' && Math.random() < (cfg.bus ? 1 : .7)) { const m = new T.Group(); box(2.44, 2.7, 10.5, 0x2f8a55, 0, 1.75, 0, m); box(2.46, .9, 9.6, glass, 0, 2.3, 0, m); box(2.46, .5, 9.6, tyre, 0, .35, 0, m); box(2.2, .5, .1, 0xfff6cf, 0, .9, -5.3, m); S.add(m);
       const o = addV(m, g, f.s, 7.1, 0, 0, 'bus', 10.5, 1.22); o.state = 'wait'; o.vmax = 7; o.tm = 0; blinkers(o, [-1.25], [-5, 5]); leads.push(o); f.bus = o }
@@ -292,7 +313,7 @@ export function createDrive(cfg, hooks = {}) {
       const o = addV(m, g, f.s, ln, 0, 0, 'works', 8.2, 1.15); o.hz = [-1, 1].map(x => box(.2, .2, .2, 0xffa51a, x, 1.25, 4, m)); dads.push(o); sign('works', g, f.s - 40, 6.2); sign('narrow', g, f.s - 20, 6.2) }
     if (f.t === 'amb') { const m = new T.Group(); box(2, 1.9, 5.4, 0xf6f6f6, 0, 1.4, 0, m); box(2.02, .6, 1.4, glass, 0, 1.75, -1.7, m); box(2.03, .28, 5.42, COL.red, 0, 1.15, 0, m); box(2.04, .45, 4.4, tyre, 0, .35, 0, m); const bl = [-.55, .55].map(x => { const q = box(.6, .28, .4, new T.MeshBasicMaterial({ color: 0x2a6bff }), x, 2.5, -1.6, m); return q }); for (const x of [-.7, .7]) box(.36, .2, .06, 0xfff6cf, x, .85, -2.72, m); m.visible = false; S.add(m);
       const o = addV(m, g, -99, 1.8, 0, 0, 'amb', 5.6, 1.02); o.on = false; o.s0 = f.s; o.bl = bl; o.w0 = 0; o.state = 'wait'; ambs.push(o) }
-    if (f.t === 'truck') { const m = new T.Group(); box(2.4, 2.8, 7.5, 0xdedede, 0, 1.9, .6, m); box(2.3, 1.9, 1.9, 0x2f5f9a, 0, 1.45, -3.9, m); box(2.44, .55, 9, tyre, 0, .4, 0, m); S.add(m); const o = addV(m, g, f.s, ln, 0, 0, 'truck', 9.4, 1.22); o.state = 'wait'; o.vmax = 5.5; leads.push(o) }
+    if (f.t === 'truck') { const m = new T.Group(); box(2.4, 2.8, 7.5, 0xdedede, 0, 1.9, .6, m); box(2.3, 1.9, 1.9, 0x2f5f9a, 0, 1.45, -3.9, m); box(2.44, .55, 9, tyre, 0, .4, 0, m); S.add(m); const o = addV(m, g, f.s, ln, 0, 0, 'truck', 9.4, 1.22); o.state = 'wait'; o.vmax = fast(g) ? 15 : 5.5; leads.push(o) }
     if (f.t === 'pull') { const o = addV(carMesh(pick(pal)), g, f.s, 4.65, 0, 0, 'pull'); o.state = 'wait'; o.vmax = 8.3; o.tm = 0; blinkers(o, [-.92], [-2.1, 2.1]); leads.push(o) }
     if (f.t === 'cyc') { const m = new T.Group(); box(.08, .5, 1.5, 0x222222, 0, .55, 0, m); for (const z of [-.6, .6]) { const w = new T.Mesh(new T.TorusGeometry(.32, .04, 6, 14), tyre); w.rotation.y = Math.PI / 2; w.position.set(0, .34, z); m.add(w) }
       const b = new T.Mesh(new T.CapsuleGeometry(.2, .5, 4, 8), M(0xe0622b)); b.position.set(0, 1.25, .05); b.rotation.x = -.35; const h = new T.Mesh(new T.SphereGeometry(.17, 10, 8), M(0xf2f2f2)); h.position.set(0, 1.78, -.18); m.add(b, h); S.add(m);
@@ -420,7 +441,7 @@ export function createDrive(cfg, hooks = {}) {
     }
     ego.steer += (sIn * cap - ego.steer) * Math.min(1, dt * (cap > .5 ? 8 : 5));
     if (crawl) { const s = ego.gear, u = Math.abs(ego.v), mx = s > 0 ? 2.2 : 1.3; ego.v = s * Math.max(0, u + ((gas && u < mx ? 1.1 : 0) - (gas ? 0 : .9) - brk * BR) * dt) }
-    else if (ego.gear > 0) ego.v = clamp(ego.v + (gas * 2.4 - brk * BR - .3 - .003 * ego.v * ego.v) * dt, 0, 19); else ego.v = clamp(ego.v - gas * 1.6 * dt + (brk * BR + .3) * dt, -2.8, 0);
+    else if (ego.gear > 0) ego.v = clamp(ego.v + (gas * 2.4 - brk * BR - .3 - .003 * ego.v * ego.v) * dt, 0, g.limit > 50 ? 25 : Math.max(19, ego.v - 2 * dt)); else ego.v = clamp(ego.v - gas * 1.6 * dt + (brk * BR + .3) * dt, -2.8, 0);
     ego.hd += ego.v / 2.6 * Math.tan(ego.steer) * dt;
     const da = angDiff(ego.hd, g.hd); if (Math.abs(sIn) < .05 && !inBox && !park.man && Math.abs(da) < .6 && ego.v > 0) ego.hd -= da * (1 - Math.exp(-1.6 * dt));
     const px0 = ego.x, pz0 = ego.z, ph0 = ego.hd - ego.v / 2.6 * Math.tan(ego.steer) * dt; ego.x += Math.sin(ego.hd) * ego.v * dt; ego.z -= Math.cos(ego.hd) * ego.v * dt; if (park.man) { const w = 1.3 * (ego.hd - ph0); ego.x += Math.cos(ego.hd) * w; ego.z += Math.sin(ego.hd) * w } // בחניה הרכב מסתובב סביב הסרן האחורי, ולכן האף נפתח החוצה
@@ -485,7 +506,7 @@ export function createDrive(cfg, hooks = {}) {
     for (const o of leads) if (o.state === 'hold') { if (o.ped.state === 'done' || (o.ped.state === 'walk' && o.ped.d < 1.2)) o.state = 'run'; else if (G === o.g && front > o.s + 1.8 && front < o.s + 5 && kmh > 16) err('wp' + ego.ci, 'h', 'עברת רכב שעצר לפני מעבר חצייה בלי להאט') }
     for (const o of onc) { if (o.g !== G) o.g = G; if (ambOn) continue; const gap = o.s - ego.s - 4.2;
       if (ego.d < .3 && gap > 0 && gap < 55 && o.on) { o.v = Math.max(0, o.v - (gap < 25 ? 9 : 4) * dt); if (gap < 16 && o.v < o.v0 * .5 && ego.v > 1) { if (dads.some(q => q.kind === 'works' && q.g === G && Math.abs(q.s - ego.s) < 26)) err('nr' + ego.ci, 'h', 'נכנסת לקטע הצר כשרכב בא ממולך'); else err('oc' + st.ovN, 'h', 'עקיפה שאילצה רכב מהכיוון הנגדי לבלום') } } else o.v = Math.min(o.v0, o.v + 3 * dt);
-      o.s -= o.v * dt; if ((o.s < ego.s - 50 || o.s < G.j0 + 2) && !(o.s > -900 && (ego.d < .3 || slow.some(q => q.on && q.g === G && q.s - ego.s > -5 && q.s - ego.s < 60)))) { const ns = ego.s + rnd(150, 260); if (ns < G.len - 25) { o.s = ns; o.v = o.v0 = rnd(9, 11) } else o.s = -999 } o.m.visible = o.on = o.s > -900 }
+      o.s -= o.v * dt; if ((o.s < ego.s - 50 || o.s < G.j0 + 2) && !(o.s > -900 && (ego.d < .3 || slow.some(q => q.on && q.g === G && q.s - ego.s > -5 && q.s - ego.s < 60)))) { const ns = ego.s + rnd(150, 260); if (ns < G.len - 25) { o.s = ns; o.v = o.v0 = fast(G) ? rnd(17, 20) : rnd(9, 11) } else o.s = -999 } o.m.visible = o.on = o.s > -900 }
     for (const o of rings) { const er = Math.hypot(ego.x - o.rg.c[0], ego.z - o.rg.c[1]), eph = Math.atan2(ego.x - o.rg.c[0], -(ego.z - o.rg.c[1])), ga = angDiff(o.ph, eph);
       const cf = er < o.rg.jw - .3 && er > 4 && ga > 0 && ga < 1.5; if (o.cv == null) o.cv = o.rv; o.cv = cf ? Math.max(0, o.cv - 6 * dt) : Math.min(o.rv, o.cv + 2 * dt); o.ph -= o.cv / o.rr * dt;
       if (cf && ga < .7 && o.rg === G && ego.v > .5 && Math.abs(angDiff(ringRem(G).ph, G.hd + Math.PI)) < .7 && ringRem(G).r < G.jw + 2) err('ry' + ego.ci, 'h', 'לא נתת זכות קדימה לרכב בתוך הכיכר'); o.s = o.rr * Math.cos(o.ph); o.d = o.rr * Math.sin(o.ph); o.ho = o.ph - Math.PI / 2 }
@@ -502,9 +523,10 @@ export function createDrive(cfg, hooks = {}) {
         if (o.s < gg.j0 + 4 || (ego.ci > gg.i && Math.hypot(cx - ego.x, cz - ego.z) > 90)) { o.on = false; o.m.visible = false } } }
     for (const p of peds) { if (p.state === 'wait' && G === p.g && p.s - ego.s < (p.tr ? Math.max(p.tr, ego.v * 2.6) : Math.max(45, ego.v * 4)) && p.s > ego.s + 6) p.state = 'walk'; if (p.state === 'walk') { p.d += p.dir * 1.4 * dt; if (p.dir * p.d > 6.5) p.state = 'done' } }
     for (const o of leads) { if (!o.on) continue; const gg = o.g;
-      if (o.path) { o.v = Math.min(o.vmax, o.v + 1.5 * dt); followPath(o, dt); continue }
+      if (o.path) { const [x, z] = pos(o), h = o.g.hd + o.ho, dx = ego.x - x, dz = ego.z - z, ah = dx * Math.sin(h) - dz * Math.cos(h), sd = Math.abs(dx * Math.cos(h) + dz * Math.sin(h)); // רכב שפונה בצומת עוצר לפניך ולא נכנס בך
+        const block = ah > 0 && ah < o.len / 2 + 7 && sd < 2.3; o.v = block ? Math.max(0, o.v - 9 * dt) : Math.min(o.vmax, o.v + 1.5 * dt); if (o.v > 0) followPath(o, dt); continue }
       const gap = gg === G ? o.s - ego.s : 999, lane = () => o.d0 && lanesAt(gg, o.s + 12).includes(o.d0) ? o.d0 : (gg.wide || gg.pk != null ? lanesAt(gg, o.s + 12) : [1.8]).slice(-1)[0];   // רכב איטי נצמד לימין
-      if (o.state === 'wait') { if (o.kind === 'truck') { if (gap < 70 && gap > -20) o.state = 'run' } else if (gap < Math.max(o.kind === 'bus' ? 45 : 40, ego.v * (o.kind === 'bus' ? 4.5 : 4.2)) && gap > (o.kind === 'bus' ? 22 : 26)) { o.state = 'sig'; o.tm = 0 } }
+      if (o.state === 'wait') { if (o.kind === 'truck') { if (gap < (fast(gg) ? 120 : 70) && gap > -20) o.state = 'run' } else if (gap < Math.max(o.kind === 'bus' ? 45 : 40, ego.v * (o.kind === 'bus' ? 4.5 : 4.2)) && gap > (o.kind === 'bus' ? 22 : 26)) { o.state = 'sig'; o.tm = 0 } }
       else if (o.state === 'sig') { o.tm += dt; o.hz.forEach(h => h.visible = st.t % .5 < .25); const safe = gap > 14 + ego.v * 1.3 || gap < -(o.len / 2 + 4) || gg !== G; // יוצא רק כשיש רווח. אם עקפת אוטובוס שמאותת, זו טעות
         if (o.tm > 1.7 && !safe && o.kind === 'bus' && gap < 6 && gap > -6 && ego.v > 2.5 && Math.abs(ego.d - nearest(lanesAt(gg, o.s), 4.3)) < 1.3) err('bs' + gg.i, 'h', 'לא אפשרת לאוטובוס לצאת מהתחנה'); if (o.tm > 1.7 && safe) o.state = 'out' }
       if (o.state === 'out' || o.state === 'run') { const nxg = gg.turn === 'S' ? segs[gg.i + 1] : null, td0 = o.thru && o.s > gg.len + JW ? (nxg ? lanesAt(nxg, nxg.j0 + 14).slice(-1)[0] : 1.8) : lane(), merging0 = o.state === 'out' && o.d > td0 + .5;
@@ -513,8 +535,9 @@ export function createDrive(cfg, hooks = {}) {
         if (merging && o.kind === 'bus' && gg === G && ego.s > o.s - 7 && ego.s < o.s + 8 && ego.v > 2.5 && Math.abs(ego.d - td) < 1.3) err('bs' + gg.i, 'h', 'לא אפשרת לאוטובוס לצאת מהתחנה');
         const blockEgo = gg === G && Math.abs(ego.d - o.d) < 2.6 && ego.s - o.s > 0 && ego.s - o.s < o.len / 2 + 7 + o.v, red = !o.thru && gg.jt === 'light' && !['g', 'gf'].includes(lightState(gg)) && o.s > gg.line - o.len / 2 - 9 && o.s < gg.line - o.len / 2;
         const jam = (dd && egoLeft && dd.s - o.s < o.len / 2 + 9 && o.d > dd.d - 2.4) || leads.some(q => q !== o && q.on && !q.path && q.g === gg && q.state !== 'wait' && q.state !== 'sig' && q.s > o.s && q.s - o.s < (q.len + o.len) / 2 + 6 && Math.abs(q.d - o.d) < 2.2);
-        o.v = blockEgo || red || jam ? Math.max(0, o.v - 7 * dt) : Math.min(o.vmax, o.v + 1.6 * dt); o.s += o.v * dt; if (td !== o.d && !(gg === G && Math.abs(ego.s - o.s) < o.len / 2 + 5 && ego.d > td - 2.6 && o.d - td > .4)) o.d += clamp(td - o.d, -dt * (dd ? 1.7 : 1.1), dt * (dd ? 1.7 : 1.1));
-        if (!o.thru && o.s > gg.len - gg.jw - o.len / 2 - 1 && !leadExit(o)) { o.on = false; o.m.visible = false }
+        o.v = blockEgo || red || jam ? Math.max(0, o.v - 7 * dt) : Math.min(fast(gg) && o.s > gg.len - 130 ? Math.max(11, o.v - 3 * dt) : fast(gg) ? Math.max(o.vmax, o.kind === 'bus' ? 12 : 15) : Math.min(o.vmax, 11), o.v + (fast(gg) ? 2.6 : 1.6) * dt); o.s += o.v * dt; if (td !== o.d && !(gg === G && Math.abs(ego.s - o.s) < o.len / 2 + 5 && ego.d > td - 2.6 && o.d - td > .4)) o.d += clamp(td - o.d, -dt * (dd ? 1.7 : 1.1), dt * (dd ? 1.7 : 1.1));
+        const beside = !o.thru && gg.jt === 'rb' && gg === G && Math.abs(ego.d - o.d) > 1.8 && ego.s > o.s - 16 && o.s > gg.len - gg.jw - o.len / 2 - 3 && (o.hw = (o.hw || 0) + dt) < 9; if (beside) { o.s -= o.v * dt; o.v = 0 } // לא נכנס לכיכר כשאתה לצידו
+        if (!beside && !o.thru && o.s > gg.len - gg.jw - o.len / 2 - 1 && !leadExit(o)) { o.on = false; o.m.visible = false }
         if (o.thru && gg.turn === 'S' && o.s > gg.len + gg.jw + 1) { o.g = segs[gg.i + 1]; o.s -= gg.len; o.thru = false }
         if (o.thru && (o.s > gg.len + 150 || (ego.ci > gg.i && Math.hypot(pos(o)[0] - ego.x, pos(o)[1] - ego.z) > 150))) { o.on = false; o.m.visible = false } } }
     for (const c of cycs) { if (c.state === 'wait' && G === c.g && c.s - ego.s < 75) c.state = 'ride'; if (c.state === 'ride') { c.v = 4; c.s += c.v * dt; if (c.s > c.g.len - 55) { c.d += dt * 1.6; if (c.d > 6.6) { c.state = 'done'; c.v = 0; c.on = false } } } }
@@ -545,7 +568,7 @@ export function createDrive(cfg, hooks = {}) {
       if (G.mg && ego.s > G.mg + 2 && ego.s < G.mg + 25 && ego.d > 3.4) err('mg' + ego.ci, 'h', 'לא השתלבת בנתיב השמאלי לפני שהנתיב הסתיים');
       if (lane > 0 && Ls.length === 2 && ego.d < 2.85) { const need = (G.pk != null && ego.s > G.len - 95 && G.mv[0].includes(G.turn)) || (G.jt && G.turn === 'L' && ego.s > G.len - 95) || (G.mg && ego.s > G.mg - 55) || (G.bl && ego.s < G.bl[1] + 25) || slow.some(o => o.on && o.g === G && o.d > 3 && o.s - ego.s > -14 && o.s - ego.s < 70) || G.feats.some(f => f.t === 'bus' && f.s - ego.s > -10 && f.s - ego.s < 60) || ego.s < G.j0 + 18;
         st.krT = need ? 0 : (st.krT || 0) + dt; if (st.krT > 9) err('kr' + ego.ci, 'l', 'נסיעה בנתיב השמאלי בלי סיבה') } else st.krT = 0;
-      { const tr = slow.find(o => o.on && o.v > 0 && o.g === G && Math.abs(o.d - ego.d) < 1.5 && o.s > ego.s); const gap = tr ? tr.s - ego.s - tr.len / 2 - 2.1 : 99; st.fdT = tr && ego.v > 3 && gap < Math.max(2.5, ego.v * (cfg.rain ? .9 : .7)) ? (st.fdT || 0) + dt : 0; if (st.fdT > 2.5) err('fd' + ego.ci, 'l', 'לא שמרת מרחק מהרכב שלפניך'); st.lead = tr && gap < 40 }
+      { const tr = slow.filter(o => o.on && o.v > 0 && o.g === G && Math.abs(o.d - ego.d) < 1.5 && o.s > ego.s).sort((a, b) => a.s - b.s)[0]; const gap = tr ? tr.s - ego.s - tr.len / 2 - 2.1 : 99; st.fdT = tr && ego.v > 3 && gap < Math.max(2.5, ego.v * (cfg.rain ? .9 : .7)) ? (st.fdT || 0) + dt : 0; if (st.fdT > 2.5) err('fd' + ego.ci, 'l', 'לא שמרת מרחק מהרכב שלפניך'); st.lead = tr && gap < 40 }
       for (const f of G.feats) if (f.t === 'bump' && Math.abs(ego.s - f.s) < 1.2 && kmh > 32) err('bp' + ego.ci, 'l', 'מהירות גבוהה מדי על פס האטה');
       for (const c of cycs) if (c.state === 'ride' && c.g === G && Math.abs(ego.s - c.s) < 2.6 && ego.v > c.v + 1 && Math.abs(ego.d - c.d) - 1.27 < 1.5) err('cy' + ego.ci, 'h', 'עקפת רוכב אופניים בלי לשמור מרחק צד');
       if (lane < 0) { st.inLeftT += dt; if (st.inLeftT > 6 && !passing) err('lf' + (st.ovN || 0) + '_' + ego.ci, 'l', 'נסיעה ממושכת בנתיב הנגדי') } else st.inLeftT = 0;
@@ -574,7 +597,8 @@ export function createDrive(cfg, hooks = {}) {
     { const cw = G.feats.find(f => f.t === 'cw' && Math.abs(ego.s - f.s) < 3.2); st.stillT = cw && kmh < .5 && !park.zone ? st.stillT + dt : 0; if (st.stillT > 2.5) err('pw' + ego.ci, 'l', 'עצרת על מעבר חצייה') }
     // התנגשויות
     for (const o of obs) { if (!o.on) continue; const [px, pz] = pos(o); if (Math.abs(px - ego.x) + Math.abs(pz - ego.z) > 16) continue;
-      if (obb(ego.x, ego.z, ego.hd, .92, 2.12, px, pz, o.g.hd + o.ho, o.w, o.len / 2)) { if (park.zone && o.kind === 'parked' && Math.abs(ego.v) < 2.2) { ego.x = px0; ego.z = pz0; ego.hd = ph0; ego.v = 0; err('pc', 'h', 'נגעת ברכב חונה בזמן החניה'); flash('נגעת ברכב חונה. תקן בזהירות', '#E8452C') } else { st.hit = o.kind + '@' + Math.round(o.s) + ',' + o.d.toFixed(1); err('cr', 'x', o.kind === 'cyc' ? 'פגיעה ברוכב אופניים' : 'התנגשות ברכב. הבוחן בלם במקומך') } } }
+      if (obb(ego.x, ego.z, ego.hd, .92, 2.12, px, pz, o.g.hd + o.ho, o.w, o.len / 2)) { if (park.zone && o.kind === 'parked' && Math.abs(ego.v) < 2.2) { ego.x = px0; ego.z = pz0; ego.hd = ph0; ego.v = 0; err('pc', 'h', 'נגעת ברכב חונה בזמן החניה'); flash('נגעת ברכב חונה. תקן בזהירות', '#E8452C') } else if (Math.abs(ego.v) < .3 && o.v > .5 && o.path) { o.v = 0; o.on = false; o.m.visible = false } // עמדת במקום ורכב אחר נגע בך: זו לא טעות שלך
+        else { st.hit = o.kind + '@' + Math.round(o.s) + ',' + o.d.toFixed(1); err('cr', 'x', o.kind === 'cyc' ? 'פגיעה ברוכב אופניים' : 'התנגשות ברכב. הבוחן בלם במקומך') } } }
     for (const sc of scoots) if (sc.state === 'go') { const [x, z] = pos(sc); if (Math.hypot(x - ego.x, z - ego.z) < 1.8) err('sc', 'x', 'פגיעה ברוכב קורקינט') }
     for (const p of [...peds, ...jays]) if (p.state === 'walk') { const [x, z] = pos(p); if (Math.hypot(x - ego.x, z - ego.z) < 1.6) err('ph', 'x', 'פגיעה בהולך רגל') }
     for (const b of balls) if (b.state === 'roll' && b.t > 1.3) { const [x, z] = W(b.g, b.s, b.kd); if (Math.hypot(x - ego.x, z - ego.z) < 1.5) err('ph', 'x', 'פגיעה בילד שרץ אחרי הכדור') }
@@ -596,6 +620,9 @@ if (!COACH) { instr(PT === 'par' ? SAYT.parkPar : SAYT.parkPerp); return }
     if (G.jt === 'rb' && (ego.s > G.len - 90 || G.inRing)) { const ex = SAYT.exit[['R', 'S', 'L'].filter(exists).indexOf(G.turn)], inL = G.mv && G.mv[0].includes(G.turn), inR = G.mv && G.mv[1].includes(G.turn);
       instr(!COACH ? ex : G.inRing && ringRem(G).rem < 1.4 ? SAYC.exitNow : ex + '. ' + (G.rb2 ? SAYC.rb2[inL && !inR ? 'L' : inR && !inL ? 'R' : 'S'] : SAYC.rbYield)); return }
     if (COACH && st.ambOn) { instr(SAYC.amb); return }
+    if (COACH && fast(G) && ego.s > G.len - DROP - 75 && ego.s < G.len - 95 && kmh > 54) { instr(SAYC.slow); return }
+    if (COACH && fast(G) && ego.s > G.j0 + 6 && ego.s < G.j0 + 70) { instr(SAYC.fast); return }
+    if (COACH && G.edge.zone && !(segs[ego.ci - 1] && segs[ego.ci - 1].edge.zone) && ego.s < G.j0 + 40) { instr(SAYC.zone); return }
     if (COACH && G.jam && G.jam.on && ego.s > G.len - 45) { instr(SAYC.jam); return }
     if (COACH && G.bl && ego.s > G.j0 + 4 && ego.s < G.bl[1] - 5) { instr(SAYC.busl); return }
     if (COACH && G.mg && ego.s > G.mg - 50 && ego.s < G.mg + 3 && ego.d > 2.85) { instr(SAYC.merge); return }
@@ -648,7 +675,7 @@ if (!COACH) { instr(PT === 'par' ? SAYT.parkPar : SAYT.parkPerp); return }
   // ---------- נהג אוטומטי לבדיקות (cfg.bot)
   const PK = PARK ? createPark(PT === 'par' ? 'par' : cfg.park === 'back' ? 'back' : 'front', { S, W, g: PG, PS, ego, inp, SAY: SAYC.pk, pose, gear, looked: (n, s) => checked(n, s) }) : null; park.lead = COACH && !!cfg.teach;
   const bs = { lc: 0 };
-  function bot(dt) { if (park.zone && window.__manual) return; const G = segs[ego.ci], kmh = ego.v * 3.6, front = ego.s + 2.1; let v = limitAt(G) - 5, stopAt = 1e9; keys.KeyZ = keys.KeyC = keys.KeyX = 0; inp.stL = inp.stR = 0;
+  function bot(dt) { if (park.zone && window.__manual) return; const G = segs[ego.ci], kmh = ego.v * 3.6, front = ego.s + 2.1; let v = (fast(G) && ego.s > G.len - DROP - 45 ? 50 : limitAt(G)) - 5, stopAt = 1e9; keys.KeyZ = keys.KeyC = keys.KeyX = 0; inp.stL = inp.stR = 0;
     const stopFor = s => { stopAt = Math.min(stopAt, s) }; if (G.jt && G.jt !== 'rb' && G.jt !== 'bend' && G.turn !== 'S' && ego.s > G.len - 26 && !G.intent) turnReq(G, G.turn === 'L' ? -1 : 1); if (st.t % 18 < .4) keys.KeyX = 1; if ((G.jt === 'yield' || G.jt === 'open') && ego.s > G.len - 50) v = Math.min(v, 26);
     if (st.mo < 2) { inp.sig = -1; keys.KeyZ = st.t < 1.2 ? 1 : 0; if (st.t < 1.4) { inp.gas = 0; inp.brake = 1; return } }
     if (park.zone) { inp.gas = inp.brake = 0; return } // את החניה מבצע הנהג האוטומטי של park.js
@@ -657,6 +684,7 @@ if (!COACH) { instr(PT === 'par' ? SAYT.parkPar : SAYT.parkPerp); return }
       if (!G.passed) { if (G.jt === 'stop' && !G.stopped) stopFor(G.line - .8); if (G.jt === 'light' && (ls === 'r' || ls === 'ry' || (ls === 'y' && dl > 6))) stopFor(G.line - .8);
         const c = crosses.find(c => c.g === G); if (c && c.on && c.egoYields && c.dir * c.d > -38 && c.dir * c.d < 7) stopFor(G.line - .8);
         if (G.jt === 'rb' && rings.some(o => { if (o.rg !== G) return false; const ga = angDiff(o.ph, G.hd + Math.PI); return ga > -.5 && ga < 2.1 })) stopFor(G.line - .8);
+        if (G.jt === 'rb' && leads.some(o => { if (!o.on || !o.path || o.v < .5) return false; const [x, z] = pos(o), dx = x - G.c[0], dz = z - G.c[1], ga = angDiff(Math.atan2(dx, -dz), G.hd + Math.PI); return Math.hypot(dx, dz) < G.jw + 4 && ga > -.7 && ga < 2.3 })) stopFor(G.line - .8);
         const o = opps.find(o => o.g === G && o.on && o.state === 'go' && o.s > G.len - 6); if (o && G.turn === 'L') stopFor(G.line - .8) }
       if (G.jt !== 'rb' && G.turn !== 'S' && ego.s > G.len - 62) { inp.sig = G.turn === 'L' ? -1 : 1; if (ego.s > G.len - 50 && ego.s < G.len - 30) keys[G.turn === 'L' ? 'KeyZ' : 'KeyC'] = 1 }
       if (G.jt === 'rb' && G.inRing && ringRem(G).rem < 1.4) inp.sig = 1;
@@ -679,13 +707,13 @@ if (!COACH) { instr(PT === 'par' ? SAYT.parkPar : SAYT.parkPerp); return }
       const sd = all.find(o => o.s > ego.s - 8 && o.d > 3 && o.d < 5.6 && (o.kind === 'dad' || o.v < 1) && !(G.bl && ego.s > G.bl[1] - 2) && o.state !== 'sig' && o.state !== 'wait' && o.s - ego.s < 60); if (sd && !(G.pk != null && ego.s > G.len - 110)) want = 1.45;
       const cur = ego.d > 2.85 ? 4.3 : 1.45, occ = all.some(o => (want > 3 ? o.d > 3 : o.d < 3) && o.s - ego.s > -14 && o.s - ego.s < (o.v > 2 ? 14 + Math.max(0, ego.v - o.v) * 3.5 : 55));
       if (want !== cur && !occ && !(G.pk != null && ego.s > G.len - 48) && (G.mg ? lanesAt(G, ego.s + 3).length === 2 : ego.s > G.j0 + 8 && lanesAt(G, ego.s + 25).length === 2)) bs.ch = { dir: want < cur ? -1 : 1, want, t: 0 } }
-    else if (blk && (blk.kind === 'dad' || blk.kind === 'works') && !bs.ov && blk.s - ego.s < 30 && blk.s > ego.s) { v = Math.min(v, 14); const clear = !onc.some(o => o.on && o.s > ego.s - 6 && o.s - ego.s < 125) && !solid(G, ego.s) && !solid(G, ego.s + 12); if (clear) bs.ov = { o: blk, t: 0, ph: 0 }; else stopFor(blk.s - blk.len / 2 - (blk.kind === 'works' ? 6 : 9)) }
+    else if (blk && (blk.kind === 'dad' || blk.kind === 'works') && !bs.ov && blk.s - ego.s < 30 && blk.s > ego.s) { v = Math.min(v, 14); const clear = !onc.some(o => o.on && o.s > ego.s - 6 && o.s - ego.s < 125) && !solid(G, ego.s) && !solid(G, ego.s + 12) && !st.ambOn; if (clear) bs.ov = { o: blk, t: 0, ph: 0 }; else stopFor(blk.s - blk.len / 2 - (blk.kind === 'works' ? 6 : 9)) }
     const fr = all.filter(o => o.s > ego.s && Math.abs(o.d - ego.d) < 1.9).sort((a, b) => a.s - b.s)[0];
     if (fr && !bs.ov) { const blk = fr, gap = blk.s - ego.s - blk.len / 2 - 2.1, aim = st.tgt != null ? st.tgt : nearest(Ls, Math.max(ego.d, .5)), away = Math.abs(aim - blk.d) > 2; if (gap < 9 + ego.v * 1.2) v = Math.min(v, away ? (gap < 5 ? 5 : 14) : Math.max(0, blk.v * 3.6 - (gap < 6 ? 12 : 2))); if (gap < (away ? 1.2 : 4)) stopFor(ego.s + 2.1) }
     if (bs.ov) { const o = bs.ov; o.t += dt; if (o.ph === 0) { inp.sig = -1; keys.KeyZ = 1; v = Math.min(v, 12); if (o.t > .9) { laneShift(-1); o.ph = 1 } }
       else if (o.ph === 1) { v = 34; if (ego.s > o.o.s + o.o.len / 2 + 7) { const rt = all.filter(d => d !== o.o && d.d > 0 && d.d < 4 && d.s > ego.s - 11), nx = rt.find(d => !(d.v > 1) && d.s - ego.s < 38), mv = rt.find(d => d.v > 1 && d.s - ego.s < 17); if (nx) o.o = nx; else if (mv) v = Math.max(8, mv.v * 3.6 - 10); else { o.ph = 2; o.t = 0 } } } else if (o.ph === 2) { inp.sig = 1; keys.KeyC = 1; v = 30; if (o.t > .9) { laneShift(1); o.ph = 3 } } else { inp.sig = 1; if (ego.d > 1.2) { bs.ov = null; inp.sig = 0 } } }
     if (G === PG && PARK && ego.s > PS - 50) v = Math.min(v, 15);
-    const dStop = stopAt - front, vStop = dStop < 60 ? Math.sqrt(Math.max(0, 2 * 3.2 * (dStop - .4))) * 3.6 : 999; v = Math.min(v, vStop);
+    const dStop = stopAt - front, vStop = dStop < 90 ? Math.sqrt(Math.max(0, 2 * 3.2 * (dStop - .4))) * 3.6 : 999; v = Math.min(v, vStop);
     inp.gas = kmh < v - 1 ? 1 : 0; inp.brake = kmh > v + 2 || (dStop < .6) ? 1 : 0 }
 
   // ---------- ציור
@@ -699,6 +727,7 @@ if (!COACH) { instr(PT === 'par' ? SAYT.parkPar : SAYT.parkPerp); return }
     for (const sc of scoots) { const [x, z] = pos(sc); sc.m.position.set(x, 0, z); sc.m.rotation.y = -(sc.g.hd - Math.PI / 2) }
     for (const g of segs) if (g.lamps) { const s = lightState(g), bl = st.t % .7 < .35; g.lamps.forEach((m, k) => { const lit = k === 0 ? (s === 'r' || s === 'ry') : k === 1 ? (s === 'y' || s === 'ry') : (s === 'g' || (s === 'gf' && bl)); m.material.color.setHex(lit ? m.userData.c : 0x222222) }) }
     if (rain) { rain.position.set(ego.x, 5 - (st.t * 13) % 10 - 5, ego.z); rain.rotation.set(-Math.min(.6, ego.v / 26), -ego.hd, 0, 'YXZ'); const a = (1 - Math.cos(st.t * 4.2)) / 2 * 1.5 - .1; wipers.forEach(w => { w.rotation.z = 1.35 - a * 1.6 }) }
+    if (sunG) { const h = sunG.userData.h; sunG.position.set(ego.x + Math.sin(h) * 260, 34, ego.z - Math.cos(h) * 260) }
     for (const a of ambs) if (a.on) a.bl.forEach((q, k) => { q.visible = (st.t * 5 + k) % 2 < 1 });
     cab.position.set(ego.x, sus.y, ego.z); cab.rotation.y = -ego.hd; cab.rotation.x = sus.p; cab.updateMatrixWorld(true); wheel.rotation.z = -ego.steer * 4; spoke.rotation.z = 0;
     cam.position.copy(HEAD).applyMatrix4(cab.matrixWorld); cam.rotation.set((-2 + inp.lookPitch) * DEG + sus.p * Math.cos(inp.lookYaw * DEG), -ego.hd + inp.lookYaw * DEG, 0, 'YXZ');
