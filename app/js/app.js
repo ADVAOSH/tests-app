@@ -1,5 +1,5 @@
 // מעטפת האפליקציה: מפת הבית, שיעורים, טסט, דוח, התקדמות והגדרות.
-import { NODES, EDGES, BOUNDS, XS, YS, NC, NR, mapSvg, pin, stroke, pathD, ptsD, boundsOf, nodePt, edgeBetween, describeRoute, routeLen, genRoute, nearNodes, MAPC } from './map.js';
+import { NODES, EDGES, BOUNDS, XS, YS, NC, NR, mapSvg, pin, stroke, ptsD, boundsOf, nodePt, describeRoute, genRoute, nearNodes, MAPC } from './map.js';
 import { LESSONS, TESTS, WEAK2F, RULES, CATS, FACTS, BOOK, UNITS, LEVELS, simOpts, lessonMinutes, testMinutes, lessonOpt, lessonIntro } from './content.js';
 import { SIGNS, GROUPS, signImg } from './signs.js';
 import * as V from './voice.js';
@@ -325,7 +325,7 @@ function drawPassRow() { $('btnPassS').hidden = !Pay.gated; $('btnPassS').textCo
 function drawProgress() {
   const d = store.d, weak = Object.entries(d.weak).sort((a, b) => b[1].n - a[1].n).slice(0, 3);
   $('pPct').textContent = pctGreen() + '%';
-  $('pWeak').innerHTML = weak.length ? weak.map(([k, w]) => `<li><span>${esc(w.txt)}</span><small>${times(w.n)}</small></li>`).join('') : '<li><span>עוד אין נקודות חלשות. צא לנסיעה ראשונה.</span></li>';
+  $('pWeak').innerHTML = weak.length ? weak.map(([, w]) => `<li><span>${esc(w.txt)}</span><small>${times(w.n)}</small></li>`).join('') : '<li><span>עוד אין נקודות חלשות. צא לנסיעה ראשונה.</span></li>';
   const target = weak.length && K2L[weak[0][0]] ? L(K2L[weak[0][0]]) : nextLesson(), b = $('btnWeak'); b.textContent = weak.length && target ? 'תרגול: ' + target.title : target ? 'לשיעור הבא' : 'טסט מלא'; b.onclick = () => target ? openLesson(target.id) : openTest();
   maps.prog = maps.prog || new MapView($('progMap')); maps.prog.fit([BOUNDS.x0 + 60, BOUNDS.y0 + 60, BOUNDS.x1 - BOUNDS.x0 - 120, BOUNDS.y1 - BOUNDS.y0 - 120], visRect($('progMap'), $('progSheet')));
   maps.prog.overlay(u => { let s = ''; for (const e of drivable) if (d.edges[e.id] === 1) { const A = NODES[e.a], B = NODES[e.b]; s += `<path d="M${A.x} ${A.y}L${B.x} ${B.y}" stroke="${MAPC.green}" stroke-width="${e.wide ? 20 : 14}" stroke-linecap="round" fill="none"/>` }
@@ -346,7 +346,7 @@ $('setBig').onchange = e => { store.d.big = e.target.checked; store.save(); appl
 // עזרה תוך כדי נסיעה: עוצר את הסימולציה ומציג שוב את "איך נוהגים"
 $('help').onclick = () => { if (!state.drive || !$('howto').hidden || !$('pause').hidden) return; state.drive.pause(true); openHow(resumeDrive) };
 $('btnHow2').onclick = () => openHow();
-$('btnReset').onclick = () => { $('resetAsk').hidden = false }; $('btnResetNo').onclick = () => { $('resetAsk').hidden = true };
+$('btnReset').onclick = () => { $('resetAsk').hidden = false; $('resetAsk').scrollIntoView({ block: 'center' }); $('btnResetNo').focus({ preventScroll: true }) }; $('btnResetNo').onclick = () => { $('resetAsk').hidden = true };
 $('btnResetYes').onclick = () => { const keep = { onboarded: 1 }; try { localStorage.removeItem(KEY) } catch (e) { } store.load(); Object.assign(store.d, keep); store.save(); show('home') };
 $('btnStart').onclick = () => { store.d.onboarded = 1; store.d.testDate = $('obDate').value || null; store.save(); show('home') };
 
