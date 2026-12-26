@@ -24,6 +24,9 @@ export function speak(text, who = 'c') {
 // חבטה עמומה כשגלגל עולה על פס האטה
 export function thump(k = 1) { if (!ctx || ctx.state !== 'running') return; try { const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(95, t); o.frequency.exponentialRampToValueAtTime(38, t + .14);
     g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(Math.min(.6, .18 + .4 * k), t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + .2); o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + .22) } catch (e) { } }
+// מישהו אחר נגע בדוושה או בהגה: בבלם חריקת צמיגים קצרה, בהגה טפיחה של יד
+export function stepIn(m) { if (!ctx || ctx.state !== 'running') return; thump(1); if (m !== 'b') return; try { const t = ctx.currentTime, b = ctx.createBuffer(1, ctx.sampleRate * .6, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = b; f.type = 'bandpass'; f.Q.value = 9; f.frequency.setValueAtTime(1150, t); f.frequency.linearRampToValueAtTime(820, t + .55); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(.32, t + .05); g.gain.exponentialRampToValueAtTime(.0001, t + .58); s.connect(f); f.connect(g); g.connect(ctx.destination); s.start(t) } catch (e) { } }
 // סירנה של רכב חירום, לפי המרחק (0 עד 1), ורעש גשם קבוע
 let sir = null, rn = null;
 export function siren(k) { if (!ctx) return; try { if (k <= 0) { if (sir) { sir.o.stop(); sir.l.stop(); sir = null } return } if (ctx.state !== 'running') return;
