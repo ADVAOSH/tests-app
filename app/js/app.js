@@ -19,7 +19,7 @@ const str = (x, n = 200) => typeof x === 'string' ? x.slice(0, n) : '';
 function cleanRes(r) { if (!isObj(r) || !Array.isArray(r.path) || !Array.isArray(r.errs)) return null;
   const path = r.path.filter(Array.isArray).slice(0, 5000).map(p => [num(p[0]), num(p[1])]); if (!path.length) return null; const n = isObj(r.n) ? r.n : {};
   return { pass: !!r.pass, stopped: !!r.stopped, complete: !!r.complete, time: num(r.time), n: { l: num(n.l), h: num(n.h), x: num(n.x) }, path, edges: [],
-    errs: r.errs.filter(isObj).slice(0, 200).map(e => ({ k: str(e.k, 8), sev: ['l', 'h', 'x'].includes(e.sev) ? e.sev : 'l', txt: str(e.txt), street: str(e.street, 80), t: num(e.t), x: num(e.x), z: num(e.z) })) } }
+    errs: r.errs.filter(isObj).slice(0, 200).map(e => ({ k: str(e.k, 8), sev: ['l', 'h', 'x'].includes(e.sev) ? e.sev : 'l', txt: str(e.txt), ...(e.iv === 'b' || e.iv === 'w' ? { iv: e.iv } : {}), street: str(e.street, 80), t: num(e.t), x: num(e.x), z: num(e.z) })) } }
 function clean(d) {
   for (const k of ['lessons', 'edges', 'weak']) if (!isObj(d[k])) d[k] = {};
   for (const k of ['assist', 'voice', 'gyro']) d[k] = d[k] !== false;
@@ -295,10 +295,11 @@ function finishDrive(res) {
   stack.length = 1; show(res.stopped ? 'stopped' : 'report');
 }
 
+const ivTxt = (e, mode) => !e.iv ? '' : (mode === 'test' ? 'הבוחן ' : 'המורה ') + (e.iv === 'b' ? 'בלם במקומך' : 'תפס את ההגה');
 // ---------- עצירת טסט
 function drawStopped() {
   const res = state.res, e = res.errs.find(x => x.sev === 'x') || res.errs[res.errs.length - 1], rule = RULES[e.k];
-  $('sHead').innerHTML = (state.ctx.mode === 'test' ? 'הטסט' : 'השיעור') + '<br>נעצר.'; $('sWhen').textContent = `דקה ${mmss(e.t)} · ${e.street}`; $('sTxt').textContent = e.txt; $('sTip').textContent = rule ? rule[1] : '';
+  $('sHead').innerHTML = (state.ctx.mode === 'test' ? 'הטסט' : 'השיעור') + '<br>נעצר.'; $('sWhen').textContent = `דקה ${mmss(e.t)} · ${e.street}`; $('sTxt').textContent = (e.iv ? ivTxt(e, state.ctx.mode) + ': ' : '') + e.txt; $('sTip').textContent = rule ? rule[1] : '';
   const r = $('sMap').getBoundingClientRect(), w = 320, h = w * (r.height || 118) / (r.width || 342); $('sMap').innerHTML = mapSvg(pin('stop', e.x, e.z, '', .8), [e.x - w / 2, e.z - h / 2, w, h]);
 }
 $('btnRetry').onclick = () => { const l = state.ctx.lesson; if (!l) return startTest(); if (!lessonOpen(l)) return openPass(); goFull(); startDrive(state.cfg, state.ctx) };
@@ -313,7 +314,7 @@ function drawReport() {
   // בשיעור: האם מה שהשיעור בא ללמד הצליח, גם אם הייתה טעות בנושא אחר
   { const g = $('rGoal'), l = ctx.lesson; g.hidden = !l; if (l) { const miss = res.errs.find(e => K2L[e.k] === l.id), ok = res.complete && !miss; g.className = 'goal ' + (ok ? 'ok' : 'no'); g.textContent = ok ? `מטרת השיעור הושגה: ${l.title}` : miss ? 'מה לתרגל שוב: ' + miss.txt : 'מטרת השיעור עוד מחכה: הנסיעה לא הושלמה' } }
   const full = Pay.unlocked(), more = full ? 0 : Math.max(0, res.errs.length - 1);
-  $('rList').innerHTML = res.errs.length ? (full ? res.errs : res.errs.slice(0, 1)).map((e, i) => { const r = RULES[e.k]; return `<li><span class="n ${e.sev === 'l' ? '' : 'h'}">${i + 1}</span><div><b>${esc(e.txt)}</b><small>דקה ${mmss(e.t)} · ${esc(e.street)}${r ? ' · ' + CATS[r[0]] : ''}</small>${r ? `<span>${r[1]}</span>` : ''}</div></li>` }).join('')
+  $('rList').innerHTML = res.errs.length ? (full ? res.errs : res.errs.slice(0, 1)).map((e, i) => { const r = RULES[e.k]; return `<li><span class="n ${e.sev === 'l' ? '' : 'h'}">${i + 1}</span><div><b>${esc(e.txt)}</b><small>דקה ${mmss(e.t)} · ${esc(e.street)}${r ? ' · ' + CATS[r[0]] : ''}${e.iv ? ' · <b class="ivt">' + ivTxt(e, ctx.mode) + '</b>' : ''}</small>${r ? `<span>${r[1]}</span>` : ''}</div></li>` }).join('')
     : `<li class="clean">נסיעה נקייה. אף טעות לא נרשמה.</li>`;
   $('rMore').hidden = !more; $('rMoreTxt').textContent = more === 1 ? 'עוד טעות אחת בדוח המלא' : `עוד ${more} טעויות בדוח המלא`;
   $('rNote').textContent = (!res.complete && !res.stopped ? 'הנסיעה לא הושלמה. ' : '') + 'עוברים עם עד 2 טעויות קלות, בלי טעות חמורה ובלי עצירת טסט.';

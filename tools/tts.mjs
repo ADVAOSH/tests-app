@@ -30,11 +30,13 @@ const add = (set, text) => split(text).forEach(s => set.add(s));
 lits(between('/*SAY-T*/', '/*SAY-C*/')).forEach(s => { add(tester, s); add(coach, s) });
 lits(between('/*SAY-C*/', '/*SAY-END*/')).forEach(s => add(coach, s));
 // כל קריאה ל-err(key, sev, text[, sayText]): הטקסט נאמר בשיעור, וטעות שעוצרת את הטסט (x) נאמרת גם בטסט
-for (let i = sim.indexOf('err('); i >= 0; i = sim.indexOf('err(', i + 4)) {
+// טעויות שבהן הבוחן מתערב (הטבלה IV) נאמרות גם הן בטסט. act() היא קריאה ל-err מתוך ההתערבות המוקדמת
+const IVK = new Set([...between('const IV = {', 'export function createDrive(').matchAll(/(\w\w): '/g)].map(m => m[1]));
+for (const { index: i } of sim.matchAll(/(?:err|act)\(/g)) {
   if (/[\w$.]/.test(sim[i - 1] || '')) continue;
   let d = 0, j = i + 3, q = null; for (; j < sim.length; j++) { const c = sim[j]; if (q) { if (c === '\\') j++; else if (c === q) q = null } else if (c === "'" || c === '`' || c === '"') q = c; else if (c === '(') d++; else if (c === ')' && --d === 0) break }
   const call = sim.slice(i, j + 1); if (call.startsWith('err(k,')) continue;
-  const tpl = call.includes('`'), texts = lits(tpl ? call.replace(/`[^`]*`/g, '') : call), stop = /,\s*'x'\s*,/.test(call);
+  const tpl = call.includes('`'), texts = lits(tpl ? call.replace(/`[^`]*`/g, '') : call), stop = /,\s*'x'\s*,/.test(call) || IVK.has((call.match(/^(?:err|act)\('(\w\w)/) || [])[1]);
   for (const t of texts) { add(coach, t); if (stop) add(tester, t) }
 }
 for (const l of LESSONS) add(coach, lessonIntro(l));

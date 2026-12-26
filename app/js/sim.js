@@ -30,7 +30,8 @@ function armFrame(g, t) { const h = g.hd + t * Math.PI / 2; return { ox: g.c[0],
 /*SAY-T*/ const SAYT = { belt: 'חגור חגורת בטיחות', go: 'צא לדרך כשאפשר', straight: 'המשך ישר',
   turn: { L: 'בצומת הבא פנה שמאלה', R: 'בצומת הבא פנה ימינה', S: 'בצומת הבא סע ישר' }, first: { L: 'פנה שמאלה באפשרות הראשונה', R: 'פנה ימינה באפשרות הראשונה' },
   exit: ['בכיכר צא ביציאה הראשונה', 'בכיכר צא ביציאה השנייה', 'בכיכר צא ביציאה השלישית'],
-  parkPar: 'חנה במקביל בין שני הרכבים מימין', parkPerp: 'חנה בניצב במקום הפנוי מימין', parkSoonPar: 'בהמשך תחנה במקביל בצד ימין', parkSoonPerp: 'בהמשך תחנה בניצב בחניון מימין' };
+  parkPar: 'חנה במקביל בין שני הרכבים מימין', parkPerp: 'חנה בניצב במקום הפנוי מימין', parkSoonPar: 'בהמשך תחנה במקביל בצד ימין', parkSoonPerp: 'בהמשך תחנה בניצב בחניון מימין',
+  iv: { b: 'בלמתי במקומך', w: 'תפסתי את ההגה' } };
 /*SAY-C*/ const SAYC = { moveOut: 'אותת שמאלה, הבט במראה השמאלית, וצא מהחניה', careful: 'צא לדרך בזהירות', backRight: 'חזור לנתיב הימני', exitNow: 'אותת ימינה וצא מהכיכר', rbYield: 'זכות קדימה למי שבכיכר',
   rb2: { L: 'כיכר דו־נתיבית: לפנייה שמאלה נכנסים מהנתיב השמאלי', R: 'כיכר דו־נתיבית: לפנייה ימינה נכנסים מהנתיב הימני', S: 'כיכר דו־נתיבית: ישר אפשר משני הנתיבים' },
   merge: 'הנתיב הימני מסתיים. עבור לנתיב השמאלי', fast: 'כביש בין־עירוני. מותר עד 80, בנתיב הימני', slow: 'המהירות יורדת ל־50. שחרר את הגז והאט', zone: 'אזור מיתון תנועה. סע לאט, עד 30', busl: 'הנתיב הימני שמור לתחבורה ציבורית. סע בנתיב השמאלי', jam: 'הצומת חסום. חכה לפני הקו עד שיתפנה מקום', amb: 'רכב חירום מאחור. היצמד לימין והאט', bend: { L: 'עקומה חדה שמאלה לפניך. האט', R: 'עקומה חדה ימינה לפניך. האט' },
@@ -42,6 +43,10 @@ function armFrame(g, t) { const h = g.hd + t * Math.PI / 2; return { ox: g.c[0],
   feat: { cw: 'מעבר חצייה לפניך', dad: 'רכב עומד לפניך. עקוף בבטחה', truck: 'משאית איטית. אפשר להישאר מאחוריה או לעקוף כשבטוח', bump: 'פס האטה לפניך. האט', bus: 'תחנת אוטובוס. אם האוטובוס מאותת, תן לו לצאת', cyc: 'רוכב אופניים. עוקפים רק עם מטר וחצי מרווח', works: 'עבודות בכביש. תן לרכב שבא ממול לעבור, ואז עקוף', van: 'רכב עצר לפני מעבר חצייה. האט, כנראה מישהו חוצה' } };
 /*SAY-END*/
 const flat = o => typeof o === 'string' ? [o] : Object.values(o).flatMap(flat);
+
+// טעויות מסוכנות שבהן מי שיושב ליד הנהג מתערב: b = לוחץ על הבלם שלו, w = תופס את ההגה ומחזיר לנתיב. בשיעור זה המורה, בטסט הבוחן.
+// tools/tts.mjs קורא את הטבלה, כי בטסט הבוחן מסביר בקול רק את הטעויות האלה
+const IV = { rl: 'b', st: 'b', pd: 'b', pj: 'b', pb: 'b', ph: 'b', sc: 'b', cr: 'b', yd: 'b', ry: 'b', lo: 'b', bs: 'b', nr: 'b', wp: 'b', bt: 'b', cy: 'b', sp: 'b', wr: 'b', ne: 'b', oc: 'w', so: 'w', oj: 'w', ox: 'w', us: 'w', bl: 'w', cb: 'w' };
 
 export function createDrive(cfg, hooks = {}) {
   const ac = new AbortController(), on = (t, ev, fn, o = {}) => t.addEventListener(ev, fn, { ...o, signal: ac.signal });
@@ -336,6 +341,8 @@ export function createDrive(cfg, hooks = {}) {
   for (const px of [-.95, .95]) { const p = box(.08, .9, .08, 0x1a1b1e, px, 1.42, -1, cab); p.rotation.x = -.5 }
   box(.06, .45, 1.6, 0x26272b, -.98, .85, .1, cab); box(.06, .45, 1.6, 0x26272b, .98, .85, .1, cab); box(1.8, .1, 1.6, COL.green, 0, .68, -2.1, cab);
   const wheel = new T.Mesh(new T.TorusGeometry(.17, .022, 8, 24), M(0x0d0e10)); wheel.position.set(-.4, .98, -.62); wheel.rotation.x = -.35; cab.add(wheel); const spoke = box(.3, .03, .02, 0x0d0e10, 0, 0, 0, wheel);
+  // היד של המורה (או הבוחן) שמגיעה מהמושב הימני אל ההגה
+  const hand = new T.Group(); { const sl = box(.5, .085, .085, 0x2f5f9a, .36, .03, .1, hand); sl.rotation.y = -.35; box(.13, .07, .1, 0xc98f68, .07, .02, 0, hand); for (let i = 0; i < 4; i++) box(.075, .022, .02, 0xc98f68, -.02, .045, -.036 + i * .024, hand); hand.position.set(-.27, 1.09, -.6); hand.visible = false; cab.add(hand) }
   if (rain) for (const x of [-.62, .12]) { const w = new T.Group(); w.position.set(x, .93, -1.02); box(.02, .62, .02, 0x0d0e10, 0, .31, 0, w); cab.add(w); wipers.push(w) }
   const mirrors = [];
   function mirror(name, w, h, pos, cpos, yaw, fov, ry) { const rt = new T.WebGLRenderTarget(224, Math.round(224 * h / w)); const cam = new T.PerspectiveCamera(fov, w / h, .1, 200);
@@ -393,21 +400,27 @@ export function createDrive(cfg, hooks = {}) {
   let gyAlive = null; function gyroCheck() { const a = performance.now() - gyMove < 4000; if (a === gyAlive) return; gyAlive = a; $('mirs').hidden = a; if (!a) { gy0 = null; inp.gyroYaw = inp.gyroPitch = 0 } }
 
   // ---------- מצב הנסיעה, הבוחן והחוקים
+  const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
   const st = { t: 0, run: false, errs: [], flags: {}, inLeftT: 0, overSp: 0, done: false, lastLane: 1, frame: 0, path: [[ego.x, ego.z]], dist: 0, bad: new Set(), mo: startParked ? 0 : 2, slowT: 0, hesT: 0, stillT: 0, belt: !startParked || !!cfg.bot, sig0: 0, sigT: -9, introT: 0, pend: null };
-  function flash(txt, col = '#FFC917') { const el = $('err'); el.textContent = txt; el.style.setProperty('--c', col); el.classList.add('on'); clearTimeout(flash.tm); flash.tm = setTimeout(() => el.classList.remove('on'), 4500) }
-  function err(k, sev, txt, sayTxt) { if (st.flags[k] || st.done || park.demo) return; st.flags[k] = 1; const G = segs[ego.ci]; st.errs.push({ sev, txt, k: k.slice(0, 2), t: st.t, x: ego.x, z: ego.z, edge: G.edge.id, street: G.node && G.node.name && ego.s > G.len - 30 ? G.node.name : G.edge.name }); st.bad.add(G.edge.id);
-    buzz(sev === 'l' ? 40 : [60, 60, 60]); if (COACH || sev === 'x') { flash(txt, sev === 'l' ? '#FFC917' : '#E8452C'); say(sayTxt || txt) } if (sev === 'x') finish() }
+  function flash(txt, col = '#FFC917', who) { const el = $('err'); if (who) { const b = document.createElement('b'), t = document.createElement('span'); b.textContent = who; t.textContent = txt; el.replaceChildren(b, t) } else el.textContent = txt; el.classList.toggle('iv', !!who); el.style.setProperty('--c', col); el.classList.add('on'); clearTimeout(flash.tm); flash.tm = setTimeout(() => el.classList.remove('on'), who ? 6500 : 4500) }
+  // hit = מגע אמיתי. בשיעור, טעות חמורה שהמורה הספיק למנוע לא עוצרת את הנסיעה: הוא בולם, מסביר, וממשיכים
+  function err(k, sev, txt, sayTxt, hit) { const id = k.slice(0, 2); if (st.flags[k] || st.done || st.ending || park.demo || (st.iv && (sev === 'l' || st.iv.m === 'w' && IV[id] === 'w'))) return; st.flags[k] = 1; const G = segs[ego.ci], m = sev !== 'l' && !hit && stepIn(IV[id], id);
+    st.errs.push({ sev, txt, k: id, t: st.t, x: ego.x, z: ego.z, edge: G.edge.id, street: G.node && G.node.name && ego.s > G.len - 30 ? G.node.name : G.edge.name, ...(m ? { iv: m } : {}) }); st.bad.add(G.edge.id);
+    buzz(m ? [140, 60, 140] : sev === 'l' ? 40 : [60, 60, 60]);
+    if (m) { const s = SAYT.iv[m] + '. ' + (sayTxt || txt); flash(txt, '#E8452C', (COACH ? 'המורה ' : 'הבוחן ') + (m === 'b' ? 'בלם' : 'תפס את ההגה')); if (cfg.voice) { st.introT = Math.max(st.introT, st.t + 1 + s.length * .075); say(s) } }
+    else if (COACH || sev === 'x') { flash(txt, sev === 'l' ? '#FFC917' : '#E8452C'); say(sayTxt || txt) }
+    if (sev === 'x' && (TEST || hit || id === 'wr' || id === 'ne')) { if (m) st.ending = st.t; else finish(true) } }
   const WHO = TEST ? 't' : 'c'; V.init(); if (cfg.voice) V.preload(flat(SAYT), WHO);
   let lastSay = ''; function say(s) { if (!cfg.voice || s === lastSay) return; lastSay = s; V.speak(s, WHO) }
   // הוראה חדשה מוצגת ונאמרת. silent = מוצגת בלי קול (בטסט הבוחן שותק כשממשיכים ישר)
   function instr(s, silent) { const el = $('instr'); if (el.textContent === s) return; el.textContent = s; if (silent) lastSay = ''; else if (st.t < st.introT) st.pend = s; else say(s) }
-  const checked = (n, s = 5) => st.t - mirrors.find(m => m.name === n).last < s;
+  const checked = (n, s = 5) => st.t - mirrors.find(m => m.name === n).last < s + (s >= 5 && st.ref ? st.t - st.ref.t0 : 0); // במעבר נתיב המבט נמדד לפי הרגע שבו התחילו לעבור
   const pos = o => W(o.g, o.s, o.d);
   const RTURN = { R: Math.PI / 2, S: 0, L: -Math.PI / 2 };
   function ringRem(g) { const ph = Math.atan2(ego.x - g.c[0], -(ego.z - g.c[1])); let rem = angDiff(ph, g.hd + RTURN[g.turn]); if (rem < -.3) rem += 2 * Math.PI; return { ph, rem, r: Math.hypot(ego.x - g.c[0], ego.z - g.c[1]) } }
   function bez(P0, P1, P2, P3, n = 24) { const pts = []; for (let i = 0; i <= n; i++) { const u = i / n, a = (1 - u) ** 3, b = 3 * u * (1 - u) ** 2, c = 3 * u * u * (1 - u), d = u ** 3; pts.push([a * P0[0] + b * P1[0] + c * P2[0] + d * P3[0], a * P0[1] + b * P1[1] + c * P2[1] + d * P3[1]]) } return pts }
-  function turnPath(g, t, dIn, dOut, ext = 40) { const A = armFrame(g, t); const P0 = W(g, g.len - JW - 1, dIn), P3 = W(A, JW + 1, dOut), k = .5 * Math.hypot(P3[0] - P0[0], P3[1] - P0[1]), P1 = W(g, g.len - JW - 1 + k, dIn), P2 = W(A, JW + 1 - k, dOut), pts = [];
-    for (let q = g.len - 16; q < g.len - JW - 1; q += 1.5) pts.push(W(g, q, dIn)); pts.push(...bez(P0, P1, P2, P3)); for (let q = JW + 3; q < ext; q += 2) pts.push(W(A, q, dOut)); return pts }
+  function turnPath(g, t, dIn, dOut, ext = 40) { const A = armFrame(g, t), e = dIn < 2.5 && dOut < 2.5 ? JW + 3.8 : JW + 1; const P0 = W(g, g.len - e, dIn), P3 = W(A, e, dOut), k = (e > JW + 1 ? .4 : .5) * Math.hypot(P3[0] - P0[0], P3[1] - P0[1]), P1 = W(g, g.len - e + k, dIn), P2 = W(A, e - k, dOut), pts = []; // בנתיב הפנימי יש מקום לקשת רחבה ונוחה
+    for (let q = g.len - 16; q < g.len - e; q += 1.5) pts.push(W(g, q, dIn)); pts.push(...bez(P0, P1, P2, P3)); for (let q = e + 2; q < ext; q += 2) pts.push(W(A, q, dOut)); return pts }
   function pursue(pts, L) { let bi = 0, bd = 1e9; pts.forEach((p, i) => { const d = Math.hypot(p[0] - ego.x, p[1] - ego.z); if (d < bd) { bd = d; bi = i } }); for (let i = bi; i < pts.length; i++) if (Math.hypot(pts[i][0] - ego.x, pts[i][1] - ego.z) >= L) return pts[i]; return pts[pts.length - 1] }
   function obb(x1, z1, h1, w1, l1, x2, z2, h2, w2, l2) { const ax = [[Math.sin(h1), -Math.cos(h1)], [Math.cos(h1), Math.sin(h1)], [Math.sin(h2), -Math.cos(h2)], [Math.cos(h2), Math.sin(h2)]], dx = x2 - x1, dz = z2 - z1;
     const ext = (h, w, l, a) => l * Math.abs(Math.sin(h) * a[0] - Math.cos(h) * a[1]) + w * Math.abs(Math.cos(h) * a[0] + Math.sin(h) * a[1]); return ax.every(a => Math.abs(dx * a[0] + dz * a[1]) < ext(h1, w1, l1, a) + ext(h2, w2, l2, a)) }
@@ -422,32 +435,85 @@ export function createDrive(cfg, hooks = {}) {
     if (o.nextG) { const n = o.nextG, [ns, nd] = loc(n, o.d, -o.s); if (ns > n.j0 + 14 && Math.abs(angDiff(o.ho, n.hd)) < .25) { o.g = n; o.s = ns; o.d = nd; o.ho = 0; o.path = null; o.nextG = null; o.thru = false; o.state = 'run'; return } }
     if (o.pi >= o.path.length || Math.hypot(o.d - ego.x, -o.s - ego.z) > 170) { o.on = false; o.m.visible = false } }
 
+  // ---------- התערבות: דוושת הבלם של מי שיושב ליד הנהג, או יד על ההגה
+  const HB = cfg.rain ? 7 : 9; // בלימת חירום, חזקה מזו של הנהג. לכן מי שבולם בזמן לא מפעיל אותה
+  const laneFree = d => { const G = segs[ego.ci]; return !obs.some(o => o.on && o.g === G && Math.abs(o.d - d) < 2.1 && Math.abs(o.s - ego.s) < o.len / 2 + 4.5) };
+  function stepIn(m, id) { if (!m || park.zone) return null; let to = 0, tgt = null, soft = false;
+    if (m === 'w') { const G = segs[ego.ci], Ls = lanesAt(G, ego.s + 6); tgt = id === 'us' && Ls.length > 1 ? (ego.d > 2.85 ? 1.45 : 4.3) : id === 'bl' ? 1.45 : nearest(Ls, Math.max(ego.d, .5)); if (!laneFree(tgt)) { m = 'b'; tgt = null } }
+    if (id === 'sp') { to = limitAt(segs[ego.ci]) / 3.6; soft = true } if (id === 'cy') to = 3.5;
+    ivOff(); st.iv = { m, to, soft, t: 0 }; if (m === 'w') { st.tgt = tgt; st.ref = null; st.opp = false; st.offW = st.off = 0; hand.visible = true } else if (st.opp && ego.d > .5) { st.tgt = null; st.ref = null; st.opp = false }
+    const el = $(m === 'b' ? 'brake' : tgt > ego.d ? 'stR' : 'stL'); el.classList.add('iv'); el.dataset.who = COACH ? 'המורה' : 'הבוחן'; st.iv.el = el; if (cfg.voice) V.stepIn(m); return m }
+  function ivOff() { const v = st.iv; if (!v) return; st.iv = null; v.el.classList.remove('iv'); hand.visible = false }
+  function ivEnd(v) { if (v.m === 'w' ? v.t > .8 && st.tgt == null || v.t > 4.5 : v.to ? ego.v <= v.to + .1 : ego.v < .05 && v.t > 1.8) ivOff() }
+  // האם גם בלימת חירום ברגע זה בקושי תספיק כדי להגיע לנקודה (dist מטר) במהירות vmax, והבלימה של הנהג עצמו לא תספיק
+  function late(dist, brk, vmax = 0) { const v = ego.v, e = v * v - vmax * vmax; return v > vmax + .3 && e / (2 * HB) + .1 * v >= dist && !(brk && e / (2 * BR) <= dist) }
+  // לפני כל צעד: מחפש סכנה שהנהג כבר לא יכול למנוע לבד
+  function guard(brk) { if (st.iv && st.iv.m === 'b' && !st.iv.to || st.ending || st.done || park.zone || ego.gear < 0 || ego.v < .3) return; const G = segs[ego.ci], v = ego.v, front = ego.s + 2.1;
+    const act = (k, sev, txt) => { if (st.flags[k]) stepIn('b', k.slice(0, 2)); else err(k, sev, txt) };
+    if (!G.passed && !G.stopped && (G.jt === 'stop' || G.jt === 'light')) { const d = G.line + .5 - front;
+      if (d > (G.jt === 'light' ? .5 : -.5) && late(d, brk)) { if (G.jt === 'stop') { act('st' + ego.ci, 'h', 'לא עצרת עצירה מלאה לפני קו העצירה בתמרור עצור'); return }
+        if ((st.t + G.ph) % LC >= 12 && (st.t + G.ph) % LC + d / v < LC) { act('rl' + ego.ci, 'x', 'מעבר באור אדום'); return } } }
+    const who = (s, back, dAt, wide) => { const d = s - back - ego.s; if (d < -.5) return null; const x = dAt(Math.max(0, d) / v); return wide(x) ? d : null };
+    for (const p of peds) if (p.g === G && p.state === 'walk') { const d = who(p.s, 3.9, t => p.d + p.dir * 1.4 * t, x => Math.abs(x) < 5.6 && (p.dir > 0 || x > -1)); if (d != null && late(d, brk)) { act('pd' + p.s, 'x', 'לא נתת זכות קדימה להולך רגל במעבר חצייה'); return } }
+    for (const j of jays) if (j.g === G && j.state === 'walk') { const at = t => j.d - 1.3 * t; let d = who(j.s, 4, at, x => x < 5.2 && x > -1.5); if (d != null && late(d, brk, 2.9)) { act('pj' + j.s, 'h', 'לא האטת ליד הולך רגל שירד לכביש'); return }
+      d = who(j.s, 3.1, at, x => Math.abs(x - ego.d) < 1.7); if (d != null && late(d, brk)) { act('ph' + j.s, 'x', 'כמעט פגעת בהולך רגל'); return } }
+    for (const b of balls) if (b.g === G && b.state === 'roll' && b.s > ego.s) { let d = b.s - 2.5 - ego.s; const ta = b.t + Math.max(0, d) / v; if (!b.judged && ta > 1.3 && ta < 6 && late(d, brk, 6)) { b.judged = 1; act('pb' + b.s, 'h', 'כדור התגלגל לכביש ולא האטת. ילד רץ אחריו'); return }
+      d = who(b.s - .6, 3.1, t => Math.max(-2.6, b.kd - 2.6 * Math.max(0, t - Math.max(0, 1.3 - b.t))), x => Math.abs(x - ego.d) < 1.7); if (d != null && late(d, brk)) { act('ph' + b.s, 'x', 'כמעט פגעת בילד שרץ אחרי הכדור'); return } }
+    for (const c of scoots) if (c.g === G && c.state === 'go') { const d = who(c.s, 3.1, t => { const t1 = Math.max(0, (c.d - 1.95) / 3.6), rest = c.d > 1.8 ? 1.6 - c.pause : 0; return t <= t1 ? c.d - 3.6 * t : c.d > 1.8 ? 1.95 - 3.6 * Math.max(0, t - t1 - rest) : c.d - 3.6 * t }, x => Math.abs(x - ego.d) < 1.9); if (d != null && late(d, brk)) { act('sc' + c.s, 'x', 'כמעט פגעת ברוכב קורקינט'); return } }
+    const o = crash(HB, .1); if (o && !(brk && !crash(BR, 0))) { st.near = o.kind + '@' + (o.s - ego.s).toFixed(1) + ',' + o.d.toFixed(1); act('cr' + ego.ci, 'x', o.kind === 'cyc' ? 'כמעט פגעת ברוכב אופניים' : 'כמעט התנגשת ברכב') } }
+  // האם הרכב יפגע במשהו שלפניו גם אם יבלום בעוצמה dec אחרי השהיה. בודק את המסלול הנוכחי של ההגה וגם את המסלול המתוכנן, ורק אם שניהם פוגעים זו סכנה
+  function crash(dec, delay) { const G = segs[ego.ci], v0 = ego.v; if (v0 < 1) return null; const reach = v0 * v0 / (2 * dec) + v0 * (delay + .35) + 9, near = [];
+    for (const o of obs) { if (!o.on || o.kind === 'amb') continue; const [x, z] = pos(o); if (Math.abs(x - ego.x) + Math.abs(z - ego.z) > reach * 1.5 + 12) continue; if (crosses.includes(o) && !o.egoYields || opps.includes(o) && G.turn !== 'L' || onc.includes(o) && ego.d > .9) continue;
+      let vx = o.vx || 0, vz = o.vz || 0; if (!o.path && leads.includes(o)) { const q = vx * o.g.dx + vz * o.g.dz; vx = o.g.dx * q; vz = o.g.dz * q } // רכב שיוצא מתחנה מתיישר בנתיב שלו ולא ממשיך הצידה
+      near.push({ o, x, z, vx, vz, h: o.g.hd + o.ho }) }
+    if (!near.length) return null; const box_ = G.jt && (ego.s > G.len - 14 || G.inRing), plan = box_ ? (G.path && G.intent ? 'path' : assist && G.jt !== 'rb' && G.jt !== 'bend' ? 'lane' : null) : assist ? 'lane' : null;
+    const run = mode => { let x = ego.x, z = ego.z, h = ego.hd, v = v0, s = ego.s, d = ego.d, pi = 0; const aim = st.opp ? -1.8 : box_ ? (ego.d > 2.85 ? 4.3 : 1.8) : nearest(lanesAt(G, ego.s + 4), Math.max(ego.d, .5)); if (mode === 'path') { let bd = 1e9; G.path.forEach((p, i) => { const q = Math.hypot(p[0] - x, p[1] - z); if (q < bd) { bd = q; pi = i } }) }
+      for (let t = 0, D = .07; v > .4 && t < 4; t += D) { const ds = v * D; if (t >= delay) v = Math.max(0, v - dec * D);
+        if (mode === 'path') { let left = ds; while (left > 0 && pi < G.path.length - 1) { const p = G.path[pi + 1], L = Math.hypot(p[0] - x, p[1] - z); if (L < .05) { pi++; continue } h = Math.atan2(p[0] - x, -(p[1] - z)); const k = Math.min(1, left / L); x += (p[0] - x) * k; z += (p[1] - z) * k; left -= L * k; if (k >= 1) pi++ } }
+        else if (mode === 'lane') { s += ds; const nd = st.ref && !box_ ? refAt(st.ref.u + (s - ego.s) / Math.max(9, v0 * 3.2)) : d + clamp(aim - d, -.35 * ds, .35 * ds); h = G.hd + Math.atan2(nd - d, Math.max(ds, .01)); d = nd;[x, z] = W(G, s, d) }
+        else { h += ds / 2.6 * Math.tan(ego.steer); x += Math.sin(h) * ds; z -= Math.cos(h) * ds }
+        for (const n of near) { const ox = n.x + n.vx * t, oz = n.z + n.vz * t, a = (ox - x) * Math.sin(h) - (oz - z) * Math.cos(h); if (a < .5 || a > 14) continue; const m = Math.abs(angDiff(h, n.h)) < .6 && Math.hypot(n.vx, n.vz) < v0 ? Math.min(1.5, (v0 - Math.hypot(n.vx, n.vz)) * .15) : 0;
+          if (obb(x + Math.sin(h) * m / 2, z - Math.cos(h) * m / 2, h, assist ? .82 : .97, 2.1 + m / 2, ox, oz, n.h, n.o.w - .05, n.o.len / 2)) return n.o } } return null };
+    const o = run(''); return o && (!plan || run(plan)) ? o : null }
+
   function step(dt) {
-    if (cfg.bot) bot(dt);
+    if (cfg.bot && window.__manual !== 2) bot(dt);
     const kg = keys.ArrowUp || keys.KeyW, kb = keys.ArrowDown || keys.KeyS, kl = keys.ArrowLeft || keys.KeyA, kr = keys.ArrowRight || keys.KeyD;
     let gas = Math.max(inp.gas, kg ? 1 : 0), brk = Math.max(inp.brake, kb ? 1 : 0);
     let sT = (inp.stR || kr ? 1 : 0) - (inp.stL || kl ? 1 : 0);
     if (PK && park.zone) { const o = pilotNow(dt); if (o) { gas = o.gas; brk = o.brk; sT = o.st } else if (park.lead && PK.hold(PCAP)) { gas = 0; brk = 1 } }
+    if (st.ending && (ego.v < .05 || st.t - st.ending > 2.5)) { finish(true); return }
+    guard(brk); const iv = st.iv; let bf = brk * BR; // אחרי התערבות מתחילים מחדש: דוושה או הגה שנשארו לחוצים לא נספרים עד שעוזבים ולוחצים שוב
+    if (iv && !(cfg.bot && !window.__manual)) st.lock = { gas: 1, st: sT }; else if (st.lock) { if (!gas) st.lock.gas = 0; if (sT !== st.lock.st) st.lock.st = 0; if (st.lock.gas) gas = 0; if (st.lock.st) sT = 0; if (!st.lock.gas && !st.lock.st) st.lock = null }
+    if (iv) { iv.t += dt; gas = 0; sT = 0; if (iv.m === 'b') bf = iv.soft ? 4 : HB; else bf = Math.min(bf, 2) }
     const g = segs[ego.ci], inBox = !!g.jt && (ego.s > g.len - g.jw - (g.jt === 'rb' ? 7 : 1) || g.inRing);
     // עם עזר נהיגה, לחיצה על ההגה מעבירה נתיב אחד לאותו צד. בלי עזר, ובחניה, ההגה ידני
     const pSt = PK && park.zone ? PK.cur() : null; if (pSt && (ego.gear < 0 || (sT && ego.s > PS - 16)) && !(park.lead && (pSt.id === 'sig' || pSt.id === 'stop'))) park.man = true;
-    const laneMode = (assist || park.lead) && !park.man && ego.gear > 0; if (laneMode) { if (sT && !st.prevST) { if (g.jt && g.jt !== 'rb' && g.jt !== 'bend' && ego.s > g.len - 32) turnReq(g, sT); else if (!inBox) laneShift(sT) } inp.steer = 0 } else inp.steer = sT ? clamp(inp.steer + sT * dt * 2.2, -1, 1) : 0; st.prevST = sT; let sIn = inp.steer;
-    let cap = .62 / (1 + Math.abs(ego.v) / 6); const crawl = park.zone && ego.s > PS - 14 && Math.abs(ego.v) < 3; if (crawl && park.man) cap = PCAP; // תמרון איטי: רדיוס סיבוב קבוע
-    if (assist && Math.abs(sIn) < .05 && ego.gear > 0 && ego.v > .3 && !park.man) {
+    const laneMode = (assist || park.lead) && !park.man && ego.gear > 0; if (laneMode) { steerPress(g, sT, inBox, dt); inp.steer = 0 } else inp.steer = sT ? clamp((inp.steer * sT < 0 ? 0 : inp.steer) + sT * dt * (park.man ? 2.2 : 1.1), -1, 1) : 0; st.prevST = sT; let sIn = inp.steer;
+    // תקרת ההגה יורדת עם המהירות, כדי שכוח הצידה לא יעבור את מה שמרגיש כפנייה רגילה
+    const v2 = Math.max(1, ego.v * ego.v); let cap = Math.min(.62 / (1 + Math.abs(ego.v) / 6), Math.atan(AY * 2.6 / v2)), tight = false; const crawl = park.zone && ego.s > PS - 14 && Math.abs(ego.v) < 3; if (crawl && park.man) cap = PCAP; // תמרון איטי: רדיוס סיבוב קבוע
+    if ((assist || (iv && iv.m === 'w')) && Math.abs(sIn) < .05 && ego.gear > 0 && ego.v > .3 && !park.man) {
       let aim; const nx = segs[ego.ci + 1], armD = t => nx && lanesAt(nx, 14).length > 1 ? (t > 0 ? 4.3 : 1.45) : 1.8;
-      if (g.jt === 'rb' && (ego.s > g.len - g.jw - 6 || g.inRing)) { if (g.er == null) g.er = g.rb2 ? (ego.d < 2.85 ? RRI : RRO) : RR; const r = ringRem(g), la = .55 * RR / g.er; cap = Math.max(cap, .45); if (r.rem > (g.er === RRI ? .8 : .5)) aim = [g.c[0] + g.er * Math.sin(r.ph - la), g.c[1] - g.er * Math.cos(r.ph - la)]; else aim = W(nx, g.jw + 2, 1.8) }
+      if (g.jt === 'rb' && (ego.s > g.len - g.jw - 6 || g.inRing)) { if (g.er == null) g.er = g.rb2 ? (ego.d < 2.85 ? RRI : RRO) : RR; const r = ringRem(g), la = .55 * RR / g.er; cap = Math.max(cap, .45); tight = true; if (r.rem > (g.er === RRI ? .8 : .5)) aim = [g.c[0] + g.er * Math.sin(r.ph - la), g.c[1] - g.er * Math.cos(r.ph - la)]; else aim = W(nx, g.jw + 2, 1.8) }
       else if (g.jt && ego.s > g.len - 14) {
         if (g.jt === 'bend' && g.intent == null) g.intent = { L: -1, R: 1 }[g.turn] || 0; // עקומה בכביש: שמירת הנתיב ממשיכה. בצומת פונים רק אם הנהג סובב את ההגה
-        if (g.intent) { if (!g.path) { g.dIn = ego.d > 2.85 ? 4.3 : lanesAt(g, ego.s).length > 1 ? 1.45 : 1.8; g.path = turnPath(g, g.intent, g.dIn, g.trapped ? 1.8 : armD(g.intent)) } aim = pursue(g.path, 4.5); cap = .62 } else aim = W(g, ego.s + 8, ego.d > 2.85 && !(nx && ego.s > g.len - JW && lanesAt(nx, nx.j0 + 14).length < 2) ? 4.3 : 1.8)
+        if (g.intent) { if (!g.path) { g.dIn = ego.d > 2.85 ? 4.3 : lanesAt(g, ego.s).length > 1 ? 1.45 : 1.8; g.path = turnPath(g, g.intent, g.dIn, g.trapped ? 1.8 : armD(g.intent)) } aim = pursue(g.path, 4.5); cap = .62; tight = true } else aim = W(g, ego.s + 8, ego.d > 2.85 && !(nx && ego.s > g.len - JW && lanesAt(nx, nx.j0 + 14).length < 2) ? 4.3 : 1.8)
       }
-      else { const Ls = lanesAt(g, ego.s + 4); if (st.tgt != null && (Math.abs(ego.d - st.tgt) < .35 || (st.tgt > 0 && !Ls.includes(st.tgt)))) st.tgt = null; aim = W(g, ego.s + Math.max(st.tgt != null && ego.v < 7 ? 5 : 8, ego.v * 1.3), st.tgt != null ? st.tgt : st.opp ? -1.8 : nearest(Ls, Math.max(ego.d, .5))) }
+      else { const Ls = lanesAt(g, ego.s + 4); if (st.tgt != null && ((st.ref && st.ref.to === st.tgt && st.ref.u >= 1) || (st.tgt > 0 && !Ls.includes(st.tgt)))) st.tgt = null;
+        // מעבר נתיב הוא עקומה רכה שמתארכת עם המהירות, ולא קפיצה של ההגה אל הנתיב השני
+        if (st.tgt == null) st.ref = null; else if (!st.ref || st.ref.to !== st.tgt) st.ref = { from: st.ref ? refAt(st.ref.u) : ego.d, to: st.tgt, u: 0, t0: st.t };
+        const look = Math.max(st.ref && ego.v < 7 ? 5 : 8, ego.v * (st.ref ? .9 : 1.3)); let d;
+        if (st.ref) { const L = iv ? Math.max(8, ego.v * 2.2) : Math.max(9, ego.v * 3.2); st.ref.u += ego.v * dt / L; d = refAt(st.ref.u + look / L) }
+        else { const c = st.opp ? -1.8 : nearest(Ls, Math.max(ego.d - (st.off || 0), .5)); d = st.opp ? c : clamp(c + (st.off || 0), Math.min(c, 1), Math.max(c, Math.min(c + .6, 4.6))) }
+        aim = W(g, ego.s + look, d) }
       const er = angDiff(Math.atan2(aim[0] - ego.x, -(aim[1] - ego.z)), ego.hd), dist = Math.max(3, Math.hypot(aim[0] - ego.x, aim[1] - ego.z)); sIn = clamp(Math.atan(5.2 * Math.sin(er) / dist) / cap, -1, 1)
     }
-    ego.steer += (sIn * cap - ego.steer) * Math.min(1, dt * (cap > .5 ? 8 : 5));
+    { const k = (sIn * cap - ego.steer) * Math.min(1, dt * (cap > .5 ? 8 : 5)), back = ego.steer * k < 0, off = !st.ref && Math.abs(angDiff(ego.hd, g.hd)) > .12, lim = park.man || crawl ? 9 : tight || (assist && (off || inBox)) ? 9 : Math.min(1.4, (back ? 16 : 5) * 2.6 / v2) * dt; ego.steer += clamp(k, -lim, lim) } // ההגה עצמו מסתובב בהדרגה, לאט יותר ככל שנוסעים מהר
     if (crawl) { const s = ego.gear, u = Math.abs(ego.v), mx = s > 0 ? 2.2 : 1.3; ego.v = s * Math.max(0, u + ((gas && u < mx ? 1.1 : 0) - (gas ? 0 : .9) - brk * BR) * dt) }
-    else if (ego.gear > 0) ego.v = clamp(ego.v + (gas * 2.4 - brk * BR - .3 - .003 * ego.v * ego.v) * dt, 0, g.limit > 50 ? 25 : Math.max(19, ego.v - 2 * dt)); else ego.v = clamp(ego.v - gas * 1.6 * dt + (brk * BR + .3) * dt, -2.8, 0);
+    else if (ego.gear > 0) ego.v = clamp(ego.v + (gas * 2.4 - bf - .3 - .003 * ego.v * ego.v) * dt, 0, g.limit > 50 ? 25 : Math.max(19, ego.v - 2 * dt)); else ego.v = clamp(ego.v - gas * 1.6 * dt + (brk * BR + .3) * dt, -2.8, 0);
     ego.hd += ego.v / 2.6 * Math.tan(ego.steer) * dt;
-    const da = angDiff(ego.hd, g.hd); if (Math.abs(sIn) < .05 && !inBox && !park.man && Math.abs(da) < .6 && ego.v > 0) ego.hd -= da * (1 - Math.exp(-1.6 * dt));
+    const da = angDiff(ego.hd, g.hd); st.al = Math.abs(sIn) < .05 && !st.ref && !inBox && !park.man ? Math.min(1, (st.al || 0) + dt * 1.5) : 0; if (st.al && Math.abs(da) < .6 && ego.v > 0) ego.hd -= da * (1 - Math.exp(-1.6 * st.al * dt));
+    if (iv) ivEnd(iv);
     const px0 = ego.x, pz0 = ego.z, ph0 = ego.hd - ego.v / 2.6 * Math.tan(ego.steer) * dt; ego.x += Math.sin(ego.hd) * ego.v * dt; ego.z -= Math.cos(ego.hd) * ego.v * dt; if (park.man) { const w = 1.3 * (ego.hd - ph0); ego.x += Math.cos(ego.hd) * w; ego.z += Math.sin(ego.hd) * w } // בחניה הרכב מסתובב סביב הסרן האחורי, ולכן האף נפתח החוצה
     st.dist += Math.abs(ego.v) * dt;
     [ego.s, ego.d] = loc(g, ego.x, ego.z);
@@ -480,7 +546,7 @@ export function createDrive(cfg, hooks = {}) {
     // פס האטה: כל סרן עולה ויורד בנפרד, והמתלים ממשיכים להתנדנד רגע אחרי. מהר יותר = חבטה חזקה יותר
     { const Gb = segs[ego.ci], hAt = q => { let h = 0; for (const f of Gb.feats) if (f.t === 'bump') { const u = Math.abs(q - f.s) / .95; if (u < 1) h = Math.max(h, .13 * Math.cos(u * Math.PI / 2) ** 2) } return h };
       const hf = hAt(ego.s + 1.35), hr = hAt(ego.s - 1.35), kick = 1 + Math.min(.8, Math.abs(ego.v) / 12);
-      sus.vy += (((hf + hr) * .36 * kick - sus.y) * 150 - sus.vy * 9) * dt; sus.y += sus.vy * dt; sus.vp += (((hf - hr) / 2.7 * .62 * kick - sus.p) * 150 - sus.vp * 9) * dt; sus.p += sus.vp * dt;
+      sus.vy += (((hf + hr) * .36 * kick - sus.y) * 150 - sus.vy * 9) * dt; sus.y += sus.vy * dt; sus.vp += (((hf - hr) / 2.7 * .62 * kick - (iv && iv.m === 'b' && !iv.soft && ego.v > .3 && !calm ? .028 : 0) - sus.p) * 150 - sus.vp * 9) * dt; sus.p += sus.vp * dt;
       for (const f of Gb.feats) if (f.t === 'bump') for (const ax of [1.35, -1.35]) { const k = f.s + ':' + ax, was = sus.hit[k], now = ego.s + ax > f.s; if (was === false && now && ego.v > .5) { if (cfg.voice) V.thump(ego.v / 9); try { navigator.vibrate && navigator.vibrate(ego.v > 7 ? 70 : 35) } catch (e) { } } sus.hit[k] = now } }
     const G = segs[ego.ci], box_ = G.jt && (ego.s > G.len - G.jw - 1 || G.inRing), inStart = ego.ci > 0 && ego.s < G.j0 + 20, front = ego.s + 2.1, kmh = Math.abs(ego.v) * 3.6, lim = limitAt(G);
     // ---- חוקים כלליים: חגורה, איתות, מראות, רוורס, עקיפה בצומת, מהירות לפני צומת
@@ -586,9 +652,10 @@ export function createDrive(cfg, hooks = {}) {
       const ls = G.jt === 'light' ? lightState(G) : null;
       if (front > G.line - 9 && front < G.line + .6 && kmh < 1) G.stopped = true;
       if (G.jt !== 'rb' && G.turn !== 'S' && ego.s > G.len - 70 && ego.s < G.len - JW) { if (inp.sig === (G.turn === 'L' ? -1 : 1)) G.sigSeen = 1; if (checked(G.turn, .5) || checked('C', .5)) G.mirSeen = 1 }
+      if (front > G.line && !G.passed && (!G.ls0 || kmh < 1)) G.ls0 = ls; // הצבע ברגע שהרכב חצה את הקו הוא שקובע
       if (!G.passed && front > G.line + 1) { G.passed = true; G.okIn = ls === 'g' || ls === 'gf' || ls === 'y';
         if (G.jt === 'stop' && !G.stopped) err('st' + ego.ci, 'h', 'לא עצרת עצירה מלאה לפני קו העצירה בתמרור עצור');
-        if (G.jt === 'light' && (ls === 'r' || ls === 'ry')) err('rl' + ego.ci, 'x', 'מעבר באור אדום');
+        if (G.jt === 'light' && (G.ls0 === 'r' || G.ls0 === 'ry')) err('rl' + ego.ci, 'x', 'מעבר באור אדום');
         if (G.jt === 'light' && ls === 'y') { const tY = ((st.t + G.ph) % LC) - 9.5; if (tY * ego.v > ego.v * 1 + ego.v * ego.v / (BR * 1.55) + 5) err('yl' + ego.ci, 'l', 'נכנסת לצומת בצהוב כשאפשר היה לעצור') }
         if (G.mv && !G.mv[ego.d > 2.85 ? 1 : 0].includes(G.turn)) err('wl' + ego.ci, 'h', 'נסיעה בנתיב שלא מתאים לכיוון שלך (לפי החצים)') }
       // היסוס: עומדים מול צומת פנוי כשמותר לנסוע
@@ -601,12 +668,13 @@ export function createDrive(cfg, hooks = {}) {
     for (const j of jays) if (j.g === G && j.state === 'walk' && j.d < 5.2 && j.d > -1.5 && ego.s > j.s - 4 && ego.s < j.s + 2 && ego.v > 3) err('pj' + j.s, 'h', 'לא האטת ליד הולך רגל שירד לכביש');
     { const cw = G.feats.find(f => f.t === 'cw' && Math.abs(ego.s - f.s) < 3.2); st.stillT = cw && kmh < .5 && !park.zone ? st.stillT + dt : 0; if (st.stillT > 2.5) err('pw' + ego.ci, 'l', 'עצרת על מעבר חצייה') }
     // התנגשויות
+    for (const o of obs) if (o.on) { const [x, z] = pos(o), k = o.px != null && Math.hypot(x - o.px, z - o.pz) < 30 * dt ? 1 / dt : 0; o.vx = (x - o.px) * k || 0; o.vz = (z - o.pz) * k || 0; o.px = x; o.pz = z }
     for (const o of obs) { if (!o.on) continue; const [px, pz] = pos(o); if (Math.abs(px - ego.x) + Math.abs(pz - ego.z) > 16) continue;
       if (obb(ego.x, ego.z, ego.hd, .92, 2.12, px, pz, o.g.hd + o.ho, o.w, o.len / 2)) { if (park.zone && o.kind === 'parked' && Math.abs(ego.v) < 2.2) { ego.x = px0; ego.z = pz0; ego.hd = ph0; ego.v = 0; err('pc', 'h', 'נגעת ברכב חונה בזמן החניה'); flash('נגעת ברכב חונה. תקן בזהירות', '#E8452C') } else if (Math.abs(ego.v) < .3 && o.v > .5 && o.path) { o.v = 0; o.on = false; o.m.visible = false } // עמדת במקום ורכב אחר נגע בך: זו לא טעות שלך
-        else { st.hit = o.kind + '@' + Math.round(o.s) + ',' + o.d.toFixed(1); err('cr', 'x', o.kind === 'cyc' ? 'פגיעה ברוכב אופניים' : 'התנגשות ברכב. הבוחן בלם במקומך') } } }
-    for (const sc of scoots) if (sc.state === 'go') { const [x, z] = pos(sc); if (Math.hypot(x - ego.x, z - ego.z) < 1.8) err('sc', 'x', 'פגיעה ברוכב קורקינט') }
-    for (const p of [...peds, ...jays]) if (p.state === 'walk') { const [x, z] = pos(p); if (Math.hypot(x - ego.x, z - ego.z) < 1.6) err('ph', 'x', 'פגיעה בהולך רגל') }
-    for (const b of balls) if (b.state === 'roll' && b.t > 1.3) { const [x, z] = W(b.g, b.s, b.kd); if (Math.hypot(x - ego.x, z - ego.z) < 1.5) err('ph', 'x', 'פגיעה בילד שרץ אחרי הכדור') }
+        else { st.hit = o.kind + '@' + Math.round(o.s) + ',' + o.d.toFixed(1); err('cr', 'x', o.kind === 'cyc' ? 'פגיעה ברוכב אופניים' : 'התנגשות ברכב', '', true); ego.v = 0 } } }
+    for (const sc of scoots) if (sc.state === 'go') { const [x, z] = pos(sc); if (Math.hypot(x - ego.x, z - ego.z) < 1.8) err('sc', 'x', 'פגיעה ברוכב קורקינט', '', true) }
+    for (const p of [...peds, ...jays]) if (p.state === 'walk') { const [x, z] = pos(p); if (Math.hypot(x - ego.x, z - ego.z) < 1.6) err('ph', 'x', 'פגיעה בהולך רגל', '', true) }
+    for (const b of balls) if (b.state === 'roll' && b.t > 1.3) { const [x, z] = W(b.g, b.s, b.kd); if (Math.hypot(x - ego.x, z - ego.z) < 1.5) err('ph', 'x', 'פגיעה בילד שרץ אחרי הכדור', '', true) }
     if (st.done) return;
     // ---- הבוחן: הוראות. בטסט הבוחן אומר רק לאן לפנות. בשיעור המורה גם מסביר
     if (!PARK && G === PG && ego.s > END_S) { st.lessonDone = true; finish(); return }
@@ -646,6 +714,13 @@ if (!COACH) { instr(PT === 'par' ? SAYT.parkPar : SAYT.parkPerp); return }
   // בקשת פנייה: הנהג סובב את ההגה לפני הצומת. בלי זה הרכב ממשיך ישר
   function turnReq(g, dir) { const k = dir < 0 ? 'L' : 'R'; if (g.path || ego.s > g.len - g.jw + 2.5) return; if (!g.arms[k]) { flash('אין פנייה ' + (dir < 0 ? 'שמאלה' : 'ימינה') + ' בצומת הזה'); return }
     g.intent = dir; g.trapped = k !== g.turn; flash(dir < 0 ? 'פונים שמאלה' : 'פונים ימינה', '#23A55A') }
+  const AY = 3.4, refAt = u => { const k = clamp(u, 0, 1), r = st.ref; return r.from + (r.to - r.from) * k * k * k * (k * (k * 6 - 15) + 10) };
+  // ההגה עם עזר נהיגה: נגיעה קצרה מזיזה מעט בתוך הנתיב ומתיישרת לבד, ולחיצה של שליש שנייה מעבירה נתיב. לפני צומת כל לחיצה היא פנייה
+  function steerPress(g, sT, inBox, dt) {
+    if (st.offT > 0 && (st.offT -= dt) <= 0) st.offW = 0; st.off = (st.off || 0) + clamp((st.offW || 0) - (st.off || 0), -.5 * dt, .5 * dt);
+    if (!sT) { const p = st.prs; st.prs = null; if (p && !p.used && !inBox) { st.offW = clamp((st.offW || 0) + p.dir * .3, -.6, .6); st.offT = 5; if (COACH && !st.offTip) { st.offTip = 1; flash('נגיעה קצרה מזיזה מעט. לחיצה ארוכה מעבירה נתיב', '#23A55A') } } return }
+    if (!st.prs || st.prs.dir !== sT) st.prs = { dir: sT, t: 0, used: false }; const p = st.prs; p.t += dt; if (p.used) return;
+    if (g.jt && g.jt !== 'rb' && g.jt !== 'bend' && ego.s > g.len - 32) { p.used = true; turnReq(g, sT) } else if (!inBox && p.t > .3) { p.used = true; st.offW = 0; laneShift(sT) } }
   function laneShift(dir) { const G = segs[ego.ci], Ls = [-1.8, ...lanesAt(G, ego.s + 6)], cur = st.tgt != null ? st.tgt : st.opp ? -1.8 : nearest(lanesAt(G, ego.s), Math.max(ego.d, .5)); const i = clamp(Ls.indexOf(nearest(Ls, cur)) + dir, 0, Ls.length - 1); st.tgt = Ls[i]; st.opp = st.tgt < 0 }
   function parkDone() { if (!park.zone || st.done || park.demo) return; if (Math.abs(ego.v) > .3) { flash('עצור לגמרי ואז לחץ'); return }
     const { lvl } = measure(PT, pose(), PS);
@@ -671,11 +746,12 @@ if (!COACH) { instr(PT === 'par' ? SAYT.parkPar : SAYT.parkPerp); return }
     $('pDemo').hidden = !show || !!park.demo || !$('pdone').hidden;
     const n = h ? $(h) : null; if (n !== hintEl) { if (hintEl) hintEl.classList.remove('hint'); if (n) n.classList.add('hint'); hintEl = n } }
   function parkHudOff() { if (hintEl) hintEl.classList.remove('hint'); $('hud').classList.remove('pk', 'pstep'); for (const id of ['pDemo', 'pAgain', 'pdone']) $(id).hidden = true }
-  function finish() { if (st.done) return; st.done = true; const n = { l: 0, h: 0, x: 0 }; st.errs.forEach(e => n[e.sev]++);
+  function finish(halt) { if (st.done) return; st.done = true; ivOff(); const n = { l: 0, h: 0, x: 0 }; st.errs.forEach(e => n[e.sev]++);
     V.siren(0); const complete = PARK ? !!st.parked : !!st.lessonDone, pass = !n.x && !n.h && n.l <= 2 && complete; st.path.push([ego.x, ego.z]);
     const edges = segs.filter((g, i) => i < ego.ci || (i === ego.ci && complete)).map(g => ({ id: g.edge.id, clean: !st.bad.has(g.edge.id) }));
-    const res = { pass, complete, n, errs: st.errs, time: st.t, dist: st.dist, path: st.path, edges, parked: !!st.parked, stopped: n.x > 0, route };
-    setTimeout(() => { st.run = false; hooks.onFinish && hooks.onFinish(res) }, n.x ? 1300 : 700) }
+    const res = { pass, complete, n, errs: st.errs, time: st.t, dist: st.dist, path: st.path, edges, parked: !!st.parked, stopped: halt === true, route };
+    // אחרי התערבות מחכים שההסבר בקול ייגמר לפני שעוברים מסך
+    const t0 = performance.now(), end = () => { if (disposed) return; if (st.ending && V.busy() && performance.now() - t0 < 6000) { setTimeout(end, 150); return } st.run = false; hooks.onFinish && hooks.onFinish(res) }; setTimeout(end, halt === true ? 1300 : 700) }
 
   // ---------- נהג אוטומטי לבדיקות (cfg.bot)
   const PK = PARK ? createPark(PT === 'par' ? 'par' : cfg.park === 'back' ? 'back' : 'front', { S, W, g: PG, PS, ego, inp, SAY: SAYC.pk, pose, gear, looked: (n, s) => checked(n, s) }) : null; park.lead = COACH && !!cfg.teach;
@@ -707,7 +783,7 @@ if (!COACH) { instr(PT === 'par' ? SAYT.parkPar : SAYT.parkPerp); return }
     const blk = all.filter(o => o.s > ego.s - (o.v > 1 ? 0 : 8) && o.d < 5.6).sort((a, b) => a.s - b.s)[0];
     if (G.jt === 'rb' && (G.inRing || ego.s > G.len - G.jw - 8)) v = Math.min(v, 22);
     for (const o of leads) if (o.on && o.g === G && o.s > ego.s && (o.state === 'sig' || (o.state === 'out' && o.d > nearest(Ls, Math.min(o.d, 4.3)) + .5)) && o.s - ego.s < 60 && !(Ls.length === 2 && ego.d < 2.85 && o.d > 3.6)) stopFor(o.s - o.len / 2 - 17);
-    if (bs.ch) { const c = bs.ch; c.t += dt; inp.sig = c.dir; if (c.t < 1) keys[c.dir < 0 ? 'KeyZ' : 'KeyC'] = 1; if (!c.done && c.t > (G.pk != null && ego.s > G.len - 110 ? .85 : 1.1)) { st.tgt = c.want; st.opp = false; c.done = 1 } if (c.done && (Math.abs(ego.d - c.want) < .5 || c.t > 6)) { bs.ch = null; if (!(G.jt && G.turn !== 'S' && ego.s > G.len - 62)) inp.sig = 0 } }
+    if (bs.ch) { const c = bs.ch; c.t += dt; inp.sig = c.dir; if (c.t < 1) keys[c.dir < 0 ? 'KeyZ' : 'KeyC'] = 1; if (!c.done && c.t > (G.pk != null && ego.s > G.len - 110 ? .85 : 1.1)) { st.tgt = c.want; st.opp = false; c.done = 1 } if (c.done && (Math.abs(ego.d - c.want) < .5 || c.t > 14)) { bs.ch = null; if (!(G.jt && G.turn !== 'S' && ego.s > G.len - 62)) inp.sig = 0 } }
     else if (Ls.length === 2 && !bs.ov) { let want = 4.3; if (G.pk != null && ego.s > G.len - 110) want = G.mv[1].includes(G.turn) ? 4.3 : 1.45; else if (G.jt && G.turn === 'L' && G.pk == null && ego.s > G.len - 90) want = 1.45; if (G.mg && ego.s < G.mg + 5) want = 1.45; if (G.bl && ego.s < G.bl[1] - 2) want = 1.45;
       const sd = all.find(o => o.s > ego.s - 8 && o.d > 3 && o.d < 5.6 && (o.kind === 'dad' || o.v < 1) && !(G.bl && ego.s > G.bl[1] - 2) && o.state !== 'sig' && o.state !== 'wait' && o.s - ego.s < 60); if (sd && !(G.pk != null && ego.s > G.len - 110)) want = 1.45;
       const cur = ego.d > 2.85 ? 4.3 : 1.45, occ = all.some(o => (want > 3 ? o.d > 3 : o.d < 3) && o.s - ego.s > -14 && o.s - ego.s < (o.v > 2 ? 14 + Math.max(0, ego.v - o.v) * 3.5 : 55));
@@ -722,7 +798,6 @@ if (!COACH) { instr(PT === 'par' ? SAYT.parkPar : SAYT.parkPerp); return }
     inp.gas = kmh < v - 1 ? 1 : 0; inp.brake = kmh > v + 2 || (dStop < .6) ? 1 : 0 }
 
   // ---------- ציור
-  const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
   function render() {
     st.frame++;
     for (const o of obs) { if (!o.on || !o.m) continue; const [x, z] = pos(o); o.m.position.set(x, 0, z); o.m.rotation.y = -(o.g.hd + o.ho) }
@@ -760,7 +835,7 @@ if (!COACH) { instr(PT === 'par' ? SAYT.parkPar : SAYT.parkPerp); return }
   function loop(now) { if (disposed) return; const raw = now - prev, dt = Math.min(.05, raw / 1000); prev = now; if (st.run && !st.done) { st.t += dt; step(dt); if (!cfg.bot) tune(raw) } else if (!cfg.bot && !redraw) { raf = requestAnimationFrame(loop); return } redraw = false; render(); raf = requestAnimationFrame(loop) }
   function fit() { const el = $('simRoot'), w = el.clientWidth, h = el.clientHeight; if (!w || !h) return; R.setSize(w, h, false); R.domElement.style.width = w + 'px'; R.domElement.style.height = h + 'px'; cam.aspect = w / h; cam.updateProjectionMatrix(); redraw = true; rcBox = null }
   ['resize', 'orientationchange'].forEach(t => on(window, t, () => { if (t === 'orientationchange') gy0 = null; fit(); setTimeout(fit, 300); setTimeout(fit, 900) })); if (window.visualViewport) on(visualViewport, 'resize', fit);
-  $('gD').classList.add('on'); $('gR').classList.remove('on'); $('instr').textContent = 'מוכן?'; $('exWho').textContent = COACH ? 'המורה אומר' : 'הבוחן אומר'; parkHudOff(); $('err').classList.remove('on'); fit(); render();
+  $('gD').classList.add('on'); $('gR').classList.remove('on'); $('instr').textContent = 'מוכן?'; $('exWho').textContent = COACH ? 'המורה אומר' : 'הבוחן אומר'; parkHudOff(); $('err').classList.remove('on'); for (const id of ['brake', 'stL', 'stR']) $(id).classList.remove('iv'); fit(); render();
   raf = requestAnimationFrame(loop);
   const api = {
     start() { gyroCheck(); st.run = true; st.started = true; if (cfg.rain && cfg.voice) setTimeout(() => { if (!disposed) V.rain(1) }, 300); $('belt').hidden = st.belt; prev = performance.now(); fit(); V.unlock(); if (cfg.voice && cfg.intro) { V.speak(cfg.intro, 'c'); st.introT = Math.min(14, 1 + cfg.intro.length * .075) } },
