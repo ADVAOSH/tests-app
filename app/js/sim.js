@@ -138,7 +138,9 @@ export function createDrive(cfg, hooks = {}) {
     if (x > XS[NC - 1]) c = NC - 1; if (z > YS[NR - 1]) r = NR - 1; return CELLS[c + ',' + r] || (g.wide ? 'shops' : 'houses') }
   // בונים רק את מה שרואים מהמסלול: הרחובות של המסלול והרחובות שיוצאים מהצמתים שלו
   const builtE = Object.values(EDGES).filter(e => onRoute.has(e.id) || route.includes(e.a) || route.includes(e.b)), builtN = new Set(builtE.flatMap(e => [e.a, e.b]));
-  { const xs = [...builtN].map(id => NODES[id].x), zs = [...builtN].map(id => NODES[id].y), x0 = Math.min(...xs) - 300, x1 = Math.max(...xs) + 300, z0 = Math.min(...zs) - 300, z1 = Math.max(...zs) + 300; box(x1 - x0, .1, z1 - z0, COL.ground, (x0 + x1) / 2, -.06, (z0 + z1) / 2) }
+  { const xs = [...builtN].map(id => NODES[id].x), zs = [...builtN].map(id => NODES[id].y), x0 = Math.min(...xs) - 300, x1 = Math.max(...xs) + 300, z0 = Math.min(...zs) - 300, z1 = Math.max(...zs) + 300; 
+    // הקרקע מצוירת ראשונה ובלי לכתוב לעומק. בלי זה משטח ענק שצמוד לכביש "ניצח" אותו בחלק מהפריימים, והכביש נצבע בצבע חול
+    const gm = box(x1 - x0, .1, z1 - z0, new T.MeshLambertMaterial({ color: COL.ground, depthWrite: false }), (x0 + x1) / 2, -.06, (z0 + z1) / 2); gm.renderOrder = -1 }
 
   // ---------- תמרורים
   const signT = {}; for (const k in DRAW) signT[k] = tex(128, 128, DRAW[k]);
@@ -702,7 +704,7 @@ export function createDrive(cfg, hooks = {}) {
     dispose() { if (disposed) return; disposed = true; V.siren(0); V.rain(0); $('belt').hidden = true; cancelAnimationFrame(raf); ac.abort(); clearTimeout(flash.tm); V.stop();
       S.traverse(o => { if (o.geometry && o.geometry !== UB) o.geometry.dispose(); const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach(x => { if (x.map) x.map.dispose(); x.dispose() }) }); UB.dispose();
       mirrors.forEach(m => m.rt.dispose()); rcamT.dispose(); R.dispose(); try { R.forceContextLoss() } catch (e) { } R.domElement.remove() },
-    debug: { ego, inp, st, segs, sus, q, bs, keys, step, finish, park, PG, PS, PT, obs, onc, crosses, opps, peds, leads, cycs, scoots, jays, balls, dads, ambs, rings, mirrors, lightState, lanesAt, R, S, info: () => R.info.render }
+    debug: { ego, inp, st, segs, sus, q, bs, keys, step, finish, park, PG, PS, PT, obs, onc, crosses, opps, peds, leads, cycs, scoots, jays, balls, dads, ambs, rings, mirrors, lightState, lanesAt, R, S, cam, cab, lamps: () => segs.flatMap(g => g.lamps || []), info: () => R.info.render }
   };
   return api;
 }
