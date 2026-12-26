@@ -7,7 +7,8 @@ export const clipId = (who, sentence) => who + '_' + hash(sentence);
 
 let ctx = null, man = null, manP = null, tok = 0, src = null, speaking = false;
 const cache = new Map();
-export function unlock() { try { if (!ctx) { const A = window.AudioContext || window.webkitAudioContext; if (A) ctx = new A() } if (ctx && ctx.state !== 'running') ctx.resume() } catch (e) { } }
+// באייפון: כמו נגן, כדי שהמורה יישמע גם כשמתג השקט דלוק
+export function unlock() { try { if (!ctx) { if (navigator.audioSession) navigator.audioSession.type = 'playback'; const A = window.AudioContext || window.webkitAudioContext; if (A) ctx = new A() } if (ctx && ctx.state !== 'running') ctx.resume() } catch (e) { } }
 export function init() { return manP || (manP = fetch('audio/manifest.json').then(r => r.ok ? r.json() : { files: [] }).then(j => { man = new Set(j.files || []) }).catch(() => { man = new Set() })) }
 function load(id) { if (!cache.has(id)) cache.set(id, fetch('audio/' + id + '.mp3').then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no))).catch(() => null)); return cache.get(id) }
 const ready = ids => man && ctx && ctx.state === 'running' && ids.length && ids.every(id => man.has(id));
@@ -23,3 +24,10 @@ export function speak(text, who = 'c') {
 // חבטה עמומה כשגלגל עולה על פס האטה
 export function thump(k = 1) { if (!ctx || ctx.state !== 'running') return; try { const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(95, t); o.frequency.exponentialRampToValueAtTime(38, t + .14);
     g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(Math.min(.6, .18 + .4 * k), t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + .2); o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + .22) } catch (e) { } }
+// סירנה של רכב חירום, לפי המרחק (0 עד 1), ורעש גשם קבוע
+let sir = null, rn = null;
+export function siren(k) { if (!ctx) return; try { if (k <= 0) { if (sir) { sir.o.stop(); sir.l.stop(); sir = null } return } if (ctx.state !== 'running') return;
+    if (!sir) { const o = ctx.createOscillator(), l = ctx.createOscillator(), lg = ctx.createGain(), g = ctx.createGain(); o.type = 'triangle'; o.frequency.value = 780; l.frequency.value = .9; lg.gain.value = 260; l.connect(lg); lg.connect(o.frequency); g.gain.value = 0; o.connect(g); g.connect(ctx.destination); o.start(); l.start(); sir = { o, l, g } }
+    sir.g.gain.setTargetAtTime(.1 * k * k, ctx.currentTime, .1) } catch (e) { } }
+export function rain(k) { if (!ctx) return; try { if (!k) { if (rn) { rn.stop(); rn = null } return } if (rn) return; const b = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const f = ctx.createBiquadFilter(), g = ctx.createGain(); f.type = 'lowpass'; f.frequency.value = 1400; g.gain.value = .035; rn = ctx.createBufferSource(); rn.buffer = b; rn.loop = true; rn.connect(f); f.connect(g); g.connect(ctx.destination); rn.start() } catch (e) { } }

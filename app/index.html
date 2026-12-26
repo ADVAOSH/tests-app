@@ -18,7 +18,7 @@
 </head>
 <body>
 <!-- בית: המפה -->
-<section class="screen" id="home">
+<section role="main" class="screen" id="home">
   <div class="mapwrap" id="homeMap"></div>
   <img class="logo" src="img/testi-logo-plate.svg" alt="טסטי">
   <button class="circ tl" id="btnSettings" aria-label="הגדרות"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M18.5 5.5l-1.8 1.8M7.3 16.7l-1.8 1.8"/></svg></button>
@@ -40,13 +40,15 @@
 </section>
 
 <!-- שיעור: המסלול -->
-<section class="screen" id="lesson">
+<section role="main" class="screen" id="lesson">
   <div class="mapwrap" id="lessonMap"></div>
   <button class="circ tr back" data-back="home" aria-label="חזרה למפה"><svg viewBox="0 0 24 24"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg></button>
   <div class="sheet" id="lessonSheet">
     
     <span class="kick" id="lKick"></span>
     <h1 class="big" id="lTitle"></h1>
+    <p class="why" id="lWhy"></p>
+    <ul class="lsigns" id="lSigns" aria-label="תמרורים שיופיעו בדרך"></ul>
     <ol class="rules" id="lRules"></ol>
     <label class="toggle"><span><b>עזר נהיגה</b> · שומר נתיב. פונים ועוברים נתיב בלחיצה על ההגה</span><input type="checkbox" id="lAssist"><i></i></label>
     <div class="flex1"></div>
@@ -55,7 +57,7 @@
 </section>
 
 <!-- טסט: התנעה -->
-<section class="screen dark" id="test">
+<section role="main" class="screen dark" id="test">
   <button class="circ tr back dk" data-back="home" aria-label="חזרה למפה"><svg viewBox="0 0 24 24"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg></button>
   <div class="testTxt">
     <button class="ttbtn" id="btnTType" aria-haspopup="dialog"><small>סוג הטסט</small><b id="tTypeName">טסט מלא</b><span>החלפה</span></button>
@@ -64,22 +66,24 @@
     <p><b id="tSub"></b>. הבוחן אומר רק לאן לפנות, והדוח מחכה בסוף. טעות שמסכנת מישהו עוצרת את הטסט במקום.</p>
     <label class="toggle dk"><span><b>עזר נהיגה</b></span><input type="checkbox" id="tAssist"><i></i></label>
     <button class="lnk" id="tLast" hidden></button>
+    <div id="tShut" hidden><p id="tShutTxt"></p><button class="pill yel" id="btnShut">לפס הכנה</button></div>
   </div>
   <img class="peek" src="img/testi-mascot-look.svg" alt="">
   <button class="ignite" id="btnIgnite"><span class="ring"></span><span class="core"><i></i><b>התנעה</b><small>מחזיקים לחוץ</small></span></button>
 </section>
 
 <!-- נהיגה -->
-<section class="screen" id="drive">
+<section role="main" class="screen" id="drive">
   <div id="simRoot"></div>
   <div id="hud">
     <div id="topc">
-      <div id="ex" role="status" aria-live="polite"><small>הבוחן אומר</small><span id="instr"></span></div>
-      <div id="err" role="alert"></div>
-      <button class="c" id="pdone" hidden>סיימתי לחנות</button>
-      <button class="c" id="belt" hidden>חגור חגורת בטיחות</button>
+      <div id="ex"><svg id="pWheel" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 12v9"/></svg>
+        <div class="ptx"><small id="exWho">הבוחן אומר</small><span id="instr" role="status" aria-live="polite"></span><span id="pDots" aria-hidden="true"></span></div></div>
     </div>
     <div id="street"></div>
+    <button class="c hb" id="pAgain" hidden>מהתחלה</button>
+    <button class="c" id="pDemo" hidden>הדגמה</button>
+    <button class="c" id="pdone" hidden>סיימתי לחנות</button>
     <div id="lanes" dir="ltr" role="img" hidden></div>
     <div id="clu"><div id="lim">50</div><div id="spd"><b id="kmh">0</b><small>קמ"ש</small></div></div>
     <button class="c hb" id="quit" aria-label="הפסקה ויציאה"><svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg></button>
@@ -87,15 +91,21 @@
     <button class="c hb" id="rc" aria-label="מרכוז המבט"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
     <button class="c ped" id="brake" aria-label="בלם">בלם</button>
     <button class="c ped" id="gas" aria-label="גז">גז</button>
-    <button class="c" id="gear" aria-label="DRהילוך: החלפה בין קדימה לרוורס"><span id="gD" class="on">D</span><span id="gR">R</span><small>הילוך</small></button>
     <button class="c st" id="stL" aria-label="הגה שמאלה"><svg viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8z"/></svg><small>הגה</small></button>
     <button class="c st" id="stR" aria-label="הגה ימינה"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8z"/></svg><small>הגה</small></button>
     <button class="c sig" id="sigL" aria-pressed="false" aria-label="איתות שמאלה"><svg viewBox="0 0 24 24"><path d="M3 12l8-7v4h10v6H11v4z"/></svg><small>איתות</small></button>
     <button class="c sig" id="sigR" aria-pressed="false" aria-label="איתות ימינה"><svg viewBox="0 0 24 24"><path d="M21 12l-8-7v4H3v6h10v4z"/></svg><small>איתות</small></button>
-    <div id="mirs" role="group" aria-label="מבט למראות">
-      <button class="c mir" id="mirL" aria-label="שמאל: מבט למראה השמאלית"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="4"/></svg><small>שמאל</small></button>
-      <button class="c mir" id="mirC" aria-label="אמצע: מבט למראה האמצעית"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="4"/></svg><small>אמצע</small></button>
-      <button class="c mir" id="mirR" aria-label="ימין: מבט למראה הימנית"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="4"/></svg><small>ימין</small></button>
+    <div id="low">
+      <button class="c" id="gear" aria-label="הילוך: החלפה בין קדימה לרוורס"><span id="gD" class="on" data-g="D"></span><span id="gR" data-g="R"></span><small>הילוך</small></button>
+      <div id="mirs" role="group" aria-label="מבט למראות">
+        <button class="c mir" id="mirL" aria-label="שמאל: מבט למראה השמאלית"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="4"/></svg><small>שמאל</small></button>
+        <button class="c mir" id="mirC" aria-label="אמצע: מבט למראה האמצעית"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="4"/></svg><small>אמצע</small></button>
+        <button class="c mir" id="mirR" aria-label="ימין: מבט למראה הימנית"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="4"/></svg><small>ימין</small></button>
+      </div>
+    </div>
+    <div id="mid">
+      <div id="err" role="alert"></div>
+      <button class="c" id="belt" hidden>חגור חגורת בטיחות</button>
     </div>
     <div id="rcam" hidden><svg viewBox="0 0 160 90" preserveAspectRatio="none"><path d="M40 90 L62 40 M120 90 L98 40" stroke="#FFC917" stroke-width="2" fill="none"/><path d="M50 68h60" stroke="#E8452C" stroke-width="2"/><path d="M57 52h46" stroke="#FFC917" stroke-width="2"/><path d="M62 40h36" stroke="#23A55A" stroke-width="2"/></svg><b>מצלמה אחורית</b></div>
   </div>
@@ -104,7 +114,7 @@
 </section>
 
 <!-- עצירת טסט -->
-<section class="screen red" id="stopped">
+<section role="main" class="screen red" id="stopped">
   <div class="oct"></div>
   <h1 class="huge" id="sHead">הטסט<br>נעצר.</h1>
   <div class="sheet tall" id="stopSheet">
@@ -121,14 +131,16 @@
 </section>
 
 <!-- דוח -->
-<section class="screen" id="report">
+<section role="main" class="screen" id="report">
   <div class="mapwrap" id="reportMap"></div>
   <button class="circ tr back" data-back="home" aria-label="חזרה למפה"><svg viewBox="0 0 24 24"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg></button>
   <div class="sheet tall scr" id="reportSheet">
     
     <div class="row between end"><h1 class="verdict" id="rVerdict"></h1><span class="kick" id="rKind"></span></div>
     <div class="stats" id="rStats"></div>
+    <p class="goal" id="rGoal" hidden></p>
     <ul class="moments" id="rList"></ul>
+    <div class="rmore" id="rMore" hidden><b id="rMoreTxt"></b><button class="pill yel sm" id="btnMore">לפס הכנה</button></div>
     <p class="muted small" id="rNote"></p>
     <div class="flex1"></div>
     <div class="stick row gap mid"><button class="pill green grow" id="btnPractice"></button><button class="lnk" id="btnAgain"></button></div>
@@ -136,7 +148,7 @@
 </section>
 
 <!-- המפה שלי -->
-<section class="screen" id="progress">
+<section role="main" class="screen" id="progress">
   <div class="mapwrap" id="progMap"></div>
   <button class="circ tr back" data-back="home" aria-label="חזרה למפה"><svg viewBox="0 0 24 24"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg></button>
   <div class="sheet scr" id="progSheet">
@@ -151,18 +163,33 @@
 </section>
 
 <!-- כל השיעורים -->
-<section class="screen paper" id="lessons">
+<section role="main" class="screen paper" id="lessons">
   <button class="circ tr back" data-back="home" aria-label="חזרה למפה"><svg viewBox="0 0 24 24"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg></button>
   <div class="page scr" tabindex="0">
     <span class="kick" id="lesKick"></span>
     <h1 class="big">כל השיעורים</h1>
-    <ul class="lessons" id="lesList"></ul>
+    <button class="rowb hot" id="btnPassL" hidden>פס הכנה: כל השיעורים והטסטים</button>
+    <button class="rowb" id="btnSigns">תמרורים: ללמוד ולתרגל זיהוי</button>
+    <ul class="units" id="lesList"></ul>
     <button class="pill yel wide" id="btnTest2">טסט מלא</button>
   </div>
 </section>
 
+<!-- תמרורים -->
+<section role="main" class="screen paper" id="signs">
+  <button class="circ tr back" data-back="lessons" aria-label="חזרה לשיעורים"><svg viewBox="0 0 24 24"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg></button>
+  <div class="page scr" tabindex="0">
+    <span class="kick">מה רואים בדרך</span>
+    <h1 class="big">תמרורים</h1>
+    <button class="pill ink wide" id="btnQuiz">בוחנים אותי: 10 תמרורים</button>
+    <div id="quiz" hidden></div>
+    <div id="signBook"></div>
+    <p class="muted small">אלה התמרורים שמופיעים בנסיעות של טסטי, בציור מפושט. הלוח המלא של משרד התחבורה כולל עוד הרבה.</p>
+  </div>
+</section>
+
 <!-- ספר החוקים -->
-<section class="screen paper" id="rules">
+<section role="main" class="screen paper" id="rules">
   <button class="circ tr back" data-back="progress" aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg></button>
   <div class="page scr" tabindex="0">
     <span class="kick">על מה הבוחן מסתכל</span>
@@ -175,18 +202,20 @@
 </section>
 
 <!-- מה קורה בטסט -->
-<section class="screen paper" id="facts">
+<section role="main" class="screen paper" id="facts">
   <button class="circ tr back" data-back="progress" aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg></button>
   <div class="page scr" tabindex="0">
     <span class="kick">לפני הטסט</span>
     <h1 class="big">מה קורה בטסט האמיתי</h1>
     <ol class="facts" id="factList"></ol>
+    <h2 class="srcs">מקורות רשמיים</h2>
+    <a class="rowb" href="https://www.gov.il/he/service/apply_for_new_driver_drivers_license" target="_blank" rel="noopener noreferrer">הוצאת רישיון נהיגה, אתר משרד התחבורה</a>
     <p class="muted small">המידע נאסף ממקורות פומביים ונכון ל-2026. נהלים משתנים, אז כדאי לוודא מול מורה הנהיגה. טסטי היא אפליקציית תרגול. היא לא קשורה למשרד התחבורה ולא מחליפה שיעורי נהיגה.</p>
   </div>
 </section>
 
 <!-- הגדרות -->
-<section class="screen paper" id="settings">
+<section role="main" class="screen paper" id="settings">
   <button class="circ tr back" data-back="home" aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg></button>
   <div class="page scr" tabindex="0">
     <h1 class="big">הגדרות</h1>
@@ -196,22 +225,49 @@
     <label class="toggle"><span><b>מבט בהזזת הטלפון</b> · למראות ולשטח המת</span><input type="checkbox" id="setGyro"><i></i></label>
     <label class="toggle"><span><b>טקסט גדול</b> · מגדיל את הכתב במסכים ובהוראות הבוחן</span><input type="checkbox" id="setBig"><i></i></label>
     <div class="list">
+      <button class="rowb hot" id="btnPassS" hidden>פס הכנה</button>
       <button class="rowb" id="btnHow2">איך נוהגים</button>
       <button class="rowb" id="btnRules2">כל חוקי הטסט</button>
       <button class="rowb" id="btnFacts2">מה קורה בטסט האמיתי</button>
       <a class="rowb" href="privacy.html">מדיניות פרטיות</a>
       <a class="rowb" href="terms.html">תנאי שימוש</a>
+      <a class="rowb" href="cancel.html">ביטול עסקה</a>
       <a class="rowb" href="accessibility.html">הצהרת נגישות</a>
+      <a class="rowb" href="contact.html">יצירת קשר</a>
       <button class="rowb dangr" id="btnReset">מחיקת כל הנתונים שלי</button>
     </div>
     <div id="resetAsk" hidden class="ask"><span>למחוק מהמכשיר את ההתקדמות, הטעויות ותאריך הטסט? אי אפשר לשחזר.</span><button class="pill ink sm" id="btnResetYes">למחוק</button><button class="pill pale sm" id="btnResetNo">ביטול</button></div>
-    <p class="muted small">טסטי לא אוספת מידע ולא שולחת שום דבר לשרת. ההתקדמות נשמרת רק במכשיר הזה.</p>
+    <p class="muted small">אין לטסטי שרת ואין איסוף מידע. ההתקדמות נשמרת רק במכשיר הזה. קנייה נבדקת מול חנות האפליקציות, וטסטי לא רואה את פרטי התשלום.</p>
     <p class="muted small">טסטי היא אפליקציית תרגול. היא לא קשורה למשרד התחבורה ולא מחליפה שיעורי נהיגה. את חוקי הבוחן עדיין צריך לאשר מול מורה נהיגה מוסמך.</p>
   </div>
 </section>
 
+<!-- פס הכנה -->
+<section class="screen paper" id="pass">
+  <button class="circ tr back" id="passBack" data-back="home" aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg></button>
+  <div class="page scr" tabindex="0">
+    <span class="kick">פס הכנה</span>
+    <h1 class="big" id="pasH"></h1>
+    <p class="pasSub" id="pasSub"></p>
+    <ul class="pasList" id="pasList"></ul>
+    <p class="goal no" id="pasSim" hidden>גרסת בדיקה: הקנייה כאן מדומה ולא גובה כסף.</p>
+    <div id="pasBuy">
+      <div class="pasOpts" id="pasOpts" role="radiogroup" aria-label="לכמה זמן"></div>
+      <p class="pasEnd" id="pasEnd"></p>
+      <label class="pasAge"><input type="checkbox" id="pasAge"><span>אני בן/בת 18 ומעלה, או שהורה או אפוטרופוס שלי מסכים לקנייה הזאת ולתנאים.</span></label>
+      <p class="muted small">תשלום חד־פעמי, בלי חידוש אוטומטי. הגישה נפתחת מיד, ואי־שימוש לא מזכה בהחזר, אלא אם החוק מחייב. טסטי היא תרגול, ולא מבטיחה מעבר בטסט.</p>
+      <p class="muted small" id="pasSeller"></p>
+      <p class="pasMsg" id="pasMsg" role="status"></p>
+      <button class="pill green wide" id="btnBuy"></button>
+      <div class="pasLnk"><button class="lnk" id="btnRestore">שחזור רכישה</button><a class="lnk" href="terms.html">תנאי שימוש</a><a class="lnk" href="privacy.html">פרטיות</a><a class="lnk" href="cancel.html">ביטול והחזרים</a><a class="lnk" href="contact.html">פרטי המוכר</a></div>
+    </div>
+    <div class="pasDeal" id="pasDeal" hidden><h2>פרטי העסקה</h2><dl id="pasDealL"></dl><p class="muted small">איך מבטלים ומתי מגיע החזר: <a href="cancel.html">ביטול והחזרים</a>. פנייה אלינו: <a href="contact.html">יצירת קשר</a>.</p></div>
+    <p class="muted" id="pasApp" hidden>את הפס קונים באפליקציה של טסטי בטלפון, דרך Google Play או App Store.</p>
+  </div>
+</section>
+
 <!-- פתיחה -->
-<section class="screen green" id="onboard">
+<section role="main" class="screen green" id="onboard">
   <img class="hero" src="img/testi-mascot-happy.svg" alt="טסטי">
   <div class="obTxt">
     <h1 class="huge inkc">היי,<br>אני טסטי.</h1>
@@ -226,10 +282,10 @@
   <h2 id="howH">איך נוהגים</h2>
   <ol class="scr" tabindex="0" aria-label="הוראות הנהיגה">
     <li><b>חגורה</b>: לוחצים על הכפתור הצהוב "חגור חגורת בטיחות".</li>
-    <li><b>נוסעים</b>: גז ובלם בצד שמאל. מעליהם ההילוך: D קדימה, R רוורס.</li>
+    <li><b>נוסעים</b>: גז ובלם בצד שמאל. ההילוך צהוב, באמצע למטה: D קדימה, R רוורס.</li>
     <li><b>מקשיבים לבוחן</b>: ההוראה מופיעה בכחול למעלה. בשיעורים המורה גם מסביר מה לעשות, ובטסט הבוחן אומר רק לאן לפנות.</li>
     <li><b>איתות</b>: שני החצים מימין. לוחצים לפני פנייה ולפני מעבר נתיב.</li>
-    <li><b>מראות</b>: מסובבים את הטלפון לצד המראה, כמו ראש. כשכפתור המראה נדלק בצהוב, המבט נספר ולא צריך ללחוץ. אפשר גם ללחוץ על הכפתור או לגרור את המסך.</li>
+    <li><b>מראות</b>: מסובבים את הטלפון לצד המראה, כמו ראש. כשכפתור המראה נדלק בצהוב, המבט נספר ולא צריך ללחוץ. אפשר גם ללחוץ על כפתור המראה, מתחת להילוך, או לגרור את המסך.</li>
     <li><b>הגה</b>: שני העיגולים הגדולים מימין. הרכב שומר נתיב לבד, אבל לא פונה לבד: לפני צומת לוחצים לצד שאליו פונים. בדרך, לחיצה אחת מעבירה נתיב. בחניה מסובבים לבד.</li>
     <li><b>הפסקה</b>: כפתור ההפסקה למעלה משמאל עוצר את הנסיעה. משם ממשיכים או יוצאים למפה.</li>
     <li class="kb"><b>במחשב</b>: חצים לנהיגה, Q ו-E לאיתות, Z C X למראות, R לרוורס, B לחגורה.</li>

@@ -1,0 +1,39 @@
+name: iPhone build to App Store Connect
+# בונה אייפון חתום ומעלה אותו ל-TestFlight. רץ רק כשדוחפים תגית ios-store-<גרסה>, למשל ios-store-1.0.0.
+# העלאה ל-TestFlight לא מגישה לבדיקה ולא מפרסמת. את ההגשה עושים ב-App Store Connect.
+# סודות בריפו (Settings > Secrets and variables > Actions): ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8, APPLE_TEAM_ID.
+on:
+  push:
+    tags: ['ios-store-*']
+permissions:
+  contents: read
+jobs:
+  upload:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: Refuse simulated purchases
+        run: |
+          if grep -qE "native: *'sim'" app/js/paycfg.js; then echo "paycfg.js has simulated purchases"; exit 1; fi
+      - run: npm ci
+      - run: |
+          export TESTI_VERSION_NAME="${GITHUB_REF_NAME#ios-store-}"
+          npx cap add ios && bash tools/ios-prepare.sh && npx cap sync ios
+      - name: Archive, sign and upload
+        env:
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          KEY="$RUNNER_TEMP/AuthKey.p8"; printf '%s\n' "$KEY_P8" > "$KEY"; trap 'rm -f "$KEY"' EXIT
+          AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER")
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -archivePath testi.xcarchive archive DEVELOPMENT_TEAM="$TEAM" "${AUTH[@]}"
+          cat > export.plist <<P
+          <?xml version="1.0" encoding="UTF-8"?>
+          <plist version="1.0"><dict><key>method</key><string>app-store-connect</string><key>destination</key><string>upload</string><key>teamID</key><string>$TEAM</string></dict></plist>
+          P
+          xcodebuild -exportArchive -archivePath testi.xcarchive -exportOptionsPlist export.plist -exportPath out "${AUTH[@]}"

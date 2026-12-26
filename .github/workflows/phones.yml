@@ -1,0 +1,64 @@
+name: Phone apps check
+# בונה את האפליקציות לשני סוגי הטלפונים, מתקינה בטלפון מדומה, יוצאת לנסיעה ומצלמת מסך.
+# בונה גם אפליקציית אייפון לא חתומה כדי לוודא שהבנייה לחנות עוברת. לא מעלה כלום לחנויות.
+on:
+  push:
+    branches: [claude/project-thread-e22mr9, claude/project-thread-3p1wyt]
+    paths-ignore: ['README.md']
+permissions:
+  contents: read
+concurrency:
+  group: phones-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci
+      - run: |
+          command -v convert >/dev/null || (sudo apt-get update && sudo apt-get install -y imagemagick)
+          npx cap add android && bash tools/android-prepare.sh && npx cap sync android
+          bash tools/native-smoke.sh android/app/src/main/assets/public
+      - name: Build release variant (test key)
+        run: |
+          cd android
+          # גרסת release כמו בחנות, חתומה במפתח הבדיקה כדי שתותקן באמולטור
+          printf '\nandroid { signingConfigs { smoke { storeFile file(System.getProperty("user.home") + "/.android/debug.keystore"); storePassword "android"; keyAlias "androiddebugkey"; keyPassword "android" } }\n buildTypes { release { signingConfig signingConfigs.smoke } } }\n' >> app/build.gradle
+          for i in 1 2 3 4; do ./gradlew assembleRelease --no-daemon && exit 0; sleep $((i * 45)); done; exit 1
+      - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: bash tools/android-smoke.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: android-smoke, path: shots }
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm ci
+      - run: npx cap add ios && bash tools/ios-prepare.sh && npx cap sync ios
+      - name: Build for the App Store without signing
+        run: |
+          xcodebuild -version
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -archivePath testi.xcarchive archive CODE_SIGNING_ALLOWED=NO | tail -5
+          A=testi.xcarchive/Products/Applications/App.app; plutil -p "$A/Info.plist"; du -sh "$A"; find "$A" -name PrivacyInfo.xcprivacy
+      - name: Run on a simulated iPhone
+        run: bash tools/ios-smoke.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: ios-smoke, path: shots }

@@ -24,7 +24,6 @@ svg text{font-family:Rubik,system-ui,sans-serif}
 .sheet{--pb:calc(22px + var(--sb))}
 .stick{position:sticky;bottom:calc(-1*var(--pb));z-index:1;background:#fff;padding:10px 0 var(--pb);margin-bottom:calc(-1*var(--pb));box-shadow:0 -14px 14px -6px #fff}
 .sheet.tall{max-height:none}
-.grab{align-self:center;width:44px;height:5px;border-radius:3px;background:#D5CFBF;flex:none;margin-bottom:14px}
 .row{display:flex;align-items:baseline}.row.between{justify-content:space-between}.row.gap{gap:10px}.row.end{align-items:flex-end}.row.mid{align-items:center;gap:18px}
 .grow{flex:1}.sheet>.flex1,.flex1{flex:1 0 10px}
 .kick{font-size:13px;font-weight:700;color:var(--mute)}.kick.ink{color:var(--ink)}.kick.yel{color:var(--yel)}
@@ -120,7 +119,8 @@ h1:focus{outline:none}.page.scr:focus-visible,#howto ol:focus-visible{outline:3p
 .weak li span{flex:1}.weak li small{font-size:13px;font-weight:500;color:var(--mute)}
 /* דפים */
 .screen.paper{background:var(--paper)}
-.page{position:absolute;inset:0;padding:calc(76px + var(--st)) calc(24px + var(--sr)) calc(28px + var(--sb)) calc(24px + var(--sl));max-width:640px;margin:0 auto;display:flex;flex-direction:column;align-items:stretch}
+/* הדף מתחיל מתחת לכפתור החזרה, כדי שהכפתור לא ישב על השורות כשגוללים */
+.page{position:absolute;inset:calc(66px + var(--st)) 0 0;padding:10px calc(24px + var(--sr)) calc(28px + var(--sb)) calc(24px + var(--sl));max-width:640px;margin:0 auto;display:flex;flex-direction:column;align-items:stretch}
 .page>*{flex:none}
 .page::after{content:"";flex:none;height:40px;position:sticky;bottom:calc(-28px - var(--sb));margin-top:-12px;background:linear-gradient(rgba(247,241,227,0),var(--paper));pointer-events:none}
 .page .lnk{align-self:flex-start}
@@ -148,6 +148,7 @@ h1:focus{outline:none}.page.scr:focus-visible,#howto ol:focus-visible{outline:3p
   .circ.tr{right:auto;left:calc(16px + var(--sl))}
   #btnSettings{left:calc(16px + var(--sl))}
   .big{font-size:clamp(34px,5.2vw,58px)}
+  .verdict{font-size:clamp(40px,6.4vw,72px)}
   .oct{left:auto;right:calc(min(420px,46%) + 8%);top:-160px}
   .huge{right:auto;left:calc(40px + var(--sl));top:calc(34% + var(--st))}
   #stopSheet{top:0;padding-top:calc(24px + var(--st));padding-bottom:0}
@@ -170,35 +171,50 @@ h1:focus{outline:none}.page.scr:focus-visible,#howto ol:focus-visible{outline:3p
 #drive{background:#111;touch-action:none}
 #simRoot{position:absolute;inset:0}
 #simRoot canvas{display:block;position:absolute;left:0;top:0}
-#hud{position:absolute;inset:0;pointer-events:none;color:#fff;--pl:max(14px,var(--sl));--pr:max(14px,var(--sr))}
-#topc{position:absolute;top:max(10px,var(--st));left:50%;transform:translateX(-50%);width:min(50vw,560px);display:flex;flex-direction:column;align-items:center;gap:8px}
+/* הסדר במסך: ההוראה בפס שמעל השמשה, כל הכפתורים על לוח המחוונים, והאמצע (כביש, תמרורים, מראות) נשאר פנוי. tools/hud-check.cjs מודד את זה */
+#hud{position:absolute;inset:0;pointer-events:none;color:#fff;--pl:max(14px,var(--sl));--pr:max(14px,var(--sr));--t:max(10px,var(--st));--b:max(14px,var(--sb));--pw:74px;--brk:104px;--gs:138px;--sw:88px;--sg:50px;--rh:50px;--lw:174px;
+  --ml:calc(var(--pl) + 2*var(--pw) + 24px);--mr:calc(var(--pr) + 2*var(--sw) + 22px)}
+#topc{position:absolute;top:var(--t);left:calc(var(--pl) + 114px);right:calc(var(--pr) + 124px);display:flex;flex-direction:column;align-items:center;gap:8px}
+/* על לוח המחוונים, בין הדוושות להגה: מימין ההילוך מעל המראות, ומשמאל מקום קבוע להודעה, לחגורה או למצלמה האחורית */
+#low{position:absolute;right:var(--mr);bottom:var(--b);width:var(--lw);display:flex;flex-direction:column;gap:6px;direction:ltr}
+#mid{position:absolute;left:var(--ml);right:calc(var(--mr) + var(--lw) + 8px);bottom:var(--b);min-height:calc(2*var(--rh) + 6px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}#mid>*{max-width:100%}
+#hud:has(#rcam:not([hidden])) #mid{left:var(--ml);right:var(--mr);bottom:auto;min-height:0;top:calc(var(--t) + 62px)}
 #ex{background:var(--blue);padding:8px 18px 9px;border-radius:22px;display:flex;flex-direction:column;align-items:center;max-width:100%;text-align:center}
 #ex small{font-size:12px;font-weight:700;opacity:.85}#instr{font-size:clamp(15px,2.3vw,20px);font-weight:700;line-height:1.25}
-#lanes{position:absolute;top:calc(max(10px,var(--st)) + 98px);right:var(--pr);display:flex;gap:2px;padding:3px;border-radius:8px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.3)}#lanes b{min-width:34px;height:34px;padding:0 4px;display:flex;align-items:center;justify-content:center;background:#1f5ccc;color:#fff;font-size:22px;font-weight:800;line-height:1;border-radius:5px;letter-spacing:-2px}
-#street{position:absolute;top:calc(max(10px,var(--st)) + 62px);right:var(--pr);font-size:13px;font-weight:700;background:#fff;color:var(--blue);padding:5px 12px;border-radius:14px}
+#lanes{position:absolute;top:calc(var(--t) + 88px);left:calc(var(--pl) + 58px);display:flex;gap:2px;padding:3px;border-radius:8px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.3)}#lanes b{min-width:34px;height:34px;padding:0 4px;display:flex;align-items:center;justify-content:center;background:#1f5ccc;color:#fff;font-size:22px;font-weight:800;line-height:1;border-radius:5px;letter-spacing:-2px}
+#street{position:absolute;top:calc(var(--t) + 58px);left:calc(var(--pl) + 58px);font-size:13px;font-weight:700;background:#fff;color:var(--blue);padding:4px 12px;border-radius:14px}
 #err{background:var(--ink);padding:8px 16px 8px 14px;border-radius:20px;font-size:15px;font-weight:700;display:none;align-items:center;gap:8px;max-width:100%}
 #err::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--c,#FFC917);flex:none}#err.on{display:flex}
-#clu{position:absolute;top:max(10px,var(--st));right:var(--pr);display:flex;align-items:center;gap:10px;background:var(--yel);color:var(--ink);border-radius:32px;padding:6px 8px 6px 18px;direction:ltr}
+/* שלבי החניה: שורה אחת דקה בתוך בועת ההוראה, כדי שהכביש, המראה האמצעית ומקום החניה יישארו גלויים */
+.ptx{display:flex;flex-direction:column;align-items:center;min-width:0}#pWheel,#pDots{display:none}
+#hud.pstep #ex{flex-direction:row;gap:12px;padding:5px 18px 6px 12px;border-radius:20px}#hud.pstep .ptx{align-items:flex-start;text-align:right;line-height:1.15}#hud.pstep #ex small{opacity:1;color:#FFE08A}#hud.pstep #instr{line-height:1.2}
+#hud.pstep #pWheel{display:block;width:36px;height:36px;flex:none;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;transition:transform .5s}#hud.pstep #pWheel.t{stroke:var(--yel)}
+#hud.pstep #pDots{display:flex;gap:4px;margin-top:3px}#pDots i{width:16px;height:4px;border-radius:2px;background:rgba(255,255,255,.35)}#pDots i.d{background:#7BE3A2}#pDots i.n{background:var(--yel)}
+#pAgain{top:calc(var(--t) + 58px);left:calc(var(--pl) + 58px);width:auto;padding:0 12px;border-radius:24px;font-size:14px}
+.hint{outline:4px solid var(--yel);outline-offset:3px;animation:hint 1s ease-in-out infinite}@keyframes hint{50%{outline-color:#fff;outline-offset:6px}}
+#clu{position:absolute;top:var(--t);right:var(--pr);display:flex;align-items:center;gap:10px;background:var(--yel);color:var(--ink);border-radius:32px;padding:6px 8px 6px 18px;direction:ltr}
 #lim{width:42px;height:42px;border-radius:50%;background:#fff;border:5px solid var(--red);font-weight:800;font-size:16px;display:flex;align-items:center;justify-content:center}
 #spd{display:flex;flex-direction:column;align-items:flex-end;line-height:1}#kmh{font-size:32px;font-weight:800;font-variant-numeric:tabular-nums;min-width:2ch;text-align:right}#spd small{font-size:12px;font-weight:700}
 .c{pointer-events:auto;position:absolute;touch-action:none;display:flex;align-items:center;justify-content:center;font-weight:800}
 .hb{width:48px;height:48px;box-shadow:0 2px 8px rgba(0,0,0,.3);border-radius:50%;background:#fff;color:var(--ink);font-size:17px}.hb svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
 #quit{top:max(10px,var(--st));left:var(--pl)}#help{top:max(10px,var(--st));left:calc(var(--pl) + 58px);font-weight:800;font-size:22px}#rc{top:calc(max(10px,var(--st)) + 58px);left:var(--pl)}
-.ped{bottom:max(14px,var(--sb));width:74px;border-radius:26px;align-items:flex-end;padding-bottom:12px;font-size:19px;color:var(--ink)}
-#brake{left:var(--pl);height:104px;background:#C2311B;color:#fff}#gas{left:calc(var(--pl) + 88px);height:138px;background:var(--green)}
+.ped{bottom:var(--b);width:var(--pw);border-radius:26px;align-items:flex-end;padding-bottom:12px;font-size:19px;color:var(--ink)}
+#brake{left:var(--pl);height:var(--brk);background:#C2311B;color:#fff}#gas{left:calc(var(--pl) + var(--pw) + 12px);height:var(--gs);background:var(--green)}
 .ped.on{filter:brightness(.82);transform:translateY(3px)}
-#gear{direction:ltr;bottom:calc(max(14px,var(--sb)) + 152px);left:var(--pl);width:118px;height:50px;border-radius:14px;background:var(--yel);color:var(--ink);font-size:21px;gap:6px}
-#gear span{width:32px;height:34px;border-radius:9px;display:flex;align-items:center;justify-content:center;color:#5A4A00}#gear span.on{background:var(--ink);color:var(--yel)}#gear small{font-size:12px;font-weight:800;margin-left:2px}
-.st{bottom:max(14px,var(--sb));width:88px;height:88px;border-radius:50%;background:#fff}
+#gear{position:static;direction:ltr;width:100%;height:var(--rh);flex:none;border-radius:14px;background:var(--yel);color:var(--ink);font-size:21px;gap:6px}
+#gear span{width:32px;height:34px;border-radius:9px;display:flex;align-items:center;justify-content:center;color:#5A4A00}#gear span::before{content:attr(data-g)}#gear span.on{background:var(--ink);color:var(--yel)}#gear small{font-size:12px;font-weight:800;margin-left:2px}
+.st{bottom:var(--b);width:var(--sw);height:var(--sw);border-radius:50%;background:#fff}
 .st svg{width:38px;height:38px;fill:var(--ink)}.st.on{background:var(--yel)}
-#stL{right:calc(var(--pr) + 98px)}#stR{right:var(--pr)}
-.sig{bottom:calc(max(14px,var(--sb)) + 102px);width:80px;height:50px;border-radius:25px;background:rgba(26,32,48,.86)}
+#stL{right:calc(var(--pr) + var(--sw) + 10px)}#stR{right:var(--pr)}
+.sig{bottom:calc(var(--b) + var(--sw) + 8px);width:var(--sw);height:var(--sg);border-radius:25px;background:rgba(26,32,48,.86)}
 .sig svg{width:24px;height:24px;fill:#fff}.sig.act{background:var(--ink)}.sig.on{background:var(--yel)}.sig.on svg{fill:var(--ink)}
-#sigL{right:calc(var(--pr) + 102px)}#sigR{right:calc(var(--pr) + 4px)}
-#mirs{position:absolute;right:var(--pr);bottom:calc(max(14px,var(--sb)) + 164px);width:186px;display:flex;gap:6px;direction:ltr}
-.mir{position:static;flex:1;height:48px;border-radius:16px;background:rgba(26,32,48,.86);flex-direction:column;gap:1px}.mir svg{width:26px;height:18px;fill:var(--glass);stroke:#fff;stroke-width:1.6}.mir small{font-size:12px;font-weight:800;color:#fff;line-height:1;white-space:nowrap}.mir.on{background:var(--yel)}.mir.on small{color:var(--ink)}.mir.on svg{stroke:var(--ink)}
-#pdone,#belt{position:static;background:var(--yel);color:var(--ink);font-size:17px;border-radius:26px;padding:0 24px;min-height:52px;box-shadow:0 3px 12px rgba(0,0,0,.35)}
-#rcam{position:absolute;bottom:max(10px,var(--sb));left:50%;transform:translateX(-50%);width:min(30vw,calc(100vw - 2*var(--pl) - 2*var(--pr) - 390px));aspect-ratio:16/9;border:3px solid #fff;border-radius:14px;overflow:hidden}
+#sigL{right:calc(var(--pr) + var(--sw) + 10px)}#sigR{right:var(--pr)}
+#mirs{width:100%;display:flex;gap:6px;direction:ltr}
+.mir{position:static;flex:1;height:var(--rh);border-radius:16px;background:rgba(26,32,48,.86);flex-direction:column;gap:1px}.mir svg{width:26px;height:18px;fill:var(--glass);stroke:#fff;stroke-width:1.6}.mir small{font-size:12px;font-weight:800;color:#fff;line-height:1;white-space:nowrap}.mir.on{background:var(--yel)}.mir.on small{color:var(--ink)}.mir.on svg{stroke:var(--ink)}
+#belt{position:static;flex:none;background:var(--yel);color:var(--ink);font-size:17px;border-radius:26px;padding:0 24px;min-height:52px;box-shadow:0 3px 12px rgba(0,0,0,.35)}
+/* בחניה הכפתור יושב בצד ימין מתחת למד המהירות, ולא מעל הכביש */
+#pdone,#pDemo{top:calc(var(--t) + 60px);right:var(--pr);width:146px;min-height:48px;border-radius:24px;background:var(--yel);color:var(--ink);font-size:17px;box-shadow:0 2px 8px rgba(0,0,0,.3)}#pDemo{background:#fff;width:96px;font-size:15px}#pdone[hidden],#pDemo[hidden],#pAgain[hidden]{display:none}#hud.pk #street{display:none}
+#rcam{position:absolute;bottom:var(--b);left:var(--ml);right:calc(var(--mr) + var(--lw) + 8px);margin:0 auto;width:auto;max-width:min(30vw,300px);aspect-ratio:16/9;border:3px solid #fff;border-radius:14px;overflow:hidden}
 #rcam svg{width:100%;height:100%}#rcam b{position:absolute;top:6px;right:8px;font-size:12px;font-weight:700;background:var(--ink);padding:2px 8px;border-radius:8px}
 #rot{position:absolute;inset:0;z-index:9;background:var(--ink);color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:calc(24px + var(--st)) 24px calc(24px + var(--sb));gap:6px}
 #rot img{width:150px;height:150px;transform:rotate(-90deg)}#rot h2{font-size:30px;font-weight:800;margin:10px 0 0;line-height:1.1}#rot p{font-size:15px;color:#C9CEDA;line-height:1.5;margin:6px 0 0;max-width:22em}#rot .lnk{color:#fff}
@@ -217,7 +233,8 @@ h1:focus{outline:none}.page.scr:focus-visible,#howto ol:focus-visible{outline:3p
   #pause .card{max-width:620px;flex-direction:row;flex-wrap:wrap}#pause h2{flex:1 0 100%}#pause .pill{flex:1;width:auto}}
 #loading{position:absolute;inset:0;z-index:7;background:var(--green);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:20px;font-weight:800}
 #loading img{width:170px;height:170px}
-@media (max-height:430px){.ped,.st,.sig{bottom:max(10px,var(--sb))}#gear{bottom:calc(max(10px,var(--sb)) + 128px);height:48px}.ped{width:66px}#brake{height:88px}#gas{left:calc(var(--pl) + 78px);height:114px}.sig{bottom:calc(max(10px,var(--sb)) + 90px)}.st{width:78px;height:78px}#stL{right:calc(var(--pr) + 90px)}#sigL{right:calc(var(--pr) + 88px)}#sigR{right:var(--pr)}#mirs{width:168px;bottom:calc(max(10px,var(--sb)) + 150px)}#kmh{font-size:26px}#topc{width:min(46vw,560px)}}
+@media (max-height:430px){#hud{--b:max(10px,var(--sb));--pw:66px;--brk:88px;--gs:112px;--sw:76px;--sg:46px;--rh:48px;--lw:160px}#kmh{font-size:26px}#rcam{max-width:226px}#err{padding:7px 14px 7px 12px;font-size:14px;line-height:1.25}#belt{padding:4px 16px;line-height:1.15}
+  #ex{padding:7px 16px}#hud:not(.pstep) #ex small{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#instr{font-size:15px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 
 /* ספר החוקים */
@@ -256,32 +273,78 @@ body.bigtxt #instr{font-size:1.2em}body.bigtxt #err{font-size:1.15em}
 }
 @media (min-aspect-ratio:1/1) and (max-height:560px){
   .peek{width:130px;height:130px;left:-40px;bottom:-56px}
-  .huge.inkc{font-size:clamp(30px,10.5vh,56px)}.obTxt p{font-size:16px;line-height:1.35;margin-top:8px}.obTxt .field{margin:10px 0 4px}.obTxt .field input{height:48px}.obTxt .obNote{font-size:13px;margin-top:8px}.obTxt .obNote a{padding:12px 6px;margin:-12px 0}.obTxt .pill{min-height:52px;margin-top:14px}
+  .huge.inkc{font-size:clamp(30px,10.5vh,56px)}.obTxt p{font-size:16px;line-height:1.35;margin-top:8px}.obTxt .field{margin:10px 0 4px}.obTxt .field input{height:48px}.obTxt .obNote{font-size:13px;margin-top:14px}.obTxt .obNote a{padding:14px 6px;margin:-14px 0}.obTxt .pill{min-height:52px;margin-top:14px}
   .huge:not(.inkc){top:calc(12% + var(--st))}.oops{width:120px;height:120px}
 }
 @media (min-aspect-ratio:1/1) and (max-height:440px){.testTxt{top:calc(12px + var(--st));max-height:calc(100% - 24px - var(--st) - var(--sb))}.ttbtn{min-height:48px;margin-bottom:8px}.toggle{min-height:48px}}
 /* נהיגה בחלון צר (מחשב): הוראות הבוחן יורדות מתחת לשורת הכפתורים, ומצלמת הרוורס מעל הדוושות */
 @media (max-width:640px) and (min-height:500px){
-  #topc{top:calc(max(10px,var(--st)) + 150px);width:calc(100vw - var(--pl) - var(--pr))}
-  #rcam{bottom:calc(max(14px,var(--sb)) + 226px);width:min(44vw,220px)}
+  #topc{top:calc(var(--t) + 150px);left:var(--pl);right:var(--pr)}
+  #hud{--up:calc(var(--b) + var(--sw) + var(--sg) + 20px)}
+  #low{left:var(--pl);right:var(--pr);bottom:var(--up);width:auto;flex-direction:row;justify-content:space-between}#gear{width:118px}#mirs{width:174px}
+  #mid,#hud:has(#rcam:not([hidden])) #mid{left:var(--pl);right:var(--pr);top:auto;min-height:0;bottom:calc(var(--up) + var(--rh) + 10px)}
+  #rcam{left:var(--pl);right:auto;bottom:calc(var(--up) + var(--rh) + 10px);width:min(44vw,220px)}
 }
-@media (max-width:640px) and (min-height:500px) and (max-height:720px){#rcam{bottom:max(14px,var(--sb));left:calc(var(--pl) + 224px);width:104px}#rcam b{padding:2px 4px;right:2px;top:2px;white-space:nowrap}}
+@media (max-height:380px){#hud{--gs:104px}}
+@media (max-height:430px){body.bigtxt #instr{font-size:17px;line-height:1.18}body.bigtxt #err{font-size:15.5px}}
+/* טלפון קטן מאוד לרוחב */
+@media (max-width:640px) and (max-height:499px){#hud{--sw:70px;--ml:calc(var(--pl) + 2*var(--pw) + 18px);--mr:calc(var(--pr) + 2*var(--sw) + 16px)}#hud{--lw:144px}#mirs{gap:4px}}
+@media (max-width:620px) and (max-height:499px){#hud{--pw:60px;--sw:62px}}
 @media (max-height:630px) and (orientation:portrait){.ignite{transform:scale(.72)}}
 /* הקישור לטסט האחרון עובר לצד השני, כדי שלא יישב על כפתור ההתנעה */
 @media (max-height:700px) and (orientation:portrait){.testTxt .lnk{align-self:flex-end}}
 @media (orientation:portrait){body.bigtxt .testTxt .lnk{align-self:flex-end}body.bigtxt .statement{font-size:clamp(28px,9.5vw,42px)}}
-@media (max-height:430px){body.bigtxt #topc{width:42vw}}
 /* נהיגה בגובה נמוך מאוד (טלפון לרוחב עם שורת הדפדפן) */
 @media (max-height:358px){
   .huge:not(.inkc){top:calc(4% + var(--st))}.oops{width:104px;height:104px;bottom:10px}.testTxt p{line-height:1.3;margin:4px 0}.testTxt .lnk{min-height:44px}.statement{font-size:26px}.huge.inkc{font-size:27px}.obTxt p{font-size:15px;margin-top:6px}.obTxt .pill{margin-top:12px}
-  #rcam{width:min(20vw,calc(100vw - 2*var(--pl) - 2*var(--pr) - 390px))}
-  #clu{padding:3px 8px 3px 16px}#lim{width:38px;height:38px}
-  #street{top:calc(max(10px,var(--st)) + 50px);padding:3px 12px}#lanes{top:calc(max(10px,var(--st)) + 76px)}#lanes b{height:28px;font-size:19px}
-  .ped,.st,.sig{bottom:max(8px,var(--sb))}#gas{height:100px}#brake{height:78px}#gear{bottom:calc(max(8px,var(--sb)) + 108px);height:46px}
-  .st{width:68px;height:68px}#stL{right:calc(var(--pr) + 84px)}.sig{bottom:calc(max(8px,var(--sb)) + 76px);height:44px}#mirs{bottom:calc(max(8px,var(--sb)) + 128px)}.mir{height:44px}
+  #hud{--b:max(8px,var(--sb));--brk:78px;--gs:98px;--sw:68px;--sg:44px;--rh:44px}
+  #clu{padding:3px 8px 3px 16px}#lim{width:38px;height:38px}#lanes b{height:28px;font-size:19px}
 }
 @media (max-height:700px) and (orientation:portrait){body.bigtxt .statement{font-size:28px}body.bigtxt .testTxt p{font-size:14px;margin:6px 0 4px}body.bigtxt .toggle{margin:4px 0}body.bigtxt .ignite{transform:scale(.72);bottom:calc(14px + var(--sb))}}
-/* ההודעה הקצרה לא יושבת על כפתורים: בנהיגה היא בין הדוושות להגה, ומעל חלון פתוח היא למעלה */
-body:has(#drive.on) #toast{max-width:max(210px,min(520px,100vw - 420px));bottom:max(14px,var(--sb));font-size:14px;padding:10px 14px;line-height:1.3}
-@media (max-width:640px) and (min-height:500px){body:has(#drive.on) #toast{max-width:none;bottom:calc(max(14px,var(--sb)) + 226px)}}
+
+/* פרקי שיעורים, תמרורים ומטרת השיעור */
+.units{list-style:none;margin:14px 0 18px;padding:0}.unit h2{font-size:20px;font-weight:800;margin:22px 0 2px}.unit>small{font-size:13.5px;font-weight:500;color:var(--mute)}.unit .lessons{margin:10px 0 0}
+button.rowb{width:100%;margin-top:14px}
+.why{margin:8px 0 0;font-size:15.5px;font-weight:500;line-height:1.4;color:var(--mute)}
+.lsigns{list-style:none;display:flex;flex-wrap:wrap;gap:8px 16px;margin:12px 0 0;padding:0}.lsigns li{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:700;line-height:1.2}.lsigns img{width:40px;height:40px;flex:none}
+.signs{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}.signs li{display:flex;align-items:center;gap:14px;background:#fff;border-radius:20px;padding:12px 14px}.signs img{width:62px;height:62px;flex:none}.signs b{display:block;font-size:16.5px;font-weight:800;line-height:1.25}.signs span{font-size:14.5px;font-weight:500;line-height:1.4;color:var(--mute)}
+#signBook h2{font-size:19px;font-weight:800;margin:22px 0 0}
+#btnQuiz{margin-top:12px}
+#quiz{margin:16px 0;text-align:center}#quiz small{font-size:14px;font-weight:700;color:var(--mute)}#quiz p{font-size:16px;font-weight:600;line-height:1.4;min-height:44px;margin:12px 0}
+.qimg{display:block;width:132px;height:132px;margin:10px auto 16px}.qopts{display:grid;grid-template-columns:1fr 1fr;gap:10px}.qopts button{min-height:58px;padding:8px 12px;border-radius:18px;background:#fff;font-size:15.5px;font-weight:700;line-height:1.25;color:var(--ink)}.qopts .ok{background:#D7F0DF;color:#0F5A2B}.qopts .no{background:#FBDDD8;color:#8E1F12}
+.goal{margin:12px 0 0;padding:12px 16px;border-radius:18px;font-size:16px;font-weight:700;line-height:1.35}.goal.ok{background:#D7F0DF;color:#0F5A2B}.goal.no{background:#FFF0BF;color:var(--ink)}
+#tTypes h3{grid-column:1/-1;margin:14px 0 2px;font-size:15px;font-weight:800}
+/* ההודעה הקצרה לא יושבת על כפתורים: בנהיגה היא על לוח המחוונים, בין הדוושות להגה, ומעל חלון פתוח היא למעלה */
+body:has(#drive.on) #toast{max-width:max(210px,min(420px,100vw - 420px));bottom:max(14px,var(--sb));font-size:14px;padding:10px 14px;line-height:1.3}
+@media (max-width:640px) and (min-height:500px){body:has(#drive.on) #toast{max-width:none;bottom:calc(max(14px,var(--sb)) + 230px)}}
 body:has(>.modal:not([hidden])) #toast{top:calc(8px + var(--st));bottom:auto!important;max-width:520px!important;padding:8px 14px;font-size:14px;line-height:1.3}
+
+/* פס הכנה */
+.rowb.hot{background:var(--yel)}.lessons em.shut{background:#E9E1CB;color:var(--ink)}
+.ttypes button em{font-style:normal;font-size:12px;font-weight:800;margin-inline-start:8px;padding:2px 8px;border-radius:9px;background:var(--ink);color:#fff}
+#tShut{padding:16px 18px 18px;border-radius:24px;background:var(--dk2);position:relative;z-index:2}#tShut p{margin:0 0 12px;color:#fff}#tShut .pill{color:var(--ink);width:100%;min-height:56px}
+.rmore{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0 0;padding:12px 16px;border-radius:18px;background:var(--paper);font-size:16px}.rmore b{font-weight:800}
+.pasSub{margin:10px 0 0;font-size:17px;line-height:1.45}
+.pasList{list-style:none;margin:14px 0 16px;padding:0}.pasList li{position:relative;padding:5px 30px 5px 0;font-size:16px;font-weight:700;line-height:1.35}
+.pasList li::before{content:"";position:absolute;right:4px;top:10px;width:14px;height:7px;border-left:3px solid var(--greenD);border-bottom:3px solid var(--greenD);transform:rotate(-45deg)}
+.pasOpts{display:flex;flex-direction:column;gap:8px}
+.pasOpts button{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:68px;padding:10px 20px;border-radius:22px;background:#fff;text-align:start;box-shadow:inset 0 0 0 2px var(--line)}
+.pasOpts button.on{background:var(--ink);color:#fff;box-shadow:none}
+.pasOpts span{display:flex;flex-direction:column;gap:2px}.pasOpts b{font-size:20px;font-weight:800}.pasOpts small{font-size:14px;color:var(--mute)}.pasOpts .on small{color:#C9CEDA}.pasOpts strong{font-size:24px;font-weight:800;white-space:nowrap}
+.pasMsg{margin:12px 0 0;font-size:15px;font-weight:700;line-height:1.4}.pasMsg:empty{display:none}
+#btnBuy{margin-top:12px}#btnBuy:disabled,#btnRestore:disabled{opacity:.55}
+.pasLnk{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:4px}.pasLnk .lnk{font-size:15px;color:var(--ink)}
+@media (min-aspect-ratio:1/1){.pasOpts{flex-direction:row}.pasOpts button{flex:1;flex-direction:column;align-items:flex-start;gap:4px;padding:10px 16px}.pasOpts strong{font-size:22px}}
+#test.shut .testTxt>p,#test.shut .testTxt>.toggle{display:none}#test.shut #tShut{margin-top:16px}
+.pasEnd{margin:12px 0 0;font-size:15px;font-weight:700}.pasEnd:empty{display:none}
+.pasAge{display:flex;align-items:center;gap:14px;min-height:56px;margin:8px 0 0;padding:10px 16px;border-radius:18px;background:#fff;font-size:15px;line-height:1.35;cursor:pointer}.pasAge input{width:26px;height:26px;margin:0;flex:none;accent-color:var(--greenD)}
+.pasDeal{margin-top:18px;padding:16px 18px;border-radius:22px;background:#fff}.pasDeal h2{margin:0 0 8px;font-size:20px;font-weight:800}.pasDeal dl{margin:0}.pasDeal dl div{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-bottom:1.5px solid var(--line);font-size:15px}.pasDeal dt{color:var(--mute);flex:none}.pasDeal dd{margin:0;font-weight:700;text-align:end;overflow-wrap:anywhere}.pasDeal a{color:var(--ink);display:inline-block;padding:8px 0}
+#pass .big{font-size:clamp(34px,10vw,44px)}#pass .page{padding-top:calc(66px + var(--st))}@media (min-aspect-ratio:1/1){#pass .page{padding-top:calc(16px + var(--st))}}
+/* הדוח בטלפון קטן לרוחב: הכותרת והכפתורים לא נדחסים */
+#reportSheet .between{flex-wrap:wrap;column-gap:12px}
+@media (min-aspect-ratio:1/1) and (max-width:760px){#reportSheet .stick{flex-direction:column;align-items:stretch;gap:2px}#reportSheet .stick .lnk{align-self:center;min-height:44px}}
+/* טלפון לרוחב: דפי הרשימות מתחילים למעלה, ליד כפתור החזרה, והחידון נכנס כולו במסך */
+.srcs{font-size:19px;font-weight:800;margin:22px 0 8px}
+@media (min-aspect-ratio:1/1) and (max-height:440px){.page{inset:0;padding-top:calc(14px + var(--st));padding-left:max(calc(24px + var(--sl)),calc(80px + var(--sl) - max(0px,50vw - 320px)))}
+  #quiz{margin:6px 0}.qimg{width:92px;height:92px;margin:4px auto 10px}.qopts button{min-height:48px}#quiz p{min-height:0;margin:8px 0}}
+body.bigtxt .nav3 button{padding:8px 2px}body.bigtxt .nav3 b{font-size:13px}
