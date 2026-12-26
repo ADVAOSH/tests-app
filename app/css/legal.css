@@ -18,3 +18,4 @@ nav.top a[aria-current]{background:var(--ink);color:#fff}
 nav.top a.back{background:var(--yel)}
 hr{border:0;border-top:2px solid #E2DAC6;margin:40px 0}
 [lang=en]{direction:ltr;text-align:left}
+a[href^="tel:"]{white-space:nowrap}
