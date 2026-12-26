@@ -1,0 +1,39 @@
+# בודק שתוסף התשלום נבנה באנדרואיד ובאייפון. לא מפרסם כלום ולא חותם.
+name: Payment build check
+on:
+  pull_request:
+    paths: ['package.json', 'package-lock.json', 'capacitor.config.json', 'app/js/pay.js', 'app/js/paycfg.js', 'tools/pay-test.cjs', '.github/workflows/pay-check.yml']
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci
+      - name: Store setting is on
+        run: |
+          grep "PAYCFG = { native: 'store'" app/js/paycfg.js
+      - run: npx cap add android && npx cap sync android
+      - run: |
+          cd android
+          for i in 1 2 3; do ./gradlew assembleDebug --no-daemon && break; [ $i = 3 ] && exit 1; sleep $((i * 45)); done
+      - name: Billing permission is in the app
+        run: |
+          M=$(find android/app/build/intermediates/merged_manifest* -name AndroidManifest.xml | head -1)
+          grep -n 'com.android.vending.BILLING' "$M"
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm ci
+      - run: npx cap add ios && npx cap sync ios
+      - run: |
+          cd ios/App
+          xcodebuild build -project App.xcodeproj -scheme App -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO -quiet
