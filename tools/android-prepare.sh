@@ -30,6 +30,7 @@ done
 
 # בלי גיבוי אוטומטי של נתוני האפליקציה לענן
 sed -i 's/android:allowBackup="true"/android:allowBackup="false"/' android/app/src/main/AndroidManifest.xml
+grep -q 'android:allowBackup="false"' android/app/src/main/AndroidManifest.xml
 
 # צבע הרקע של מסך הפתיחה באנדרואיד 12 ומעלה
 grep -q windowSplashScreenBackground "$RES/values/styles.xml" || \

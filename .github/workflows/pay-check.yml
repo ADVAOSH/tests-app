@@ -2,7 +2,7 @@
 name: Payment build check
 on:
   pull_request:
-    paths: ['package.json', 'package-lock.json', 'capacitor.config.json', 'app/js/pay.js', 'app/js/paycfg.js', 'tools/pay-test.cjs', '.github/workflows/pay-check.yml']
+    paths: ['package.json', 'package-lock.json', 'capacitor.config.json', 'app/js/pay.js', 'app/js/paycfg.js', 'tools/pay-test.cjs', 'tools/check-store-pay.sh', '.github/workflows/pay-check.yml']
 permissions:
   contents: read
 jobs:
@@ -10,14 +10,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with: { persist-credentials: false }
       - uses: actions/setup-node@v4
         with: { node-version: 24 }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
+      - run: bash tools/gradle-mirror.sh
       - run: npm ci
       - name: Store setting is on
         run: |
-          grep "PAYCFG = { native: 'store'" app/js/paycfg.js
+          bash tools/check-store-pay.sh
       - run: npx cap add android && npx cap sync android
       - run: |
           cd android
@@ -30,6 +32,7 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+        with: { persist-credentials: false }
       - uses: actions/setup-node@v4
         with: { node-version: 24 }
       - run: npm ci

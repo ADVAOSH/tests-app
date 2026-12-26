@@ -6,7 +6,7 @@ const uri = (f, t) => `data:${t || 'image/png'};base64,` + fs.readFileSync(f).to
 const font = fs.readdirSync(root + '/app/fonts').filter(f => f.endsWith('.woff2')).map(f => `@font-face{font-family:R;font-weight:300 900;src:url(${uri(root + '/app/fonts/' + f, 'font/woff2')});${/hebrew/i.test(f) ? 'unicode-range:U+0590-05FF,U+200C-2010,U+20AA;' : ''}}`).join('');
 const SHOTS = [
   { f: 'drive-ped-9-12', t: 'נוהגים בטסט, לפני הטסט', c: '#F7F1E3' },
-  { f: 'home', t: '42 שיעורים על מפה אחת', s: 'מתחילים ברחוב שקט, ומתקדמים עד טסט מלא.', c: '#BFE3F2' },
+  { f: 'home', t: '56 שיעורים על מפה אחת', s: 'מתחילים ברחוב שקט, ומתקדמים עד טסט מלא.', c: '#BFE3F2' },
   { f: 'drive-works-5-52', t: 'הבוחן אומר לאן, אתם נוהגים', c: '#FFC917' },
   { f: 'report', t: 'דוח אחרי כל נסיעה', s: 'המסלול שנסעתם, והטעויות שהבוחן רשם.', c: '#F7F1E3' },
   { f: 'drive-ped-9-36', t: 'מסתכלים במראות כמו ברכב', c: '#BFE3F2' },

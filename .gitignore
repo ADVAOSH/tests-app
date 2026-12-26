@@ -6,3 +6,10 @@ dist/
 *.jks
 *.p8
 *.mobileprovision
+*.keystore
+!android-res/debug.keystore
+*.pem
+.env*
+AuthKey*
+password.txt
+google-play-*.json

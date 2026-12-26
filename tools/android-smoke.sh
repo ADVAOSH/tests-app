@@ -10,6 +10,9 @@ for i in 1 2 3 4; do adb exec-out screencap -p > shots/1-start-$i.png; sleep 1; 
 sleep 6; adb exec-out screencap -p > shots/2-home.png
 for i in $(seq 1 40); do adb logcat -d | grep -q '"step":"\(done\|failed\)"' && break; sleep 5; done
 adb exec-out screencap -p > shots/3-drive.png
+# כפתור החזרה של הטלפון בנסיעה: אמור לפתוח הפסקה, לא לסגור את האפליקציה
+adb shell input keyevent BACK; sleep 6; adb exec-out screencap -p > shots/4-back.png
+adb shell pidof $PKG >/dev/null || { echo "back closed the app"; exit 1; }
 adb shell dumpsys window | grep -iE 'KEEP_SCREEN_ON|mCurrentFocus' | head -3 | tee shots/window.txt
 adb shell dumpsys package $PKG | grep -E 'versionCode|targetSdk|permission' | tee shots/package.txt
 adb logcat -d > shots/logcat.txt

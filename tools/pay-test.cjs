@@ -23,7 +23,7 @@ const fake = ({ platform, owned, fail }) => {
     nativePromise: async (p, m, o) => { if (p !== 'NativePurchases') return {}; F.log.push(m); if (F.hang) await new Promise(r => setTimeout(r, F.hang)); return M[m](o) } };
 };
 (async () => {
-  const b = await chromium.launch(), errs = [];
+  const b = await chromium.launch({ args: ['--host-resolver-rules=MAP site.test 127.0.0.1'] }), errs = [];
   const open = async (o = {}, q = '?bot=1', state = {}, vp = { width: 390, height: 844 }) => { const c = await b.newContext({ viewport: vp, deviceScaleFactor: 2, hasTouch: true, isMobile: true }), p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()) });
     await p.addInitScript(d => { if (!localStorage.getItem('testi2')) localStorage.setItem('testi2', JSON.stringify(d)) }, { onboarded: 1, seenHow: 1, voice: false, ...state }); if (o.platform) await p.addInitScript(fake, o); await p.goto(URL0 + q); await p.waitForFunction(() => window.__app && __app.state.screen); await p.waitForTimeout(250); return p };
   const shot = async (p, name) => { if (shots) await p.screenshot({ path: `${shots}/${name}.png` }) };
@@ -34,6 +34,13 @@ const fake = ({ platform, owned, fail }) => {
 
   { const p = await open(); ok(!(await p.evaluate(() => __app.Pay.gated)), 'האתר: הכול פתוח'); await lesson(p, 10); ok((await p.textContent('#btnDrive')).includes('יוצאים'), 'האתר: שיעור 11 נפתח'); await p.evaluate(() => __app.show('settings')); ok(!(await vis(p, '#btnPassS')), 'האתר: אין שורת פס'); await p.context().close() }
   { const p = await open({}, '?bot=1&pay=locked'); await p.evaluate(() => __app.openPass('home')); await T(p); ok(await vis(p, '#pasApp') && !(await vis(p, '#btnBuy')), 'אתר נעול: מפנה לאפליקציה בלי כפתור קנייה'); await p.context().close() }
+  // ניסיונות לפתוח בלי לשלם
+  { const c = await b.newContext(), p = await c.newPage(); await p.goto(URL0.replace('localhost', 'site.test') + '?bot=1&pay=sim'); await p.waitForSelector('.screen.on'); ok(await p.evaluate(async () => !window.__app && !(await import('./js/pay.js')).sells), 'אתר ציבורי: ?bot ו-?pay לא עושים כלום'); await c.close() }
+  { const p = await open({}, '?bot=1&pay=locked'); await p.evaluate(() => localStorage.setItem('testi_pass', JSON.stringify({ until: Date.now() + 9e9 }))); await p.reload(); await p.waitForFunction(() => window.__app); ok(!(await p.evaluate(() => __app.Pay.unlocked())), 'אתר נעול: פס שנכתב ביד לא פותח'); await p.context().close() }
+  { const p = await open({ platform: 'android' }); await p.evaluate(() => localStorage.setItem('testi_pass', JSON.stringify({ until: Date.now() + 9e9 }))); await p.reload(); await p.waitForFunction(() => window.__app && !__app.Pay.active(), null, { timeout: 5000 }).catch(() => { }); ok(!(await act(p)), 'אפליקציה: פס שנכתב ביד נסגר אחרי שאלה לחנות'); await p.context().close() }
+  for (const [days, want] of [[1, true], [-1, false]]) { const c = await b.newContext(), p = await c.newPage(); await p.addInitScript(fake, { platform: 'android' });
+    await p.route('**/js/paycfg.js', r => r.fulfill({ contentType: 'text/javascript', body: `export const PAYCFG = { native: 'sim', simUntil: ${Date.now() + days * DAY}, web: 'open' }; export const SELLER = '';` }));
+    await p.goto(URL0 + '?bot=1'); await p.waitForFunction(() => window.__app); ok(await p.evaluate(w => __app.Pay.sells === w && !__app.Pay.unlocked(), want), 'גרסת בדיקה: קנייה מדומה ' + (want ? 'עובדת לפני התאריך' : 'כבויה אחרי התאריך')); await c.close() }
 
   for (const platform of ['android', 'ios']) {
     const P = platform + ': ';
