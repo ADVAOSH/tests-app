@@ -66,6 +66,7 @@
     <p><b id="tSub"></b>. הבוחן אומר רק לאן לפנות, והדוח מחכה בסוף. טעות שמסכנת מישהו עוצרת את הטסט במקום.</p>
     <label class="toggle dk"><span><b>עזר נהיגה</b></span><input type="checkbox" id="tAssist"><i></i></label>
     <button class="lnk" id="tLast" hidden></button>
+    <div id="tShut" hidden><p id="tShutTxt"></p><button class="pill yel" id="btnShut">לפס הכנה</button></div>
   </div>
   <img class="peek" src="img/testi-mascot-look.svg" alt="">
   <button class="ignite" id="btnIgnite"><span class="ring"></span><span class="core"><i></i><b>התנעה</b><small>מחזיקים לחוץ</small></span></button>
@@ -132,6 +133,7 @@
     <div class="stats" id="rStats"></div>
     <p class="goal" id="rGoal" hidden></p>
     <ul class="moments" id="rList"></ul>
+    <div class="rmore" id="rMore" hidden><b id="rMoreTxt"></b><button class="pill yel sm" id="btnMore">לפס הכנה</button></div>
     <p class="muted small" id="rNote"></p>
     <div class="flex1"></div>
     <div class="stick row gap mid"><button class="pill green grow" id="btnPractice"></button><button class="lnk" id="btnAgain"></button></div>
@@ -159,6 +161,7 @@
   <div class="page scr" tabindex="0">
     <span class="kick" id="lesKick"></span>
     <h1 class="big">כל השיעורים</h1>
+    <button class="rowb hot" id="btnPassL" hidden>פס הכנה: כל השיעורים והטסטים</button>
     <button class="rowb" id="btnSigns">תמרורים: ללמוד ולתרגל זיהוי</button>
     <ul class="units" id="lesList"></ul>
     <button class="pill yel wide" id="btnTest2">טסט מלא</button>
@@ -213,6 +216,7 @@
     <label class="toggle"><span><b>מבט בהזזת הטלפון</b> · למראות ולשטח המת</span><input type="checkbox" id="setGyro"><i></i></label>
     <label class="toggle"><span><b>טקסט גדול</b> · מגדיל את הכתב במסכים ובהוראות הבוחן</span><input type="checkbox" id="setBig"><i></i></label>
     <div class="list">
+      <button class="rowb hot" id="btnPassS" hidden>פס הכנה</button>
       <button class="rowb" id="btnHow2">איך נוהגים</button>
       <button class="rowb" id="btnRules2">כל חוקי הטסט</button>
       <button class="rowb" id="btnFacts2">מה קורה בטסט האמיתי</button>
@@ -222,8 +226,32 @@
       <button class="rowb dangr" id="btnReset">מחיקת כל הנתונים שלי</button>
     </div>
     <div id="resetAsk" hidden class="ask"><span>למחוק מהמכשיר את ההתקדמות, הטעויות ותאריך הטסט? אי אפשר לשחזר.</span><button class="pill ink sm" id="btnResetYes">למחוק</button><button class="pill pale sm" id="btnResetNo">ביטול</button></div>
-    <p class="muted small">טסטי לא אוספת מידע ולא שולחת שום דבר לשרת. ההתקדמות נשמרת רק במכשיר הזה.</p>
+    <p class="muted small">טסטי לא אוספת מידע ולא שולחת שום דבר לשרת. ההתקדמות נשמרת רק במכשיר הזה. קנייה של פס נעשית בחנות של הטלפון, וטסטי לא רואה את פרטי התשלום.</p>
     <p class="muted small">טסטי היא אפליקציית תרגול. היא לא קשורה למשרד התחבורה ולא מחליפה שיעורי נהיגה. את חוקי הבוחן עדיין צריך לאשר מול מורה נהיגה מוסמך.</p>
+  </div>
+</section>
+
+<!-- פס הכנה -->
+<section class="screen paper" id="pass">
+  <button class="circ tr back" id="passBack" data-back="home" aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg></button>
+  <div class="page scr" tabindex="0">
+    <span class="kick">פס הכנה</span>
+    <h1 class="big" id="pasH"></h1>
+    <p class="pasSub" id="pasSub"></p>
+    <ul class="pasList" id="pasList"></ul>
+    <p class="goal no" id="pasSim" hidden>גרסת בדיקה: הקנייה כאן מדומה ולא גובה כסף.</p>
+    <div id="pasBuy">
+      <div class="pasOpts" id="pasOpts" role="radiogroup" aria-label="לכמה זמן"></div>
+      <p class="pasEnd" id="pasEnd"></p>
+      <label class="pasAge"><input type="checkbox" id="pasAge"><span>אני בן/בת 18 ומעלה, או שהורה או אפוטרופוס שלי מסכים לקנייה הזאת ולתנאים.</span></label>
+      <p class="muted small">תשלום חד־פעמי, בלי חידוש אוטומטי. הגישה נפתחת מיד, ואי־שימוש לא מזכה בהחזר, אלא אם החוק מחייב. טסטי היא תרגול, ולא מבטיחה מעבר בטסט.</p>
+      <p class="muted small" id="pasSeller"></p>
+      <p class="pasMsg" id="pasMsg" role="status"></p>
+      <button class="pill green wide" id="btnBuy"></button>
+      <div class="pasLnk"><button class="lnk" id="btnRestore">שחזור רכישה</button><a class="lnk" href="terms.html">תנאי שימוש</a><a class="lnk" href="privacy.html">פרטיות</a><a class="lnk" href="cancel.html">ביטול והחזרים</a><a class="lnk" href="contact.html">פרטי המוכר</a></div>
+    </div>
+    <div class="pasDeal" id="pasDeal" hidden><h2>פרטי העסקה</h2><dl id="pasDealL"></dl><p class="muted small">איך מבטלים ומתי מגיע החזר: <a href="cancel.html">ביטול והחזרים</a>. פנייה אלינו: <a href="contact.html">יצירת קשר</a>.</p></div>
+    <p class="muted" id="pasApp" hidden>את הפס קונים באפליקציה של טסטי בטלפון, דרך Google Play או App Store.</p>
   </div>
 </section>
 

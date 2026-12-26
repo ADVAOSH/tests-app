@@ -11,7 +11,8 @@
     "@capacitor/app": "^9.0.3",
     "@capacitor/core": "^9.0.0",
     "@capacitor/ios": "^9.0.0",
-    "@capacitor/screen-orientation": "^9.0.3"
+    "@capacitor/screen-orientation": "^9.0.3",
+    "@capgo/native-purchases": "^9.0.1"
   },
   "devDependencies": {
     "@capacitor/cli": "^9.0.0"
