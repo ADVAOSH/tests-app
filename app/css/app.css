@@ -1,4 +1,4 @@
-/* טסטי: מפה תחילה. בלי לשוניות, בלי כרטיסים, בלי מסגרות. אותיות גדולות, כפתורי גלולה, מסכים בצבע מלא. */
+/* טסטי: מפה תחילה. כביש תחתון לחמשת העמודים הראשיים (בסוף הקובץ), בלי כרטיסים, בלי מסגרות. אותיות גדולות, כפתורי גלולה, מסכים בצבע מלא. */
 @font-face{font-family:Rubik;src:url(../fonts/rubik-hebrew-wght-normal.woff2) format('woff2');font-weight:300 900;font-display:swap;unicode-range:U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}
 @font-face{font-family:Rubik;src:url(../fonts/rubik-latin-wght-normal.woff2) format('woff2');font-weight:300 900;font-display:swap;unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2122,U+2212}
 :root{--ink:#1A2030;--green:#23A55A;--greenD:#17803F;--yel:#FFC917;--blue:#1D5BBF;--glass:#BFE3F2;--paper:#F7F1E3;--red:#E8452C;--mute:#4A5266;--line:#E8E2D2;--land:#EFE6CF;--dk2:#2B3347;
@@ -348,3 +348,66 @@ body:has(>.modal:not([hidden])) #toast{top:calc(8px + var(--st));bottom:auto!imp
 @media (min-aspect-ratio:1/1) and (max-height:440px){.page{inset:0;padding-top:calc(14px + var(--st));padding-left:max(calc(24px + var(--sl)),calc(80px + var(--sl) - max(0px,50vw - 320px)))}
   #quiz{margin:6px 0}.qimg{width:92px;height:92px;margin:4px auto 10px}.qopts button{min-height:48px}#quiz p{min-height:0;margin:8px 0}}
 body.bigtxt .nav3 button{padding:8px 2px}body.bigtxt .nav3 b{font-size:13px}
+
+/* ---------- הכביש התחתון: אספלט, קו נתיב מקווקו, וטסטי נוסע לעמוד שנמצאים בו. המסכים מתקצרים בדיוק בגובה שלו, כך שכלום לא מוסתר */
+:root{--bar:70px;--nb:calc(var(--bar) + var(--sb));--rail:84px}
+#tabs{position:fixed;left:0;right:0;bottom:0;height:var(--nb);padding:0 var(--sr) var(--sb) var(--sl);background:var(--ink);color:#fff;display:flex;z-index:5;touch-action:manipulation}
+#tabs button{position:relative;flex:1 1 0;display:flex;flex-direction:column;align-items:center;padding-top:6px;gap:3px}
+#tabs button+button::before{content:"";position:absolute;right:-8px;top:25px;width:16px;height:3px;border-radius:2px;background:#8791AB}
+#tabs svg{box-sizing:content-box;width:26px;height:26px;padding:7px 9px;background:var(--ink);fill:none;stroke:#fff;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round}
+#tabs b{font-size:12.5px;font-weight:700;line-height:1.1;white-space:nowrap;color:#D5DAE6}
+#tabs [aria-current] svg{visibility:hidden}#tabs [aria-current] b{color:var(--yel);font-weight:800}
+#tabs button:focus-visible{outline-color:var(--yel);outline-offset:-4px;border-radius:14px}
+#tabs .puck{position:absolute;z-index:1;top:3px;right:var(--sr);width:calc((100% - var(--sl) - var(--sr))/5);height:46px;display:flex;justify-content:center;pointer-events:none;transform:translateX(calc(var(--i,0)*-100%));transition:transform .38s cubic-bezier(.3,.9,.3,1)}
+#tabs .puck img{width:46px;height:46px;padding:3px;border-radius:50%;background:#fff;box-shadow:0 0 0 4px var(--ink)}
+body.nb .screen{bottom:var(--nb);--sb:0px}
+body.nb #toast{bottom:calc(var(--nb) + 14px)}
+@keyframes push{from{transform:translateX(-28px);opacity:0}}
+.screen.push>.page{animation:push .2s ease-out}
+@media (min-aspect-ratio:1/1){
+  #tabs{top:0;left:auto;width:calc(var(--rail) + var(--sr));height:auto;padding:var(--st) var(--sr) var(--sb) 0;flex-direction:column}
+  #tabs button+button::before{right:calc(50% - 1.5px);top:-4px;width:3px;height:9px}
+  #tabs button{justify-content:center;padding:0}#tabs svg{padding:3px 9px}#tabs b{background:var(--ink);padding:1px 4px 3px}
+  #tabs .puck{top:var(--st);width:var(--rail);height:calc((100% - var(--st) - var(--sb))/5);align-items:center;padding-bottom:18px;transform:translateY(calc(var(--i,0)*100%))}
+  #tabs .puck img{width:40px;height:40px}
+  body.nb .screen{bottom:0;right:calc(var(--rail) + var(--sr));--sr:0px;--sb:env(safe-area-inset-bottom,0px)}
+  body.nb #toast{bottom:calc(20px + var(--sb));right:calc(var(--rail) + 16px)}
+  .logo{left:calc(16px + var(--sl))}
+}
+/* עמוד ראשי לא צריך מקום לכפתור חזרה */
+#lessons .page,#account .page{inset:0;padding-top:calc(22px + var(--st))}
+#test .testTxt{top:calc(22px + var(--st))}
+.kick.days{min-height:44px;margin:-13px 0 -13px -8px;padding:0 8px;text-decoration:underline;text-underline-offset:4px}
+#homeSheet{padding-top:20px}
+.page>.nav3{margin-top:16px}.page>.nav3 button{background:#fff}
+/* ההתקדמות שלי */
+#progSheet{padding-top:18px;max-height:62%}
+.ttl{margin:0 0 8px;font-size:22px;font-weight:800;line-height:1.1}.sub{margin:22px 0 2px;font-size:19px;font-weight:800}
+.roads,.hist{list-style:none;margin:4px 0 0;padding:0}
+.roads li{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:7px 12px;padding:9px 0;font-size:16px;font-weight:700}.roads small{font-size:13px;font-weight:700;color:var(--mute)}
+.roads i{flex:0 0 100%;height:12px;border-radius:6px;overflow:hidden;position:relative;background:linear-gradient(90deg,#fff 50%,transparent 0) 0 5px/20px 2px repeat-x var(--ink)}
+.roads i::before{content:"";position:absolute;inset:0 0 0 auto;width:calc(var(--p)*100%);background:var(--green)}
+.hist li{display:flex;justify-content:space-between;align-items:center;padding:11px 0;border-bottom:1.5px solid var(--line);font-size:16px}.hist li:last-child{border:0}.hist b{font-weight:800}.hist .ok{color:var(--greenD)}.hist .no{color:#B3261A}.hist small{font-size:14px;font-weight:700;color:var(--mute)}
+#btnLast{align-self:flex-start;margin-bottom:8px}
+/* החשבון שלי */
+#account .page{--pi:max(24px,calc(50% - 296px));max-width:none;padding-top:0;padding-inline:var(--pi)}
+.acHead{position:relative;overflow:hidden;margin-inline:calc(-1*var(--pi));padding:calc(26px + var(--st)) calc(var(--pi)) 22px;padding-inline-end:calc(var(--pi) + 118px);min-height:calc(148px + var(--st));background:var(--green);display:flex;flex-direction:column;justify-content:center}
+.acHead .big{font-size:clamp(34px,10.4vw,46px)}.acHead p{margin:10px 0 0;font-size:15px;font-weight:700;line-height:1.4}
+.acHead p span{display:inline-block;white-space:nowrap;margin-inline-end:14px}
+.acHead img{position:absolute;width:150px;height:150px;left:calc(var(--pi) - 40px);bottom:-34px;pointer-events:none}
+.acPass{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;margin-top:18px;padding:16px 20px;border-radius:24px;background:var(--yel);text-align:start}
+.acPass span{display:flex;flex-direction:column;gap:4px}.acPass b{font-size:22px;font-weight:800;line-height:1.1}.acPass small{font-size:14.5px;font-weight:500;line-height:1.4}
+.acPass::after{content:"";width:11px;height:11px;border-left:3px solid;border-bottom:3px solid;transform:rotate(45deg);flex:none}.acPass.flat{background:#D7F0DF}.acPass.flat::after{display:none}
+.grp{margin-top:12px;border-radius:22px;background:#fff;overflow:hidden}.grp .rowb{width:100%;margin:0;border-radius:0;background:none;min-height:56px}.grp .rowb+.rowb{border-top:1.5px solid var(--line)}
+.grp .rowb:focus-visible{outline-offset:-4px;border-radius:22px}
+.grp .toggle{margin:0;padding:10px 18px;border-radius:0;background:none;min-height:64px}.grp .toggle+.toggle{border-top:1.5px solid var(--line)}
+/* מסמכים בתוך האפליקציה */
+.doc{-webkit-user-select:text;user-select:text}
+.doc h1{font-size:clamp(30px,9vw,38px);font-weight:800;line-height:1.1;margin:4px 0 6px}.doc h2{font-size:21px;font-weight:800;margin:28px 0 4px;color:var(--blue)}
+.doc p,.doc li{font-size:17px;line-height:1.65;margin:8px 0;font-weight:400}.doc b{font-weight:700}.doc ul,.doc ol{padding-inline-start:22px;margin:4px 0}
+.doc a{color:var(--blue);font-weight:700;text-underline-offset:3px;overflow-wrap:anywhere}.doc a[href^="tel:"]{white-space:nowrap}
+.doc .when{color:var(--mute);font-size:15px}.doc .short{background:#fff;border-radius:20px;padding:16px 18px;margin:16px 0}.doc .short p{margin:0}
+.doc hr{border:0;border-top:2px solid #E2DAC6;margin:40px 0}.doc [lang=en]{direction:ltr;text-align:left}
+#docEn{align-self:flex-end;margin:-10px 0 -2px}
+@media (min-aspect-ratio:1/1) and (max-height:440px){#lessons .page,#account .page{padding-left:calc(24px + var(--sl))}#account .page{padding-inline:var(--pi)}#lessons .page{padding-top:calc(14px + var(--st))}#test .testTxt{top:calc(12px + var(--st))}.acHead{min-height:112px;padding-top:calc(16px + var(--st));padding-bottom:16px}.acHead img{width:120px;height:120px}}
+body.bigtxt #tabs b{font-size:13.5px;letter-spacing:-.02em}
