@@ -8,7 +8,8 @@
     "webContentsDebuggingEnabled": false
   },
   "ios": {
-    "backgroundColor": "#F7F1E3"
+    "backgroundColor": "#F7F1E3",
+    "webContentsDebuggingEnabled": false
   },
   "server": {
     "androidScheme": "https",
