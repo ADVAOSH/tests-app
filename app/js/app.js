@@ -111,9 +111,15 @@ function drawHome() {
   else { $('hKick').textContent = 'סיימת את כל השיעורים'; $('hTitle').textContent = 'טסט מלא'; $('hMeta').textContent = 'מסלול אקראי בכל העיר, עם חניה בסוף' }
   const sheet = $('homeSheet'), vis = visRect($('homeMap'), sheet), c = nx ? lessonPin(nx) : TEST_PIN, start = nx ? nodePt(nx.route[0]) : TEST_PIN;
   const w = Math.max(430, Math.min(640, vis.w * 1.25)); maps.home.fit([c[0] - w / 2, c[1] - w * vis.h / vis.w / 2, w, w * vis.h / vis.w], vis);
-  maps.home.overlay(u => { const k = u; let s = pin('halo', start[0], start[1], '', u * .75);
-    LESSONS.forEach((l, i) => { const [kind, lab] = pinKind(l, i), p = lessonPin(l); s += pin(kind, p[0], p[1], lab, k, `data-lesson="${l.id}" role="button" tabindex="0" aria-label="שיעור ${i + 1}: ${l.title}${kind === 'done' ? ' (הושלם)' : ''}"`) });
-    s += pin('test', TEST_PIN[0], TEST_PIN[1], 'טסט', k, 'data-lesson="test" role="button" tabindex="0" aria-label="טסט מלא"'); return s + puck(start[0], start[1], u) });
+  // הסיכות בגודל קבוע על המסך, אז בהתרחקות הן היו עולות זו על זו. מציירים לפי חשיבות, ומי שאין לו מקום הופך לנקודה עד שמתקרבים
+  maps.home.overlay(u => { const used = [], fits = (p, w, h) => { const b = [p[0], p[1], w * u, h * u]; if (used.some(q => Math.abs(q[0] - b[0]) < q[2] + b[2] && Math.abs(q[1] - b[1]) < q[3] + b[3])) return false; used.push(b); return true };
+    const dot = p => `<circle cx="${p[0]}" cy="${p[1]}" r="${5 * u}" fill="${MAPC.red}" stroke="${MAPC.ink}" stroke-width="${2 * u}"/>`;
+    const lp = LESSONS.map((l, i) => { const [kind, lab] = pinKind(l, i); return { l, i, kind, lab, p: lessonPin(l) } }).sort((a, b) => (b.kind === 'now') - (a.kind === 'now'));
+    let dots = '', s = ''; const put = o => { if (fits(o.p, o.kind === 'now' ? 33 : 25, o.kind === 'now' ? 33 : 25)) s += pin(o.kind, o.p[0], o.p[1], o.lab, u, `data-lesson="${o.l.id}" role="button" tabindex="0" aria-label="שיעור ${o.i + 1}: ${o.l.title}${o.kind === 'done' ? ' (הושלם)' : ''}"`); else dots += dot(o.p) };
+    if (nx) put(lp.shift());
+    if (fits(TEST_PIN, 43, 24)) s += pin('test', TEST_PIN[0], TEST_PIN[1], 'טסט', u, 'data-lesson="test" role="button" tabindex="0" aria-label="טסט מלא"'); else dots += dot(TEST_PIN);
+    const car = fits(start, 32, 32); lp.forEach(put);
+    return (car ? pin('halo', start[0], start[1], '', u * .75) : '') + dots + s + (car ? puck(start[0], start[1], u) : '') });
 }
 $('btnGo').onclick = () => { const nx = nextLesson(); nx ? openLesson(nx.id) : openTest() };
 $('btnTest').onclick = () => openTest();
