@@ -1,0 +1,100 @@
+// בונה את עולם הניסיון (js/world.js) מנתוני OpenStreetMap שהורדו ב-Overpass.
+// שימוש: node krayot/tools/build-world.mjs <roads.json,...> <things.json,...>
+import { readFileSync, writeFileSync } from 'node:fs';
+const load = s => { const m = new Map(); for (const f of s.split(',')) for (const e of JSON.parse(readFileSync(f)).elements) m.set(e.type + e.id, e); return [...m.values()] };
+const RE = load(process.argv[2]), TE = load(process.argv[3]);
+const LON = 35.0514, LAT = 32.8025, r1 = v => Math.round(v * 10) / 10;
+const P = g => [(g.lon - LON) * 93575, -(g.lat - LAT) * 110900];
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), hdOf = (a, b) => Math.atan2(b[0] - a[0], a[1] - b[1]);
+const ad = (a, b) => { let d = a - b; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d };
+
+// ---------- גרף הכבישים
+const N = new Map(), ways = [];
+for (const e of RE) if (e.type === 'way' && e.tags.highway !== 'service') {
+  const t = e.tags, one = t.oneway === 'yes' || t.junction === 'roundabout' || t.junction === 'circular' || t.highway === 'motorway', rev = t.oneway === '-1';
+  const ids = rev ? [...e.nodes].reverse() : e.nodes, geo = rev ? [...e.geometry].reverse() : e.geometry; ids.forEach((id, i) => { if (!N.has(id)) N.set(id, { id, p: P(geo[i]), deg: 0, y: 0 }) });
+  const link = /_link$/.test(t.highway), cls = t.highway.replace('_link', ''), ring = /roundabout|circular/.test(t.junction || ''), ln = parseInt(t.lanes) || 0;
+  const perDir = one || rev ? ln || (link || ring ? 1 : /trunk|motorway/.test(cls) ? 2 : 1) : Math.max(1, Math.floor((ln || 2) / 2));
+  ways.push({ id: e.id, ids, one: one || rev, link, cls, ring, n: perDir, kn: !!ln, name: (t['name:he'] || t.name || '').replace(/\u00a0/g, ' '), lim: parseInt(t.maxspeed) || 0, br: t.bridge && t.bridge !== 'no' ? +t.layer || 1 : 0, tun: !!t.tunnel });
+}
+for (const w of ways) w.ids.forEach((id, i) => N.get(id).deg += i && i < w.ids.length - 1 ? 2 : 1);
+for (const e of RE) if (e.type === 'node' && e.tags) { const n = N.get(e.id); if (n) n.tag = e.tags }
+// גובה: גשר עולה ל-6 מטר, והכבישים שמחוברים אליו יורדים בהדרגה
+{ const adj = new Map(), put = (a, b) => { (adj.get(a) || adj.set(a, []).get(a)).push(b) }; for (const w of ways) w.ids.forEach((id, i) => { if (i) { put(id, w.ids[i - 1]); put(w.ids[i - 1], id) } });
+  const q = []; for (const w of ways) if (w.br > 0) for (const id of w.ids) { const n = N.get(id), h = 6.2 * w.br; if (n.y < h) { n.y = h; q.push(id) } }
+  while (q.length) { const a = N.get(q.shift()); for (const id of adj.get(a.id)) { const b = N.get(id), h = a.y - dist(a.p, b.p) * .05; if (h > b.y + .05) { b.y = h; q.push(id) } } } }
+
+// ---------- רמזורים: מקבצים צמתים קרובים לצומת אחד
+const lights = [...N.values()].filter(n => n.tag && n.tag.highway === 'traffic_signals'); const CL = [];
+for (const n of lights) { const hit = CL.filter(c => c.some(m => dist(m.p, n.p) < 34)); const c = [n]; for (const h of hit) { c.push(...h); CL.splice(CL.indexOf(h), 1) } CL.push(c) }
+CL.forEach((c, i) => c.forEach(n => n.cl = i));
+
+// ---------- קשתות מכוונות וחיפוש מסלול
+const out = new Map(), edges = [];
+for (const w of ways) for (let i = 1; i < w.ids.length; i++) for (const d of w.one ? [0] : [0, 1]) { const a = w.ids[d ? i : i - 1], b = w.ids[d ? i - 1 : i], e = { a, b, w, L: dist(N.get(a).p, N.get(b).p), hd: hdOf(N.get(a).p, N.get(b).p), k: edges.length }; edges.push(e); (out.get(a) || out.set(a, []).get(a)).push(e) }
+const ban = new Set(), only = new Map();
+for (const r of RE) if (r.type === 'relation' && r.tags.restriction) { const f = r.members.find(m => m.role === 'from'), v = r.members.find(m => m.role === 'via' && m.type === 'node'), t = r.members.find(m => m.role === 'to'); if (!f || !v || !t) continue; if (/^no_/.test(r.tags.restriction)) ban.add(f.ref + '|' + v.ref + '|' + t.ref); else only.set(f.ref + '|' + v.ref, t.ref) }
+const allowed = (e, f) => { if (f.b === e.a) return false; if (ban.has(e.w.id + '|' + e.b + '|' + f.w.id)) return false; const o = only.get(e.w.id + '|' + e.b); return !(o && o !== f.w.id && e.w.id !== f.w.id) };
+const nearEdge = (x, y, name, hd) => { let best = null, bd = 1e9; for (const e of edges) { if (name && e.w.name !== name) continue; if (hd != null && Math.abs(ad(e.hd, hd * Math.PI / 180)) > .9) continue; const a = N.get(e.a).p, b = N.get(e.b).p, u = Math.max(0, Math.min(1, ((x - a[0]) * (b[0] - a[0]) + (y - a[1]) * (b[1] - a[1])) / (e.L * e.L || 1))), d = Math.hypot(a[0] + (b[0] - a[0]) * u - x, a[1] + (b[1] - a[1]) * u - y); if (d < bd) { bd = d; best = e } } if (bd > 60) throw new Error('no edge near ' + [x, y, name, bd]); return best };
+function path(from, to) { const D = new Map([[from.k, 0]]), prev = new Map(), open = [[0, from]], done = new Set();
+  while (open.length) { let bi = 0; for (let i = 1; i < open.length; i++) if (open[i][0] < open[bi][0]) bi = i; const [d, e] = open.splice(bi, 1)[0]; if (done.has(e.k)) continue; done.add(e.k); if (e === to) { const r = [e]; let k = e.k; while (prev.has(k)) { k = prev.get(k); r.unshift(edges[k]) } return r }
+    for (const f of out.get(e.b) || []) if (allowed(e, f)) { const nd = d + f.L * (/motorway/.test(f.w.cls) ? 8 : 1) + (Math.abs(ad(f.hd, e.hd)) > 2.7 ? 900 : 0); if (nd < (D.get(f.k) ?? 1e9)) { D.set(f.k, nd); prev.set(f.k, e.k); open.push([nd, f]) } } }
+  throw new Error('no path') }
+
+const ROUTES = [
+  { id: 'bay', name: 'חוצות המפרץ', sub: 'ממשרד הרישוי דרך אזור הקניות ובחזרה', via: [[20, 5, 'אדיסון', 45], [800, -655, 'השיש', 75], [1000, -640, 'אריה שנקר', 170], [700, -480, 'שדרות ההסתדרות', 255], [-20, 60, 'אדיסון', 45]] },
+  { id: 'haim', name: 'קריית חיים', sub: 'כיכרות, רחובות שכונה וכבישים ראשיים', via: [[20, 5, 'אדיסון', 45], [800, -655, 'השיש', 75], [950, -1000, 'אריה שנקר', 0], [950, -1600, 'אריה שנקר', 0], [1200, -2010, null, 120], [1650, -1950, 'משה שרת', 30], [1500, -2200, null, 300], [500, -2050, 'האצטדיון', 210], [600, -1620, 'חלוצי התעשיה', 125], [-20, 60, 'אדיסון', 45]] },
+];
+const RANK = { residential: 1, living_street: 0, unclassified: 1, tertiary: 2, secondary: 3, primary: 4, trunk: 5, motorway: 6 };
+const LW = 3.3, routes = [];
+for (const R of ROUTES) {
+  const V = R.via.map(v => nearEdge(...v)); let es = [V[0]]; for (let i = 1; i < V.length; i++) { const p = path(V[i - 1], V[i]); es.push(...p.slice(1)) }
+  // דגימה כל מטר, עם ההיסט לנתיב הימני
+  const S = [], at = []; let s = 0; for (const e of es) { const a = N.get(e.a), b = N.get(e.b); at.push(s); for (let q = Math.ceil(s) - s; q < e.L; q++) { const u = q / e.L; S.push({ x: a.p[0] + (b.p[0] - a.p[0]) * u, z: a.p[1] + (b.p[1] - a.p[1]) * u, y: a.y + (b.y - a.y) * u, hd: e.hd, e }) } s += e.L }
+  const total = s, wOf = e => e.w.one ? e.w.n * LW : Math.max(e.w.n * LW, 3.5) * 2;
+  for (const q of S) { const n = q.e.w.ring ? 1 : q.e.w.n; q.n = n; q.off = q.e.w.ring ? 0 : q.e.w.one ? (n - 1) / 2 * LW : wOf(q.e) / 2 - 1.75 }
+  for (let i = 1; i < S.length; i++) { const a = S[i - 1].e.w, b = S[i].e.w; if (a.one === b.one || a.ring || b.ring) continue; const o = a.one ? S[i].off : S[i - 1].off; for (let k = 1; k < 13; k++) { const q = S[a.one ? i - k : i + k - 1]; if (q && q.e.w.one && !q.e.w.ring && q.e.w.n === 1) q.off = Math.max(q.off, o * (k < 7 ? 1 : (13 - k) / 6)) } }
+  const gauss = (get, sg) => { const r = Math.ceil(sg * 2.5), K = []; for (let k = -r; k <= r; k++) K.push(Math.exp(-k * k / 2 / sg / sg)); return S.map((_, i) => { let a = 0, w = 0; for (let k = -r; k <= r; k++) { const j = i + k; if (j < 0 || j >= S.length) continue; a += get(S[j]) * K[k + r]; w += K[k + r] } return a / w }) };
+  const off = gauss(q => q.off, 7); S.forEach((q, i) => { q.off = off[i]; q.px = q.x + Math.cos(q.hd) * q.off; q.pz = q.z + Math.sin(q.hd) * q.off });
+  // אזורי צומת: קודקודים סמוכים עם יותר משני כבישים
+  const J = []; for (let i = 0; i < es.length - 1; i++) { const n = N.get(es[i].b), real = n.deg >= 3; if (!real) continue; const sn = at[i + 1], last = J[J.length - 1], ringNow = es[i + 1].w.ring || es[i].w.ring;
+    if (last && (sn - last.s1 < 30 && !last.ring === !ringNow || last.ring && es[i].w.ring || es[i].w.link)) { last.s1 = sn; last.i1 = i } else J.push({ s0: sn, s1: sn, i0: i, i1: i, ring: ringNow }) }
+  const man = [], ev = [];
+  for (const j of J) { const inn = es[j.i0], ot = es[j.i1 + 1]; const A = S[Math.max(0, Math.floor(j.s0 - 12))], B = S[Math.min(S.length - 1, Math.ceil(j.s1 + (j.ring ? 14 : 16)))];
+    if (j.ring) { // מספר היציאה: סופרים את היציאות מהטבעת
+      let ex = 0; for (let i = j.i0 + 1; i <= j.i1 + 1; i++) { const nd = es[i].a; if (i > j.i0 + 1) for (const f of out.get(nd) || []) if (!f.w.ring) ex++ } man.push({ t: 'rb', s0: r1(j.s0), s1: r1(j.s1), ex, turn: r1(ad(B.hd, A.hd)), c: ringC(es.slice(j.i0 + 1, j.i1 + 1)) }); continue }
+    const dh = ad(B.hd, A.hd), dir = Math.abs(dh) < .6 ? 'S' : dh > 0 ? 'R' : 'L'; const branch = es.slice(j.i0, j.i1 + 1).some(e => (out.get(e.b) || []).filter(f => allowed(e, f)).length > 1);
+    if (branch || dir !== 'S') man.push({ t: dir, s0: r1(j.s0), s1: r1(j.s1), slip: es.slice(j.i0, j.i1 + 1).some(e => e.w.link), to: ot.w.name });
+    // עקומת פנייה חלקה במקום פינה
+    if (dir !== 'S' || j.s1 > j.s0) { const pad = dir === 'S' ? 14 : dir === 'R' ? 8 : 12, i0 = Math.max(1, Math.floor(j.s0 - pad)), i1 = Math.min(S.length - 2, Math.ceil(j.s1 + pad)), slip = es.slice(j.i0, j.i1 + 1).some(e => e.w.link); if (!slip && i1 - i0 < 90) { const a = S[i0], b = S[i1], L = Math.hypot(b.px - a.px, b.pz - a.pz) * (dir === 'S' ? .33 : .5), c = [a.px + Math.sin(a.hd) * L, a.pz - Math.cos(a.hd) * L], d = [b.px - Math.sin(b.hd) * L, b.pz + Math.cos(b.hd) * L];
+        for (let i = i0; i <= i1; i++) { const u = (i - i0) / (i1 - i0), v = 1 - u; S[i].px = v * v * v * a.px + 3 * v * v * u * c[0] + 3 * v * u * u * d[0] + u * u * u * b.px; S[i].pz = v * v * v * a.pz + 3 * v * v * u * c[1] + 3 * v * u * u * d[1] + u * u * u * b.pz } } } }
+  function ringC(re) { const w = re.map(e => e.w), pts = [...new Set(w.flatMap(x => ways.filter(y => y.ring && (y === x || y.ids.some(id => x.ids.includes(id)))).flatMap(y => y.ids)))].map(id => N.get(id).p); const x = pts.map(p => p[0]), y = pts.map(p => p[1]), c = [(Math.min(...x) + Math.max(...x)) / 2, (Math.min(...y) + Math.max(...y)) / 2]; return [r1(c[0]), r1(c[1]), r1(pts.reduce((a, p) => a + dist(p, c), 0) / pts.length)] }
+  // רמזורים ומעברי חצייה לאורך המסלול
+  let lastCl = -1, lastS = -99; for (let i = 0; i < es.length - 1; i++) { const n = N.get(es[i].b), sn = at[i + 1]; if (!n.tag) continue; if (n.tag.highway === 'traffic_signals') { if (n.cl !== lastCl || sn - lastS > 90) { ev.push({ t: 'light', s: r1(sn - (n.deg >= 3 ? 10 : 1.5)), cl: n.cl, hd: +S[Math.max(0, Math.floor(sn - 14))].hd.toFixed(2) }); lastCl = n.cl } lastS = sn } }
+  for (let i = 0; i < es.length - 1; i++) { const n = N.get(es[i].b), sn = at[i + 1]; if (n.tag && n.tag.highway === 'crossing') ev.push({ t: 'cw', s: r1(sn), sig: n.tag.crossing === 'traffic_signals' || ev.some(e => e.t === 'light' && Math.abs(e.s - sn) < 45) }) }
+  ev.sort((a, b) => a.s - b.s);
+  const px = gauss(q => q.px, 2.2), pz = gauss(q => q.pz, 2.2), py = gauss(q => q.y, 8);
+  const segs = []; S.forEach((q, i) => { const w = q.e.w, l = segs[segs.length - 1], nm = w.ring ? 'כיכר' : w.name, lim = w.lim || 50; if (l && l.n === q.n && l.name === nm && l.lim === lim && l.one === w.one) return; segs.push({ s: i, n: q.n, name: nm, lim, kn: w.lim > 0, one: w.one, r: RANK[w.cls] }) });
+  routes.push({ id: R.id, name: R.name, sub: R.sub, len: Math.round(total), p: S.flatMap((_, i) => [r1(px[i]), r1(pz[i]), r1(py[i])]), segs, man, ev });
+}
+
+// ---------- מה נכנס לעולם: רק מה שקרוב למסלולים
+const cell = new Set(); for (const r of routes) for (let i = 0; i < r.p.length; i += 30) { const cx = Math.floor(r.p[i] / 40), cz = Math.floor(r.p[i + 1] / 40); for (let a = -8; a <= 8; a++) for (let b = -8; b <= 8; b++) if (a * a + b * b < 66) cell.add((cx + a) + ',' + (cz + b)) }
+const near = p => cell.has(Math.floor(p[0] / 40) + ',' + Math.floor(p[1] / 40));
+const wq = ways.filter(w => w.ids.some(id => near(N.get(id).p))), idx = new Map(), nodes = []; const ni = id => { if (!idx.has(id)) { idx.set(id, nodes.length); const n = N.get(id); nodes.push([r1(n.p[0]), r1(n.p[1]), r1(n.y), n.cl ?? -1, n.deg]) } return idx.get(id) };
+const W = wq.map(w => ({ i: w.ids.map(ni), o: w.one ? 1 : 0, n: w.n, r: RANK[w.cls] - (w.link ? .5 : 0), g: w.ring ? 1 : 0, b: w.br ? 1 : 0, m: w.name, l: w.lim }));
+const sv = RE.filter(e => e.type === 'way' && e.tags.highway === 'service' && e.geometry.some(g => near(P(g)))).map(e => e.geometry.flatMap(g => P(g).map(r1)));
+const cw = []; for (const w of wq) w.ids.forEach((id, i) => { const n = N.get(id); if (n.tag && n.tag.highway === 'crossing' && near(n.p)) { const a = N.get(w.ids[Math.max(0, i - 1)]).p, b = N.get(w.ids[Math.min(w.ids.length - 1, i + 1)]).p; cw.push([r1(n.p[0]), r1(n.p[1]), +hdOf(a, b).toFixed(2), r1(w.one ? Math.max(4.5, w.n * LW) : Math.max(w.n * LW, 3.5) * 2)]) } });
+const inP = (p, q) => { let c = false; for (let i = 0, j = q.length - 1; i < q.length; j = i++) if ((q[i][1] > p[1]) !== (q[j][1] > p[1]) && p[0] < (q[j][0] - q[i][0]) * (p[1] - q[i][1]) / (q[j][1] - q[i][1]) + q[i][0]) c = !c; return c };
+const lu = TE.filter(e => e.type === 'way' && e.tags && (e.tags.landuse || e.tags.leisure) && e.geometry).map(e => ({ k: e.tags.landuse || e.tags.leisure, q: e.geometry.map(P) }));
+const area = q => Math.abs(q.reduce((a, p, i) => { const b = q[(i + 1) % q.length]; return a + p[0] * b[1] - b[0] * p[1] }, 0) / 2);
+const B = []; for (const e of TE) if (e.type === 'way' && e.tags && e.tags.building && e.geometry && e.geometry.length > 3) { let q = e.geometry.map(P); if (!near(q[0])) continue; q.pop(); if (q.reduce((a, p, i) => { const b = q[(i + 1) % q.length]; return a + p[0] * b[1] - b[0] * p[1] }, 0) < 0) q.reverse(); const A = area(q); if (A < 12) continue; const ind = lu.some(l => /retail|industrial|commercial/.test(l.k) && inP(q[0], l.q)) || /industrial|retail|warehouse|commercial/.test(e.tags.building), lv = parseFloat(e.tags['building:levels']);
+  const h = parseFloat(e.tags.height) || (lv ? lv * 3.1 + .6 : ind ? A > 900 ? 8 : 5 : A < 60 ? 3 : A < 430 ? 6.6 : A < 700 ? 13 : 10); B.push([ind ? 1 : 0, r1(h), ...q.flatMap(p => p.map(r1))]) }
+const G = lu.filter(l => /grass|park|garden|pitch|recreation|forest|meadow|village_green|playground/.test(l.k) && l.q.some(near)).map(l => l.q.flatMap(p => p.map(r1)));
+const Tn = TE.filter(e => e.type === 'node' && e.tags && e.tags.natural === 'tree' && near(P(e))).flatMap(e => P(e).map(r1));
+const rail = TE.filter(e => e.type === 'way' && e.tags && e.tags.railway && e.geometry.some(g => near(P(g)))).map(e => e.geometry.flatMap(g => P(g).map(r1)));
+const world = { nodes, ways: W, sv, cw, b: B, g: G, t: Tn, rail, routes };
+const js = JSON.stringify(world);
+writeFileSync(new URL('../js/world.js', import.meta.url), '// נתוני הרחובות והבניינים: © OpenStreetMap contributors, רישיון ODbL 1.0 (openstreetmap.org/copyright).\n// נוצר על ידי tools/build-world.mjs\nexport default ' + js + ';\n');
+console.log('KB', js.length >> 10, 'nodes', nodes.length, 'ways', W.length, 'bld', B.length, 'cw', cw.length, 'clusters', CL.length);
+for (const r of routes) { console.log(r.id, r.len, 'm'); console.log(r.segs.map(s => s.s + ':' + s.name + ' n' + s.n + (s.one ? 'o' : '') + (s.kn ? ' ' + s.lim : '')).join(' | ')); console.log(r.man.map(m => m.s0 + '-' + m.s1 + m.t + (m.ex || '') + (m.slip ? 'slip' : '')).join('  ')); console.log(r.ev.map(e => e.t + '@' + e.s + (e.cl ?? (e.sig ? 's' : ''))).join(' ')) }
