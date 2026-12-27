@@ -390,8 +390,8 @@ export function createDrive(cfg, hooks = {}) {
   on(window, 'pointerup', e => { if (e.pointerId === lId) lId = null });
   // מבט בהזזת הטלפון. הזווית נמדדת ביחס לאחיזה שבה התחילה הנסיעה (gy0), ולא ביחס לצפון, כדי שזה יעבוד בכל זווית אחיזה
   let gy0 = null, gyAng = null, gySettle = 0, gyLast = 0, gyRest = 0, gyRY = 0, gyRP = 0, gyMove = -1e9, gyVal = 0;
-  // סיבוב קטן מספיק: בערך 6 מעלות למראה שמאל ו-11 לימין. SEE הוא כמה רחוק ממרכז המראה המבט עדיין נספר
-  const SEE = { L: 30, C: 24, R: 34 }, GY_GAIN = 3, GY_DEAD = 1.5;
+  // סיבוב קטן מספיק: בערך 7 מעלות למראה שמאל ו-12 לימין. SEE הוא כמה רחוק ממרכז המראה המבט עדיין נספר
+  const SEE = { L: 30, C: 24, R: 34 }, GY_GAIN = 3.2, GY_DEAD = 2.5;
   const gq = new T.Quaternion(), gq1 = new T.Quaternion(-Math.sqrt(.5), 0, 0, Math.sqrt(.5)), gq0 = new T.Quaternion(), gqr = new T.Quaternion(), gE = new T.Euler(), gZ = new T.Vector3(0, 0, 1), gF = new T.Vector3();
   const soft = a => Math.sign(a) * Math.max(0, Math.abs(a) - GY_DEAD); // רעד קטן של היד לא מזיז את המבט
   function onOri(e) { if (e.alpha == null || e.beta == null || e.gamma == null) return; const now = performance.now(), ang = screen.orientation?.angle ?? window.orientation ?? 0, dt = Math.min(.1, (now - gyLast) / 1000); gyLast = now;
@@ -480,7 +480,7 @@ export function createDrive(cfg, hooks = {}) {
     const run = mode => { let x = ego.x, z = ego.z, h = ego.hd, v = v0, s = ego.s, d = ego.d, pi = 0; const aim = st.opp ? -1.8 : box_ ? (ego.d > 2.85 ? 4.3 : 1.8) : nearest(lanesAt(G, ego.s + 4), Math.max(ego.d, .5)); if (mode === 'path') { let bd = 1e9; G.path.forEach((p, i) => { const q = Math.hypot(p[0] - x, p[1] - z); if (q < bd) { bd = q; pi = i } }) }
       for (let t = 0, D = .07; v > .4 && t < 4; t += D) { const ds = v * D; if (t >= delay) v = Math.max(0, v - dec * D);
         if (mode === 'path') { let left = ds; while (left > 0 && pi < G.path.length - 1) { const p = G.path[pi + 1], L = Math.hypot(p[0] - x, p[1] - z); if (L < .05) { pi++; continue } h = Math.atan2(p[0] - x, -(p[1] - z)); const k = Math.min(1, left / L); x += (p[0] - x) * k; z += (p[1] - z) * k; left -= L * k; if (k >= 1) pi++ } }
-        else if (mode === 'lane') { s += ds; const nd = st.ref && !box_ ? refAt(st.ref.u + (s - ego.s) / Math.max(9, v0 * 2.8)) : d + clamp(aim - d, -.35 * ds, .35 * ds); h = G.hd + Math.atan2(nd - d, Math.max(ds, .01)); d = nd;[x, z] = W(G, s, d) }
+        else if (mode === 'lane') { s += ds; const nd = st.ref && !box_ ? refAt(st.ref.u + (s - ego.s) / shiftLen(v0)) : d + clamp(aim - d, -.35 * ds, .35 * ds); h = G.hd + Math.atan2(nd - d, Math.max(ds, .01)); d = nd;[x, z] = W(G, s, d) }
         else { h += ds / 2.6 * Math.tan(ego.steer); x += Math.sin(h) * ds; z -= Math.cos(h) * ds }
         for (const n of near) { const ox = n.x + n.vx * t, oz = n.z + n.vz * t, a = (ox - x) * Math.sin(h) - (oz - z) * Math.cos(h); if (a < .5 || a > 14) continue; const m = Math.abs(angDiff(h, n.h)) < .6 && Math.hypot(n.vx, n.vz) < v0 ? Math.min(1.5, (v0 - Math.hypot(n.vx, n.vz)) * .15) : 0;
           if (obb(x + Math.sin(h) * m / 2, z - Math.cos(h) * m / 2, h, assist ? .82 : .97, 2.1 + m / 2, ox, oz, n.h, n.o.w - .05, n.o.len / 2)) return n.o } } return null };
@@ -492,16 +492,17 @@ export function createDrive(cfg, hooks = {}) {
     let gas = Math.max(inp.gas, kg ? 1 : 0), brk = Math.max(inp.brake, kb ? 1 : 0);
     let sT = (inp.stR || tap.stR > 0 || kr ? 1 : 0) - (inp.stL || tap.stL > 0 || kl ? 1 : 0); tap.stL -= dt; tap.stR -= dt;
     // ההגה המצויר מסתובב מיד עם הלחיצה, גם כשהרכב עומד וגם כשהגלגלים כמעט לא זזים במהירות גבוהה
-    st.press = (st.press || 0) + ((st.iv || park.demo ? 0 : sT) - (st.press || 0)) * Math.min(1, dt * (sT ? 14 : 7));
+    st.press = (st.press || 0) + ((st.iv || park.demo ? 0 : sT || (segs[ego.ci].intent && !segs[ego.ci].path && ego.v > 1 ? segs[ego.ci].intent * .3 : 0)) - (st.press || 0)) * Math.min(1, dt * (sT ? 20 : 6));
     if (PK && park.zone) { const o = pilotNow(dt); if (o) { gas = o.gas; brk = o.brk; sT = o.st } else if (park.lead && PK.hold(PCAP)) { gas = 0; brk = 1 } }
     if (st.ending && (ego.v < .05 || st.t - st.ending > 2.5)) { finish(true); return }
-    guard(brk); const iv = st.iv; let bf = brk * BR; // אחרי התערבות מתחילים מחדש: דוושה או הגה שנשארו לחוצים לא נספרים עד שעוזבים ולוחצים שוב
+    guard(brk); const iv = st.iv; let bf; // הדוושות נלחצות בהדרגה, כדי שנגיעה קצרה תהיה עדינה
+    st.pg = gas ? Math.min(1, Math.max(.45, (st.pg || 0) + dt * 1.6)) : 0; st.pb = brk ? Math.min(1, Math.max(.45, (st.pb || 0) + dt * 1.8)) : 0; bf = brk * st.pb * BR; // אחרי התערבות מתחילים מחדש: דוושה או הגה שנשארו לחוצים לא נספרים עד שעוזבים ולוחצים שוב
     if (iv && !(cfg.bot && !window.__manual)) st.lock = { gas: 1, st: sT }; else if (st.lock) { if (!gas) st.lock.gas = 0; if (sT !== st.lock.st) st.lock.st = 0; if (st.lock.gas) gas = 0; if (st.lock.st) sT = 0; if (!st.lock.gas && !st.lock.st) st.lock = null }
     if (iv) { iv.t += dt; gas = 0; sT = 0; if (iv.m === 'b') bf = iv.soft ? 4 : HB; else bf = Math.min(bf, 2) }
     const g = segs[ego.ci], inBox = !!g.jt && (ego.s > g.len - g.jw - (g.jt === 'rb' ? 7 : 1) || g.inRing);
     // עם עזר נהיגה, לחיצה על ההגה מעבירה נתיב אחד לאותו צד. בלי עזר, ובחניה, ההגה ידני
     const pSt = PK && park.zone ? PK.cur() : null; if (pSt && (ego.gear < 0 || (sT && ego.s > PS - 16)) && !(park.lead && (pSt.id === 'sig' || pSt.id === 'stop'))) park.man = true;
-    const laneMode = (assist || park.lead) && !park.man && ego.gear > 0; if (laneMode) { steerPress(g, sT, inBox, dt); inp.steer = 0 } else inp.steer = sT ? clamp((inp.steer * sT < 0 ? 0 : inp.steer) + sT * dt * (park.man ? 2.2 : 1.1), -1, 1) : 0; st.prevST = sT; let sIn = inp.steer;
+    const laneMode = (assist || park.lead) && !park.man && ego.gear > 0; if (laneMode) { steerPress(g, sT, inBox, dt); inp.steer = 0 } else inp.steer = sT ? clamp((inp.steer * sT < 0 ? 0 : inp.steer) + sT * dt * (park.man ? 2.2 : 1.8), -1, 1) : 0; st.prevST = sT; let sIn = inp.steer;
     // תקרת ההגה יורדת עם המהירות, כדי שכוח הצידה לא יעבור את מה שמרגיש כפנייה רגילה
     const v2 = Math.max(1, ego.v * ego.v); let cap = Math.min(.62 / (1 + Math.abs(ego.v) / 6), Math.atan(AY * 2.6 / v2)), tight = false; const crawl = park.zone && ego.s > PS - 14 && Math.abs(ego.v) < 3; if (crawl && park.man) cap = PCAP; // תמרון איטי: רדיוס סיבוב קבוע
     if ((assist || (iv && iv.m === 'w')) && Math.abs(sIn) < .05 && ego.gear > 0 && ego.v > .3 && !park.man) {
@@ -514,15 +515,15 @@ export function createDrive(cfg, hooks = {}) {
       else { const Ls = lanesAt(g, ego.s + 4); if (st.tgt != null && ((st.ref && st.ref.to === st.tgt && st.ref.u >= 1) || (st.tgt > 0 && !Ls.includes(st.tgt)))) st.tgt = null;
         // מעבר נתיב הוא עקומה רכה שמתארכת עם המהירות, ולא קפיצה של ההגה אל הנתיב השני
         if (st.tgt == null) st.ref = null; else if (!st.ref || st.ref.to !== st.tgt) st.ref = { from: st.ref ? refAt(st.ref.u) : ego.d, to: st.tgt, u: 0, t0: st.t };
-        const look = Math.max(st.ref && ego.v < 7 ? 5 : 8, ego.v * (st.ref ? .9 : 1.3)) * (st.offT > 2.6 && !st.ref ? .62 : 1); let d; // אחרי נגיעה הרכב מגיב מיד, ואז חוזר למבט רגוע קדימה
-        if (st.ref) { const L = iv ? Math.max(8, ego.v * 2.2) : Math.max(9, ego.v * 2.8); st.ref.u += ego.v * dt / L; d = refAt(st.ref.u + look / L) }
+        const look = Math.max(st.ref && ego.v < 7 ? 5 : 8, ego.v * (st.ref ? .9 : 1.3)) * (st.offT > 2.6 && !st.ref ? .5 : 1); let d; // אחרי נגיעה הרכב מגיב מיד, ואז חוזר למבט רגוע קדימה
+        if (st.ref) { const L = iv ? Math.max(8, ego.v * 2.2) : shiftLen(ego.v); st.ref.u += ego.v * dt / L; d = refAt(st.ref.u + look / L) }
         else { const c = st.opp ? -1.8 : nearest(Ls, Math.max(ego.d - (st.off || 0), .5)); d = st.opp ? c : clamp(c + (st.off || 0), Math.min(c, 1), Math.max(c, Math.min(c + .7, 4.6))) }
         aim = W(g, ego.s + look, d) }
       const er = angDiff(Math.atan2(aim[0] - ego.x, -(aim[1] - ego.z)), ego.hd), dist = Math.max(3, Math.hypot(aim[0] - ego.x, aim[1] - ego.z)); sIn = clamp(Math.atan(5.2 * Math.sin(er) / dist) / cap, -1, 1)
     }
-    { const k = (sIn * cap - ego.steer) * Math.min(1, dt * (cap > .5 ? 8 : 5)), back = ego.steer * k < 0, off = !st.ref && Math.abs(angDiff(ego.hd, g.hd)) > .12, lim = park.man || crawl ? 9 : tight || (assist && (off || inBox)) ? 9 : Math.min(1.4, (back ? 16 : 5) * 2.6 / v2) * dt; ego.steer += clamp(k, -lim, lim) } // ההגה עצמו מסתובב בהדרגה, לאט יותר ככל שנוסעים מהר
+    { const k = (sIn * cap - ego.steer) * Math.min(1, dt * (cap > .5 ? 8 : 5)), back = ego.steer * k < 0, off = !st.ref && Math.abs(angDiff(ego.hd, g.hd)) > .12, lim = park.man || crawl ? 9 : tight || (assist && (off || inBox)) ? 9 : Math.min(1.4, (back ? 24 : 14) * 2.6 / v2) * dt; ego.steer += clamp(k, -lim, lim) } // ההגה עצמו מסתובב בהדרגה, לאט יותר ככל שנוסעים מהר
     if (crawl) { const s = ego.gear, u = Math.abs(ego.v), mx = s > 0 ? 2.2 : 1.3; ego.v = s * Math.max(0, u + ((gas && u < mx ? 1.1 : 0) - (gas ? 0 : .9) - brk * BR) * dt) }
-    else if (ego.gear > 0) ego.v = clamp(ego.v + (gas * 2.4 - bf - .3 - .003 * ego.v * ego.v) * dt, 0, g.limit > 50 ? 25 : Math.max(19, ego.v - 2 * dt)); else ego.v = clamp(ego.v - gas * 1.6 * dt + (brk * BR + .3) * dt, -2.8, 0);
+    else if (ego.gear > 0) ego.v = clamp(ego.v + (gas * st.pg * ease(g, tight) * 2.4 - bf - .3 - .003 * ego.v * ego.v) * dt, 0, g.limit > 50 ? 25 : Math.max(19, ego.v - 2 * dt)); else ego.v = clamp(ego.v - gas * 1.6 * dt + (brk * BR + .3) * dt, -2.8, 0);
     ego.hd += ego.v / 2.6 * Math.tan(ego.steer) * dt;
     const da = angDiff(ego.hd, g.hd); st.al = Math.abs(sIn) < .05 && !st.ref && !(st.offT > 2.6) && !inBox && !park.man ? Math.min(1, (st.al || 0) + dt * 1.5) : 0; if (st.al && Math.abs(da) < .6 && ego.v > 0) ego.hd -= da * (1 - Math.exp(-1.6 * st.al * dt));
     // היד נכנסת מהר ויוצאת לאט יותר. ההגה מסתובב לצד הנתיב וחוזר, יותר ממה שהגלגלים זזים, כדי שיראו את זה
@@ -728,13 +729,21 @@ if (!COACH) { instr(PT === 'par' ? SAYT.parkPar : SAYT.parkPerp); return }
   // בקשת פנייה: הנהג סובב את ההגה לפני הצומת. בלי זה הרכב ממשיך ישר
   function turnReq(g, dir) { const k = dir < 0 ? 'L' : 'R'; if (g.path || ego.s > g.len - g.jw + 2.5) return; if (!g.arms[k]) { flash('אין פנייה ' + (dir < 0 ? 'שמאלה' : 'ימינה') + ' בצומת הזה'); return }
     g.intent = dir; g.trapped = k !== g.turn; flash(dir < 0 ? 'פונים שמאלה' : 'פונים ימינה', '#23A55A') }
-  const AY = 3.4, refAt = u => { const k = clamp(u, 0, 1), r = st.ref; return r.from + (r.to - r.from) * k * k * k * (k * (k * 6 - 15) + 10) };
+  const AY = 4.6, shiftLen = v => Math.max(7.5, v * 2.1), refAt = u => { const k = clamp(u, 0, 1), r = st.ref; return r.from + (r.to - r.from) * k * k * (3 - 2 * k) };
   // ההגה עם עזר נהיגה: נגיעה קצרה מזיזה מעט בתוך הנתיב ומתיישרת לבד, ולחיצה של שליש שנייה מעבירה נתיב. לפני צומת כל לחיצה היא פנייה
   function steerPress(g, sT, inBox, dt) {
-    if (st.offT > 0 && (st.offT -= dt) <= 0) st.offW = 0; st.off = (st.off || 0) + clamp((st.offW || 0) - (st.off || 0), -1.6 * dt, 1.6 * dt);
+    if (st.offT > 0 && (st.offT -= dt) <= 0) st.offW = 0; st.off = (st.off || 0) + clamp((st.offW || 0) - (st.off || 0), -3 * dt, 3 * dt);
     if (!sT) { const p = st.prs; st.prs = null; if (p && !p.used && p.nudge) { if (COACH && !st.offTip) { st.offTip = 1; flash('נגיעה קצרה מזיזה מעט. לחיצה ארוכה מעבירה נתיב', '#23A55A') } } return }
-    if (!st.prs || st.prs.dir !== sT) { st.prs = { dir: sT, t: 0, used: false, nudge: !inBox }; if (!inBox && !(g.jt && g.jt !== 'rb' && g.jt !== 'bend' && ego.s > g.len - 32)) { st.offW = clamp((st.offW || 0) + sT * .45, -.7, .7); st.offT = 4 } } const p = st.prs; p.t += dt; if (p.used) return;
-    if (g.jt && g.jt !== 'rb' && g.jt !== 'bend' && ego.s > g.len - 32) { p.used = true; turnReq(g, sT) } else if (!inBox && p.t > .27) { p.used = true; st.offW = 0; laneShift(sT) } }
+    if (!st.prs || st.prs.dir !== sT) { st.prs = { dir: sT, t: 0, used: false, nudge: !inBox }; if (!inBox && !(g.jt && g.jt !== 'rb' && g.jt !== 'bend' && ego.s > g.len - 32)) { st.offW = clamp((st.offW || 0) + sT * .5, -.7, .7); st.offT = 4 } } const p = st.prs; p.t += dt; if (p.used) return;
+    const J = g.jt && g.jt !== 'rb' && g.jt !== 'bend', two = lanesAt(g, ego.s + 6).length > 1, edge = !two || (sT > 0 ? ego.d > 2.85 : ego.d < 2.85), blocked = [...dads, ...leads, ...cycs].some(o => o.on && o.g === g && o.s > ego.s && o.s - ego.s < 60 && Math.abs(o.d - ego.d) < 2);
+    // מרגע שנאמרה ההוראה, לחיצה לצד הפנייה נקלטת כבר עכשיו והרכב יפנה כשיגיע לצומת. אם צריך קודם לעבור נתיב או לעקוף, אותה לחיצה עושה גם את זה
+    const early = J && ego.s > g.len - 82 && g.turn === (sT < 0 ? 'L' : 'R') && !(sT < 0 && edge && dads.some(o => o.on && o.g === g && o.s > ego.s && o.s - ego.s < 60));
+    if (J && (ego.s > g.len - 32 || early)) { p.used = true; st.offW = 0; if (!edge && ego.s < g.len - 40) laneShift(sT); turnReq(g, sT); return }
+    if (g.intent && J && sT !== g.intent) { g.intent = null; g.trapped = false } // לחיצה לצד השני מבטלת
+    // לנתיב הנגדי עוברים רק בכוונה: כשיש את מי לעקוף, כשמאותתים שמאלה, או בלחיצה ארוכה
+    const need = sT < 0 && edge && !blocked && inp.sig !== -1 ? .7 : .2; if (!inBox && p.t > need) { p.used = true; st.offW = 0; laneShift(sT) } }
+  // עם עזר נהיגה, גז לחוץ שומר על המהירות המותרת ולא ממשיך להאיץ, ובפנייה הרכב לא מאיץ מעל 22 קמ"ש
+  const ease = (g, tight) => { if (!assist) return 1; const k = ego.v * 3.6, a = clamp((limitAt(g) + 2 - k) / 4, .1, 1); return tight && g.intent ? Math.min(a, clamp((23 - k) / 4, 0, 1)) : a };
   function laneShift(dir) { const G = segs[ego.ci], Ls = [-1.8, ...lanesAt(G, ego.s + 6)], cur = st.tgt != null ? st.tgt : st.opp ? -1.8 : nearest(lanesAt(G, ego.s), Math.max(ego.d, .5)); const i = clamp(Ls.indexOf(nearest(Ls, cur)) + dir, 0, Ls.length - 1); st.tgt = Ls[i]; st.opp = st.tgt < 0 }
   function parkDone() { if (!park.zone || st.done || park.demo) return; if (Math.abs(ego.v) > .3) { flash('עצור לגמרי ואז לחץ'); return }
     const { lvl } = measure(PT, pose(), PS);
@@ -771,7 +780,8 @@ if (!COACH) { instr(PT === 'par' ? SAYT.parkPar : SAYT.parkPerp); return }
   const PK = PARK ? createPark(PT === 'par' ? 'par' : cfg.park === 'back' ? 'back' : 'front', { S, W, g: PG, PS, ego, inp, SAY: SAYC.pk, pose, gear, looked: (n, s) => checked(n, s) }) : null; park.lead = COACH && !!cfg.teach;
   const bs = { lc: 0 };
   function bot(dt) { if (park.zone && window.__manual) return; const G = segs[ego.ci], kmh = ego.v * 3.6, front = ego.s + 2.1; let v = (fast(G) && ego.s > G.len - DROP - 45 ? 50 : limitAt(G)) - 5, stopAt = 1e9; keys.KeyZ = keys.KeyC = keys.KeyX = 0; inp.stL = inp.stR = 0;
-    const stopFor = s => { stopAt = Math.min(stopAt, s) }; if (G.jt && G.jt !== 'rb' && G.jt !== 'bend' && G.turn !== 'S' && ego.s > G.len - 26 && !G.intent) turnReq(G, G.turn === 'L' ? -1 : 1); if (st.t % 18 < .4) keys.KeyX = 1; if ((G.jt === 'yield' || G.jt === 'open') && ego.s > G.len - 50) v = Math.min(v, 26);
+    const stopFor = s => { stopAt = Math.min(stopAt, s) }; if (window.__novice && G.jt && G.jt !== 'rb' && G.jt !== 'bend' && G.turn !== 'S' && ego.s > G.len - 78) { G.nv = (G.nv || 0) + dt; if (G.nv > .5 && G.nv < .75) inp[G.turn === 'L' ? 'stL' : 'stR'] = 1 } // נהג מתחיל לוחץ על ההגה מיד כששומע את ההוראה
+    if (!window.__novice && G.jt && G.jt !== 'rb' && G.jt !== 'bend' && G.turn !== 'S' && ego.s > G.len - 26 && !G.intent) turnReq(G, G.turn === 'L' ? -1 : 1); if (st.t % 18 < .4) keys.KeyX = 1; if ((G.jt === 'yield' || G.jt === 'open') && ego.s > G.len - 50) v = Math.min(v, 26);
     if (st.mo < 2) { inp.sig = -1; keys.KeyZ = st.t < 1.2 ? 1 : 0; if (st.t < 1.4) { inp.gas = 0; inp.brake = 1; return } }
     if (park.zone) { inp.gas = inp.brake = 0; return } // את החניה מבצע הנהג האוטומטי של park.js
     if (G.jt) { const ls = G.jt === 'light' ? lightState(G) : null, dl = G.line - front;

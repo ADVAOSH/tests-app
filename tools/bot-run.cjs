@@ -1,6 +1,7 @@
 // נהג אוטומטי לבדיקות: מריץ את כל השיעורים או את כל סוגי הטסטים בדפדפן בלי מסך ומדפיס טעויות ותקלות.
 // קודם מפעילים שרת מקומי משורש הריפו: python3 -m http.server 8765
 // שימוש: N=2 node tools/bot-run.cjs lessons [ids...]   או   node tools/bot-run.cjs tests [ids...]
+// NOVICE=1 מפעיל נהג מתחיל, שלוחץ על ההגה פעם אחת מיד כששומעים את ההוראה.
 const { chromium } = require('playwright');
 const mode = process.argv[2] || 'lessons', ids = process.argv.slice(3), N = +(process.env.N || 1);
 (async () => {
@@ -8,7 +9,7 @@ const mode = process.argv[2] || 'lessons', ids = process.argv.slice(3), N = +(pr
   const p = await b.newPage({ viewport: { width: 844, height: 390 } });
   const errs = []; p.on('pageerror', e => errs.push('PAGEERR ' + e.message + '\n' + (e.stack || '').split('\n').slice(0, 4).join('\n'))); p.on('console', m => { if (m.type() === 'error') errs.push('CONSOLE ' + m.text()) });
   await p.addInitScript(() => { try { localStorage.setItem('testi2', JSON.stringify({ onboarded: 1, seenHow: 1, voice: false, gyro: false, assist: true })) } catch (e) { } });
-  await p.goto('http://localhost:8765/app/index.html?bot=1'); await p.waitForFunction(() => window.__app);
+  await p.goto('http://localhost:8765/app/index.html?bot=1'); await p.waitForFunction(() => window.__app); if (process.env.NOVICE) await p.evaluate(() => { window.__novice = 1 });
   const list = await p.evaluate(m => m === 'lessons' ? __app.LESSONS.map(l => l.id) : __app.TESTS.map(t => t.id), mode);
   const todo = ids.length ? ids : list; let bad = 0;
   for (const id of todo) for (let k = 0; k < N; k++) {
