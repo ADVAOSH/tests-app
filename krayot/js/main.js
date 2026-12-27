@@ -2,7 +2,7 @@ import { createDrive } from './drive.js';
 import * as V from './voice.js';
 const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search); let D = null, R = null, WD = null;
 // כל אזור הוא קובץ נפרד, ונטען רק כשבוחרים אותו
-const AREAS = [{ id: 'krayot', name: 'הקריות', from: 'ממשרד הרישוי בחוצות המפרץ' }, { id: 'holon', name: 'חולון', from: 'מקניון עזריאלי חולון, שממנו יוצאים לטסטים לפי אתר לימוד נהיגה' }], got = {};
+const AREAS = [{ id: 'krayot', name: 'הקריות', from: 'ממשרד הרישוי בחוצות המפרץ' }, { id: 'holon', name: 'חולון', from: 'מקניון עזריאלי חולון, שממנו יוצאים לטסטים לפי אתר לימוד נהיגה' }, { id: 'beersheva', name: 'באר שבע', from: 'ממשרד הרישוי ברחוב המנוף' }], got = {};
 const area = async id => got[id] ||= (await import('./world-' + id + '.js')).default;
 const show = id => { for (const s of ['home', 'drive', 'end']) $(s).hidden = s !== id };
 // מפה של המסלול האמיתי, עם נקודה על כל טעות
@@ -19,4 +19,4 @@ for (const a of AREAS) { const b = document.createElement('button'); b.dataset.i
 $('go').onclick = begin; $('again').onclick = begin; $('back').onclick = () => { if (D) { D.dispose(); D = null } show('home') };
 $('quit').onclick = () => { if (D && !D.st.done) { D.pause(true); $('pauseBox').hidden = false } }; $('resume').onclick = () => { $('pauseBox').hidden = true; D.pause(false) }; $('stop').onclick = () => { $('pauseBox').hidden = true; D.finish(false) }; document.addEventListener('visibilitychange', () => { if (document.hidden && D && D.st.run) $('quit').click() });
 $('help').onclick = () => { if (D && !D.st.done) { D.pause(true); $('helpBox').hidden = false } }; $('helpOk').onclick = () => { $('helpBox').hidden = true; D.pause(false) }; $('rotQuit').onclick = () => $('back').click();
-show('home'); V.init(); { const r = Q.get('r'); pickArea(r === 'holon' ? 'holon' : 'krayot', r).then(() => { document.fonts.ready.then(() => map($('hmap'), R)); if (Q.has('go')) begin() }) }
+show('home'); V.init(); { const r = Q.get('r'); pickArea(/^(holon|sharet)$/.test(r) ? 'holon' : /^(noy|zeev|beersheva)$/.test(r) ? 'beersheva' : 'krayot', r).then(() => { document.fonts.ready.then(() => map($('hmap'), R)); if (Q.has('go')) begin() }) }
