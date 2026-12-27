@@ -19,9 +19,10 @@
 #low{position:absolute;right:var(--mr);bottom:var(--b);width:var(--lw);display:flex;flex-direction:column;gap:6px;direction:ltr}
 #mid{position:absolute;left:var(--ml);right:calc(var(--mr) + var(--lw) + 8px);bottom:var(--b);min-height:calc(2*var(--rh) + 6px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}#mid>*{max-width:100%}
 #hud:has(#rcam:not([hidden])) #mid{left:var(--ml);right:var(--mr);bottom:auto;min-height:0;top:calc(var(--t) + 62px)}
-#ex{background:var(--blue);padding:8px 18px 9px;border-radius:22px;display:flex;flex-direction:column;align-items:center;max-width:100%;text-align:center}
+#ex{background:var(--blue);padding:8px 18px 9px;border-radius:22px;display:flex;align-items:center;gap:12px;max-width:100%;text-align:center}
 #ex small{font-size:12px;font-weight:700;opacity:.85}#instr{font-size:clamp(15px,2.3vw,20px);font-weight:700;line-height:1.25}
-#street{position:absolute;top:calc(var(--t) + 58px);left:calc(var(--pl) + 58px);font-size:13px;font-weight:700;background:#fff;color:var(--blue);padding:4px 12px;border-radius:14px}
+#arw{width:34px;height:34px;flex:none;fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}#isub{font-size:14px;font-weight:600;line-height:1.25}#isub:empty,#idist:empty{display:none}#idist{flex:none;font-size:17px;font-weight:800;background:#fff;color:var(--blue);border-radius:12px;padding:4px 9px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#where{position:absolute;top:calc(var(--t) + 58px);left:calc(var(--pl) + 58px);width:150px;border-radius:14px;overflow:hidden;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.3)}#mini{display:block;width:150px;height:80px}#street{font-size:13px;font-weight:700;color:var(--blue);padding:3px 8px 4px;text-align:center}
 #err{background:var(--ink);padding:8px 16px 8px 14px;border-radius:20px;font-size:15px;font-weight:700;display:none;align-items:center;gap:8px;max-width:100%}
 #err::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--c,#FFC917);flex:none}#err.on{display:flex}
 /* מישהו התערב בנהיגה: ההודעה נצבעת באדום, והדוושה או ההגה שנלחצו במקומך מסומנים */
