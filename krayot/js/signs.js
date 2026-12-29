@@ -14,6 +14,6 @@ export function signSet(Bag) {
 }
 // חצים צבועים על הנתיבים: לוח אחד לכל הצורות
 export const ARROWS = ['S', 'L', 'R', 'SL', 'SR'];
-export function arrowTex() { const c = document.createElement('canvas'); c.width = 640; c.height = 256; const g = c.getContext('2d'); g.strokeStyle = g.fillStyle = '#efefea'; g.lineWidth = 13; const tip = (x, y, a) => { g.save(); g.translate(x, y); g.rotate(a); g.beginPath(); g.moveTo(0, -46); g.lineTo(21, 4); g.lineTo(-21, 4); g.fill(); g.restore() };
+export function arrowTex() { const c = document.createElement('canvas'); c.width = 640; c.height = 256; const g = c.getContext('2d'); g.strokeStyle = g.fillStyle = '#efefea'; g.lineWidth = 18; const tip = (x, y, a) => { g.save(); g.translate(x, y); g.rotate(a); g.beginPath(); g.moveTo(0, -48); g.lineTo(27, 4); g.lineTo(-27, 4); g.fill(); g.restore() };
   ARROWS.forEach((k, i) => { const x = i * 128 + 64; g.beginPath(); g.moveTo(x, 250); g.lineTo(x, /S/.test(k) ? 58 : 128); g.stroke(); if (/S/.test(k)) tip(x, 56, 0); for (const s of [-1, 1]) if (k.includes(s < 0 ? 'L' : 'R')) { g.beginPath(); g.moveTo(x, 176); g.quadraticCurveTo(x, 120, x + s * 22, 118); g.stroke(); tip(x + s * 20, 118, s * Math.PI / 2) } });
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t }
