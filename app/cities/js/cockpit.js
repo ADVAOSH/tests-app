@@ -1,8 +1,9 @@
 // תא הנהג, כמו בסימולטור הראשי (app/js/sim.js): לוח המחוונים, ההגה, המראות, היד של הבוחן, המבט והכפתורים.
 import * as T from 'three';
+import { gaze } from '../../js/feel.js';
 const DEG = Math.PI / 180, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), $ = id => document.getElementById(id), M = c => new T.MeshLambertMaterial({ color: c });
 const box = (w, h, d, c, x, y, z, p) => { const m = new T.Mesh(new T.BoxGeometry(w, h, d), M(c)); m.position.set(x, y, z); p.add(m); return m };
-const SEE = { L: 30, C: 24, R: 34 }, GY_GAIN = 3.2, GY_DEAD = 2.5;
+const SEE = { L: 30, C: 24, R: 34 };
 
 export function createCockpit({ S, R, st, ego, on, act }) {
   const cab = new T.Group(); cab.rotation.order = 'YXZ'; S.add(cab); const sus = { p: 0, vp: 0 };
@@ -47,11 +48,11 @@ export function createCockpit({ S, R, st, ego, on, act }) {
   on(window, 'pointermove', e => { if (e.pointerId !== lId) return; inp.dragYaw = clamp(inp.dragYaw + (e.clientX - lx) * .25, -100, 100); inp.dragPitch = clamp(inp.dragPitch + (e.clientY - ly) * .15, -25, 25); lx = e.clientX; ly = e.clientY }); for (const t of ['pointerup', 'pointercancel']) on(window, t, e => { if (e.pointerId === lId) lId = null });
   // מבט בהזזת הטלפון, ביחס לאחיזה שבה התחילה הנסיעה
   let gy0 = null, gyAng = null, gySettle = 0, gyLast = 0, gyRest = 0, gyRY = 0, gyRP = 0, gyMove = -1e9, gyVal = 0, gyAlive = null;
-  const gq = new T.Quaternion(), gq1 = new T.Quaternion(-Math.sqrt(.5), 0, 0, Math.sqrt(.5)), gq0 = new T.Quaternion(), gqr = new T.Quaternion(), gE = new T.Euler(), gZ = new T.Vector3(0, 0, 1), gF = new T.Vector3(), soft = a => Math.sign(a) * Math.max(0, Math.abs(a) - GY_DEAD);
+  const gq = new T.Quaternion(), gq1 = new T.Quaternion(-Math.sqrt(.5), 0, 0, Math.sqrt(.5)), gq0 = new T.Quaternion(), gqr = new T.Quaternion(), gE = new T.Euler(), gZ = new T.Vector3(0, 0, 1), gF = new T.Vector3();
   function onOri(e) { if (e.alpha == null || e.beta == null || e.gamma == null) return; const now = performance.now(), ang = screen.orientation?.angle ?? window.orientation ?? 0, dt = Math.min(.1, (now - gyLast) / 1000); gyLast = now;
     const val = e.alpha + e.beta * 3 + e.gamma * 7; if (Math.abs(val - gyVal) > .02) { gyVal = val; gyMove = now } gE.set(e.beta * DEG, e.alpha * DEG, -e.gamma * DEG, 'YXZ'); gq.setFromEuler(gE).multiply(gq1).multiply(gq0.setFromAxisAngle(gZ, -ang * DEG));
     if (!st.run || ang !== gyAng) { gyAng = ang; gySettle = now + 400 } if (!gy0 || now < gySettle) { gy0 = (gy0 || new T.Quaternion()).copy(gq); gyRest = inp.gyroYaw = inp.gyroPitch = 0; return }
-    gF.set(0, 0, -1).applyQuaternion(gqr.copy(gy0).invert().multiply(gq)); const yaw = Math.atan2(-gF.x, -gF.z) / DEG, pit = Math.asin(clamp(gF.y, -1, 1)) / DEG; inp.gyroYaw = clamp(soft(yaw) * GY_GAIN, -100, 100); inp.gyroPitch = clamp(soft(pit) * 1.3, -25, 25);
+    gF.set(0, 0, -1).applyQuaternion(gqr.copy(gy0).invert().multiply(gq)); const yaw = Math.atan2(-gF.x, -gF.z) / DEG, pit = Math.asin(clamp(gF.y, -1, 1)) / DEG; inp.gyroYaw = gaze(yaw); inp.gyroPitch = clamp(gaze(pit) * .8, -25, 25);
     if (Math.hypot(yaw - gyRY, pit - gyRP) > 4) { gyRY = yaw; gyRP = pit; gyRest = 0 } else if (st.gear > 0 && st.v > 1) gyRest += dt; if (Math.hypot(yaw, pit) < 4) gy0.slerp(gq, Math.min(1, dt / 6)); else if (gyRest > 5) { gy0.slerp(gq, Math.min(1, dt * 3)); gyRY = yaw; gyRP = pit } }
   on(window, 'deviceorientation', onOri);
   const gyroCheck = () => { const a = performance.now() - gyMove < 4000; if (a === gyAlive) return; gyAlive = a; $('mirs').hidden = a; if (!a) { gy0 = null; inp.gyroYaw = inp.gyroPitch = 0 } };
