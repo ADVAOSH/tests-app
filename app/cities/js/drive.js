@@ -4,12 +4,13 @@ import { buildWorld, wayW, textBoard, LW, HT } from './world3d.js';
 import { createCockpit } from './cockpit.js';
 import * as K from './look.js';
 import * as V from './voice.js';
+import { AY, shiftLen, refAt as curveAt, lean, reach, OPP_HOLD, glide, settle, turned } from '../../js/feel.js';
 import { ARROWS, arrowTex } from './signs.js';
 import { busParts, bake } from './landmarks.js';
 import { createMap } from './minimap.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ad = (a, b) => { let d = a - b; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d };
 const $ = id => document.getElementById(id), pick = a => a[Math.floor(Math.random() * a.length)], rnd = (a, b) => a + Math.random() * (b - a);
-const BR = 6.5, HB = 9, AY = 4.6, WHO = 't'; // כוח בלימה של הנהג, בלימת חירום של הבוחן, ותאוצה צידית מרבית. אותם ערכים כמו בסימולטור הראשי
+const BR = 6.5, HB = 9, WHO = 't'; // כוח בלימה של הנהג, ובלימת חירום של הבוחן. אותם ערכים כמו בסימולטור הראשי
 const SAY = { belt: 'חגור חגורת בטיחות', iv: { b: 'בלמתי במקומך', w: 'תפסתי את ההגה' }, go: 'צא לדרך כשאפשר', L: 'בצומת הבא פנה שמאלה', R: 'בצומת הבא פנה ימינה', S: 'המשך ישר', ex: ['בכיכר צא ביציאה הראשונה', 'בכיכר צא ביציאה השנייה', 'בכיכר צא ביציאה השלישית'] };
 const G = 9, Y = 3, AR = 2; // שניות ירוק, צהוב, ואדום לכולם
 
@@ -138,19 +139,20 @@ export function createDrive(WD, route, hooks = {}) {
   for (const m of man) if (m.t === 'L' || m.t === 'R') { const i = man.indexOf(m), from = Math.max(m.s0 - 13, i ? man[i - 1].s1 + 1 : 0), h0 = hdAt(from); let s = from; while (s < m.s1 + 6 && Math.abs(ad(hdAt(s), h0)) < .1) s += .5; m.dec = Math.max(from, s - 1) }
   const cur = () => man.find(m => st.s < m.s1 + 2), turnM = m => m && (m.t === 'L' || m.t === 'R'), dirOf = m => m.t === 'L' ? -1 : 1, ordn = ['הראשונה', 'השנייה', 'השלישית', 'הרביעית', 'החמישית'];
 
-  // ---------- הגה: לחיצה קצרה מזיזה מעט, לחיצה ארוכה מעבירה נתיב, ואחרי הוראת פנייה לחיצה לאותו צד מפנה את הרכב בצומת
-  const shiftLen = v => Math.max(7.5, v * 2.1), refAt = u => { const k = clamp(u, 0, 1), r = st.ref; return r.from + (r.to - r.from) * k * k * (3 - 2 * k) };
+  // ---------- הגה (feel.js): הרכב נוטה הצידה כל עוד לוחצים ומתיישר כשעוזבים, נתיב מוחלף כשמחזיקים עד הקו, ואחרי הוראת פנייה לחיצה לאותו צד מפנה את הרכב בצומת
+  const refAt = u => curveAt(st.ref, u);
   function toLane(li, auto) { st.li = li; st.opp = li >= st.nl; st.off = st.offW = 0; st.ref = { from: st.ref ? refAt(st.ref.u) : st.lat, to: li * LW, u: 0, t0: st.t, auto } }
   // לא שופטים נתיב כשלא היה איפה לעבור: לחיצה בזמן, צומת קודם קרוב, או נתיבים שנפתחים ממש לפני הפנייה
   const fairLane = m => { const i = man.indexOf(m), p = man.slice(0, i).filter(q => q.t !== 'S').at(-1); return (m.ad || 0) > 38 || m.blk > 1 || p && m.s0 - p.s1 < 80 || [30, 50, 70].some(k => segAt(Math.max(0, m.s0 - k)).n < segAt(Math.max(0, m.s0 - 6)).n) || segAt(Math.max(0, m.s0 - 110)).n < segAt(Math.max(0, m.s0 - 6)).n - 1 };
   function laneShift(dir) { const g = segAt(st.s + 3), top = g.one ? g.n - 1 : g.n, li = clamp(st.li - dir, 0, top); if (li === st.li) { flash('אין עוד נתיב בצד הזה'); return } toLane(li) }
-  function steerPress(sT, dt, n) { if (st.offT > 0 && (st.offT -= dt) <= 0) st.offW = 0; st.off += clamp((st.offW || 0) - st.off, -3 * dt, 3 * dt); if (!sT) { st.prs = null; return }
-    const m = cur(), d = m ? m.s0 - st.s : 1e9, J = turnM(m) && !m.j && m.shown; if (!st.prs || st.prs.dir !== sT) { st.prs = { dir: sT, t: 0, used: false }; if (!st.inRing && !(J && d < 32)) { st.offW = clamp((st.offW || 0) - sT * .5, -.7, .7); st.offT = 4 } }
+  function steerPress(sT, dt, n) { if (st.offT > 0 && (st.offT -= dt) <= 0) st.offW = 0; st.off = settle(st.off, st.offW || 0, dt); if (!sT) { st.prs = null; return }
+    const m = cur(), d = m ? m.s0 - st.s : 1e9, J = turnM(m) && !m.j && m.shown; if (!st.prs || st.prs.dir !== sT) st.prs = { dir: sT, t: 0, used: false, o0: st.off * sT < 0 ? st.off : 0 };
     if (st.miss && sT === dirOf(st.miss.m) && Math.hypot(ego.x - st.miss.x, ego.z - st.miss.z) < 9) { const q = st.miss.m; st.miss = null; q.arm = 1; st.prs.used = true; $('fade').classList.remove('on'); flash(sT < 0 ? 'פונים שמאלה' : 'פונים ימינה', '#23A55A'); return } // לחיצה מאוחרת עדיין נחשבת
     const p = st.prs, edge = sT < 0 ? st.li >= n - 1 : st.li <= 0; p.t += dt; if (p.used) return;
-    if (J && sT === dirOf(m)) { p.used = true; st.offW = 0; if (!edge && d > 25) laneShift(sT); if (!m.arm) { m.arm = 1; m.ad = d; flash(sT < 0 ? 'פונים שמאלה' : 'פונים ימינה', '#23A55A') } return }
+    if (J && sT === dirOf(m)) { p.used = true; p.t = 1; st.offW = 0; if (!edge && d > 25) laneShift(sT); if (!m.arm) { m.arm = 1; m.ad = d; flash(sT < 0 ? 'פונים שמאלה' : 'פונים ימינה', '#23A55A') } return }
     if (J && m.arm && !m.auto && sT === -dirOf(m) && d > 14) { m.arm = 0; flash('הפנייה בוטלה') }
-    const need = sT < 0 && edge && inp.sig !== -1 ? .7 : .2; if (!st.inRing && p.t > need && !(d < 14 && m.t !== 'rb')) { p.used = true; st.offW = 0; laneShift(sT) } }
+    if (st.inRing || d < 14 && m.t !== 'rb') return; const one = segAt(st.s + 3).one, out = edge && (sT > 0 || one), opp = sT < 0 && edge && !one && inp.sig !== -1; st.offT = 3.5; st.offW = p.o0 - sT * lean(p.t); if (out || opp) st.offW = clamp(st.offW, -.5, .5);
+    if (!out && (opp ? p.t > OPP_HOLD : -st.offW * sT >= reach(inp.sig === sT))) { p.used = true; st.offW = 0; const lat = st.ref ? null : st.lat; laneShift(sT); if (lat !== null && st.ref) Object.assign(st.ref, glide(lat, st.ref.to)) } }
   // כמה הכביש מתעקל לפנינו: איפה מתחילה העקומה, וכמה מהר אפשר לעבור בה
   function bend() { let at = 99, vm = 99, here = 99; for (let d = -2; d < 22; d += 2) { const k = curv(st.s + d); if (k > .03 && at > 90) at = d; if (k > .012 && d < 9) { const q = Math.sqrt(2.9 / k); vm = Math.min(vm, q); if (d < 2) here = Math.min(here, q) } } return { at, vm, here } }
 
@@ -171,7 +173,7 @@ export function createDrive(WD, route, hooks = {}) {
     st.s = Math.max(i ? man[i - 1].s1 + 6 : 6, m.s0 - 60, 6); st.nl = segAt(st.s).n; st.li = clamp(m.t === 'R' ? 0 : st.li, 0, st.nl - 1); st.lat = st.li * LW; st.ref = null; st.off = st.offW = 0; st.opp = false; st.v = st.steer = 0; st.ik = ''; if (inp.sig) signal(inp.sig); const w = world(st.s, st.lat); [ego.x, ego.y, ego.z, ego.hd] = w; for (const c of cars) if (c.on && Math.hypot(c.x - ego.x, c.z - ego.z) < 14) { c.on = false; c.m.visible = false } $('fade').classList.remove('on'); flash('חוזרים לפני הצומת. הפעם הרכב יפנה לבד, רק גז ובלם', '#23A55A') }
 
   function step(dt) { st.t += dt; if (st.flT && st.t > st.flT) { st.flT = 0; $('err').classList.remove('on') } if (bot && !window.__manual) press(dt); const c0 = C.read(dt); let { gas, brk, sT } = c0; const g = segAt(st.s), n = segAt(st.s + 3).n, m = cur(); st.nl = n;
-    st.press = (st.press || 0) + ((st.iv ? 0 : sT || (m && m.arm && !m.j && st.v > 1 && m.s0 - st.s < 40 ? dirOf(m) * .3 : 0)) - (st.press || 0)) * Math.min(1, dt * (sT ? 20 : 6)); // ההגה המצויר מגיב מיד לכל לחיצה
+    st.press = (st.press || 0) + ((st.iv ? 0 : sT * turned(st.prs ? st.prs.t : 1) || (m && m.arm && !m.j && st.v > 1 && m.s0 - st.s < 40 ? dirOf(m) * .3 : 0)) - (st.press || 0)) * Math.min(1, dt * (sT ? 12 : 5)); // ההגה המצויר מגיב מיד לכל לחיצה
     if (st.ending && (st.v < .05 || st.t - st.ending > 2.5)) { finish(true); return }
     guard(brk); const iv = st.iv; st.pg = gas ? Math.min(1, Math.max(.45, (st.pg || 0) + dt * 1.6)) : 0; st.pb = brk ? Math.min(1, Math.max(.45, (st.pb || 0) + dt * 1.8)) : 0; let bf = brk * st.pb * BR;
     if (iv) { iv.t += dt; gas = 0; sT = 0; if (iv.m === 'b') bf = HB; if (iv.m === 'w' ? iv.t > .8 && !st.ref || iv.t > 4.5 : st.v < .05 && iv.t > 1.8) ivOff(); st.lock = 1 } else if (st.lock) { if (!c0.gas && !c0.sT) st.lock = 0; else gas = sT = 0 }
@@ -186,7 +188,7 @@ export function createDrive(WD, route, hooks = {}) {
     const badLane = () => n > 1 && (m.t === 'L' ? st.idx < n - 1 : st.idx > 0);
     if (turnM(m) && !m.j && !m.lc && st.s > m.s0 - 13) { m.lc = 1; m.bad = badLane() } // טעות נתיב רק אם הנתיב היה לא נכון גם בכניסה לצומת וגם בפנייה, כי בתוך צומת גדול מספר הנתיבים משתנה
     if (turnM(m) && !m.j && st.s > m.dec) { m.j = 1; if (!m.arm && inp.sig === dirOf(m)) m.arm = 1; if (m.arm) { const want = dirOf(m); if (inp.sig !== want) err('sg' + m.s0, 'l', 'פנית ' + (want < 0 ? 'שמאלה' : 'ימינה') + ' בלי לאותת'); if (m.bad && badLane() && !fairLane(m)) err('wl' + m.s0, 'h', 'פנית מנתיב לא מתאים') } else { st.miss = { m, x: ego.x, z: ego.z, hd: hdAt(st.s - 4), t: st.t }; err('mt' + m.s0, 'l', 'לא פנית ' + (m.t === 'L' ? 'שמאלה' : 'ימינה') + ' כשהבוחן ביקש') } }
-    if (st.gear > 0 && st.v > .3) { let aim, look = tight ? 4.5 : Math.max(st.ref && st.v < 7 ? 5 : 8, st.v * (st.ref ? .9 : 1.3)) * (st.offT > 2.6 && !st.ref ? .5 : 1); if (B.at < look) look = Math.max(4.5, Math.min(look, B.at + 3));
+    if (st.gear > 0 && st.v > .3) { let aim, look = tight ? 4.5 : Math.max(st.ref && st.v < 7 ? 5 : 8, st.v * (st.ref ? .9 : 1.3)) * (st.offT > 2.4 && !st.ref ? .65 : 1); if (B.at < look) look = Math.max(4.5, Math.min(look, B.at + 3));
       if (st.ref) { const L = iv ? Math.max(8, st.v * 2.2) : shiftLen(st.v), r = st.ref, u0 = r.u; r.u += st.v * dt / L; if (u0 < .5 && r.u >= .5 && !r.auto && !iv) { const d = r.to > r.from ? -1 : 1; if (inp.sig !== d) err('ls' + Math.round(st.s / 40), 'l', 'עברת נתיב בלי לאותת'); else if (!seen(d < 0 ? 'L' : 'R')) err('lm' + Math.round(st.s / 40), 'l', 'עברת נתיב בלי להביט במראה') } if (r.u >= 1.15) st.ref = null }
       if (st.miss) { const q = st.miss, a = (ego.x - q.x) * Math.sin(q.hd) - (ego.z - q.z) * Math.cos(q.hd) + 8; aim = [q.x + Math.sin(q.hd) * a, q.z - Math.cos(q.hd) * a] } else { const L = shiftLen(st.v), w = world(st.s + look, (st.ref ? refAt(st.ref.u + look / L) : st.li * LW) + st.off); aim = [w[0], w[2]] }
       const er = ad(Math.atan2(aim[0] - ego.x, -(aim[1] - ego.z)), ego.hd), dist = Math.max(3, Math.hypot(aim[0] - ego.x, aim[1] - ego.z)); sIn = clamp(Math.atan(5.2 * Math.sin(er) / dist) / cap, -1, 1) } else if (st.gear < 0) sIn = sT;
@@ -227,7 +229,7 @@ export function createDrive(WD, route, hooks = {}) {
     for (let d = 4; d < 45; d += 1.5) { const p = world(st.s + d, st.lat); if (cars.some(o => o.on && Math.abs(Math.sin(o.hd - p[3])) > .4 && [-1.5, 1.5].some(q => Math.hypot(o.x + Math.sin(o.hd) * q - p[0], o.z - Math.cos(o.hd) * q - p[2]) < 1.9)) || cars.some(o => o.on && o.v < 1 && [-2, 2].some(q => Math.hypot(o.x + Math.sin(o.hd) * q - p[0], o.z - Math.cos(o.hd) * q - p[2]) < 1.75)) || cars.some(o => o.on && [0, .7, 1.4].some(q => Math.hypot(o.x + Math.sin(o.hd) * o.v * q - p[0], o.z - Math.cos(o.hd) * o.v * q - p[2]) < (Math.abs(ad(o.hd, p[3])) > 2.5 ? 1.7 : 2.3) && (!q || Math.abs(ad(o.hd, p[3])) > .3)))) { stop(d - 6.5); break } } for (const p of peds) { const d = p.w.s - st.s; if (p.on && d > 0 && d < 50) stop(d - 6.5) }
     const m = cur(); if (m) { const d = m.s0 - st.s; if (m.t === 'rb' && d > 4.2 && d < 40) { const q = pt(m.s0); if (cars.some(o => o.on && o.path[0].w.g && Math.hypot(o.x - q[0], o.z - q[2]) < 17 && Math.hypot(o.x - m.c[0], o.z - m.c[1]) < m.c[2] + 5)) stop(d - 5.5); else v = Math.min(v, Math.sqrt(25 + 4 * d)) }
       const w0 = m.t === 'L' ? -1 : m.t === 'R' ? 1 : m.t === 'rb' && st.s > m.s1 - 9 ? 1 : 0, rW = m.t === 'rb' && m.n2 && n > 1 && d > 30 ? (m.ex >= 3 && st.li < n - 1 ? -1 : m.ex === 1 && st.li > 0 ? 1 : 0) : 0, need = rW || turnM(m) && (m.t === 'L' ? st.li < n - 1 : st.li > 0), w = rW || w0; if (w && d < 55 && inp.sig !== w && !st.ref) signal(w);
-      if (need && d < 160 && !st.ref && !B0.q && st.v > 4) { const q = world(st.s, (st.li - w) * LW); if (!cars.some(o => o.on && Math.hypot(o.x - q[0], o.z - q[2]) < 9)) { C.look(w < 0 ? 'mirL' : 'mirR'); if (inp.sig !== w) signal(w); turnW(w, .3, .9) } }
+      if (need && d < 160 && !st.ref && !B0.q && st.v > 4) { const q = world(st.s, (st.li - w) * LW); if (!cars.some(o => o.on && Math.hypot(o.x - q[0], o.z - q[2]) < 9)) { C.look(w < 0 ? 'mirL' : 'mirR'); if (inp.sig !== w) signal(w); turnW(w, .8, .9) } }
       else if (turnM(m) && !m.arm && !m.j && m.shown && !B0.q && !st.ref && d < (m.t === 'R' ? 34 : 40)) { C.look(w < 0 ? 'mirL' : 'mirR'); turnW(w, .35, .3) }
       if (inp.sig && !w && !st.ref && !B0.q || inp.sig && w && !need && !st.ref && d > 70 && !B0.q) signal(inp.sig) } else if (inp.sig && !st.ref) signal(inp.sig);
     if (st.t < 1.2) v = 0; inp.gas = v > st.v + (inp.gas ? .02 : .4) ? 1 : 0; inp.brake = v < st.v - .3 ? clamp((st.v - v) / 2, .2, 1) : v < .1 ? 1 : 0; $('gas').classList.toggle('on', !!inp.gas); $('brake').classList.toggle('on', !!inp.brake) }
