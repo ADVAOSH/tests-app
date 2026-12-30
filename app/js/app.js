@@ -396,7 +396,7 @@ $('setBig').onchange = e => { store.d.big = e.target.checked; store.save(); appl
 $('help').onclick = () => { if (!state.drive || !$('howto').hidden || !$('pause').hidden) return; state.drive.pause(true); openHow(resumeDrive) };
 $('btnHow2').onclick = () => openHow();
 $('btnReset').onclick = () => { $('resetAsk').hidden = false; $('resetAsk').scrollIntoView({ block: 'center' }); $('btnResetNo').focus({ preventScroll: true }) }; $('btnResetNo').onclick = () => { $('resetAsk').hidden = true };
-$('btnResetYes').onclick = () => { const keep = { onboarded: 1 }; try { localStorage.removeItem(KEY) } catch (e) { } store.load(); Object.assign(store.d, keep); store.save(); show('home') };
+$('btnResetYes').onclick = () => { const keep = { onboarded: 1 }; try { for (const k of [KEY, 'testi_cities', 'testi-real-lv']) localStorage.removeItem(k) } catch (e) { } store.load(); Object.assign(store.d, keep); store.save(); show('home') };
 $('btnStart').onclick = () => { store.d.onboarded = 1; store.d.testDate = $('obDate').value || null; store.save(); show('home') };
 
 addEventListener('pointerdown', V.unlock, true); addEventListener('keydown', V.unlock, true); V.init(); Pay.init();
