@@ -1,6 +1,6 @@
 // בונה את עולם הניסיון (js/world.js) מנתוני OpenStreetMap שהורדו ב-Overpass.
 // שימוש: node krayot/tools/build-world.mjs <krayot|holon> <roads.json,...> <things.json,...> [poi.json] [hill.json]
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { AREAS } from './areas.mjs';
 import { signName, FUEL } from './names.mjs';
 import { plan } from './plan.mjs';
@@ -155,7 +155,7 @@ const brt = []; if (AR.brt) for (const [id, s0, s1, off] of AR.brt) { // הנת�
 const arrows = (AR.arrows || []).map(([id, s, ...k]) => [...at(id, s, 0), k]), trees = (AR.trees || []).map(([k, id, s, off, z, y]) => { const q = at(id, s, off); return [k, q[0], q[1], z, y] });
 const lm = (AR.lm || []).map(([k, id, s, off, o]) => [k, ...at(id, s, off), o || 0]), wood = []; for (const [id, s0, s1, a, b] of AR.wood || []) for (let s = s0; s < s1; s += 5) for (let o = a; o < b; o += 5.5) { const q = at(id, s + (o * 7 % 5), o); wood.push(q[0], q[1]) }
 console.log('dirs', dirs.length, dirs.map(d => [d[4], d[5], d[6]].join('/')).join(' ; '), 'brt', brt.length, 'lm', lm.length);
-const world = { id: AID, name: AR.name, city: AR.city, start: AR.start, look: AR.look || {}, nodes, ways: W, sv, cw, b: B, g: G, t: Tn, rail, routes, x: { med, park, fuel, tank: TK, cool, chim, lu: lus, pyl, ads, nm, bus, bar, rows, apron, elec, sg, r2: ring2, bans, faces, dirs, brt, lm, arrows, trees, wood, gate: AR.gate || null, hill } };
+const world = { id: AID, name: AR.name, city: AR.city, start: AR.start, look: AR.look || {}, nodes, ways: W, sv, cw, b: B, g: G, t: Tn, rail, routes, x: { med, park, fuel, tank: TK, cool, chim, lu: lus, pyl, ads, nm, bus, bar, rows, apron, elec, sg, r2: ring2, bans, faces, dirs, brt, lm, arrows, trees, wood, gate: AR.gate || null, hill, ...(process.env.DEM && existsSync(process.env.DEM) ? { dem: JSON.parse(readFileSync(process.env.DEM)) } : {}) } };
 console.log('med', med.length, 'park', park.length, 'fuel', JSON.stringify(fuel), 'tank', TK.length, 'cool', cool, 'chim', chim.length, 'lu', lus.length, 'types', [0, 1, 2, 3].map(k => B.filter(b => b[0] === k).length)); console.log(JSON.stringify(nm));
 const js = JSON.stringify(world);
 writeFileSync(new URL('../js/world-' + AID + '.js', import.meta.url), '// נתוני הרחובות והבניינים: © OpenStreetMap contributors, רישיון ODbL 1.0 (openstreetmap.org/copyright).' + (hill ? ' גובהי הכרמל: Terrain Tiles (Mapzen, SRTM).' : '') + '\n// נוצר על ידי tools/build-world.mjs\nexport default ' + js + ';\n');
