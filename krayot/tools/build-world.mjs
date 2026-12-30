@@ -3,9 +3,12 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { AREAS } from './areas.mjs';
 import { signName, FUEL } from './names.mjs';
+import { plan } from './plan.mjs';
 const AID = process.argv[2], AR = AREAS[AID]; if (!AR) throw new Error('unknown area ' + AID);
 const load = s => { const m = new Map(); for (const f of s.split(',')) if (f) for (const e of JSON.parse(readFileSync(f)).elements) m.set(e.type + e.id, e); return [...m.values()] };
-const RE = load(process.argv[3]).filter(e => e.type !== 'way' || e.tags?.highway), TE = load(process.argv[4]), PE = load(process.argv[5] || ''), hill = process.argv[6] ? JSON.parse(readFileSync(process.argv[6])) : null;
+// קובץ אחד מ-tools/extract.py מכיל הכול. בפורמט הישן יש שלושה סוגי קבצים
+const ROAD = /^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service)(_link)?$/, ONE = !process.argv[4];
+const RE = load(process.argv[3]).filter(e => e.type !== 'way' || ROAD.test(e.tags?.highway || '')), TE = ONE ? load(process.argv[3]) : load(process.argv[4]), PE = ONE ? TE : load(process.argv[5] || ''), hill = process.argv[6] ? JSON.parse(readFileSync(process.argv[6])) : null;
 const { lon: LON, lat: LAT, kx: KX } = AR, r1 = v => Math.round(v * 10) / 10, r2 = v => Math.round(v * 100) / 100;
 const P = g => [(g.lon - LON) * KX, -(g.lat - LAT) * 110900];
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), hdOf = (a, b) => Math.atan2(b[0] - a[0], a[1] - b[1]);
@@ -20,7 +23,7 @@ for (const e of RE) if (e.type === 'way' && e.tags.highway !== 'service') {
   const fw = parseInt(t['lanes:forward']) || 0, bw = parseInt(t['lanes:backward']) || 0, perDir = one || rev ? ln || (link || ring ? 1 : /trunk|motorway/.test(cls) ? 2 : 1) : Math.max(1, fw && bw ? Math.min(fw, bw) : Math.floor((ln || 2) / 2));
   // חצים אמיתיים לפי נתיב, מימין לשמאל, כשהמפה רושמת אותם
   const tl = (one || rev) && t['turn:lanes'] ? t['turn:lanes'].split('|').reverse().map(v => (/through|^none|^$/.test(v) ? 'S' : '') + (/left/.test(v) ? 'L' : '') + (/right/.test(v) ? 'R' : '') || 'S').map(v => ({ LR: 'S', SLR: 'S' })[v] || v) : null;
-  ways.push({ id: e.id, ids, one: one || rev, link, cls, ring, n: perDir, kn: !!ln, name: (t['name:he'] || t.name || '').replace(/\u00a0/g, ' '), lim: parseInt(t.maxspeed) || 0, tl: tl && tl.length === perDir ? tl : null, br: t.bridge && t.bridge !== 'no' ? +t.layer || 1 : 0, tun: !!t.tunnel });
+  ways.push({ id: e.id, ids, one: one || rev, link, cls, ring, n: perDir, kn: !!ln, name: (t['name:he'] || t.name || '').replace(/\u00a0/g, ' '), lim: parseInt(t.maxspeed) || 0, tl: tl && tl.length === perDir ? tl : null, priv: /^(private|no)$/.test(t.access || '') || /^(private|no)$/.test(t.motor_vehicle || ''), br: t.bridge && t.bridge !== 'no' ? +t.layer || 1 : 0, tun: !!t.tunnel });
 }
 // תת־קרקעי: בכבישי הגישה מוסיפים נקודות כל 10 מטר, כדי שהכביש ירד ויעלה בשיפוע רך
 { const tun = ways.filter(w => w.tun && !w.br), q = []; for (const w of ways) if (!w.tun && !w.ring && tun.some(t => t.name === w.name && t.name && (w.ids.includes(t.ids[0]) || w.ids.includes(t.ids.at(-1))))) { const ids = [w.ids[0]]; for (let i = 1; i < w.ids.length; i++) { const a = N.get(w.ids[i - 1]), b = N.get(w.ids[i]), L = dist(a.p, b.p), k = Math.ceil(L / 10); for (let j = 1; j < k; j++) { const id = `t${w.id}_${i}_${j}`; N.set(id, { id, p: [a.p[0] + (b.p[0] - a.p[0]) * j / k, a.p[1] + (b.p[1] - a.p[1]) * j / k], deg: 0, y: 0 }); ids.push(id) } ids.push(b.id) } w.ids = ids; q.push(w) }
@@ -56,7 +59,7 @@ const ROUTES = AR.routes;
 const RANK = { residential: 1, living_street: 0, unclassified: 1, tertiary: 2, secondary: 3, primary: 4, trunk: 5, motorway: 6 };
 const LW = 3.3, routes = [];
 for (const R of ROUTES) {
-  const V = R.via.map(v => nearEdge(...v)); let es = [V[0]]; for (let i = 1; i < V.length; i++) { const p = path(V[i - 1], V[i]); es.push(...p.slice(1)) }
+  let es; if (!R.via) es = plan({ N, edges, out, allowed, ad, P, RANK, dist }, R, AR); else { const V = R.via.map(v => nearEdge(...v)); es = [V[0]]; for (let i = 1; i < V.length; i++) { const p = path(V[i - 1], V[i]); es.push(...p.slice(1)) } }
   // דגימה כל מטר, עם ההיסט לנתיב הימני
   const S = [], at = []; let s = 0; for (const e of es) { const a = N.get(e.a), b = N.get(e.b); at.push(s); for (let q = Math.ceil(s) - s; q < e.L; q++) { const u = q / e.L; S.push({ x: a.p[0] + (b.p[0] - a.p[0]) * u, z: a.p[1] + (b.p[1] - a.p[1]) * u, y: a.y + (b.y - a.y) * u, hd: e.hd, e }) } s += e.L }
   const total = s, wOf = e => e.w.one ? e.w.n * LW : Math.max(e.w.n * LW, 3.5) * 2;

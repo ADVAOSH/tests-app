@@ -1,5 +1,7 @@
 // האזורים: נקודת אפס, המסלולים (נקודות שעוברים בהן: x, z, שם רחוב, כיוון), ומה שמיוחד לכל אזור
+import { CITIES } from './cities.mjs';
 export const AREAS = {
+  ...CITIES,
   krayot: {
     name: 'הקריות', city: 'הקריות', start: 'משרד הרישוי', lon: 35.0514, lat: 32.8025, kx: 93575,
     look: { bare: 'חלוצי התעשיה',  mix: { ficus: .75, airy: .25 }, tall: 1.4, shops: .3, side: 1 },

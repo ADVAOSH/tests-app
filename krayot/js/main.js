@@ -1,8 +1,9 @@
 import { createDrive } from './drive.js';
 import * as V from './voice.js';
+import CITIES from './cities.js';
 const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search); let D = null, R = null, WD = null;
 // כל אזור הוא קובץ נפרד, ונטען רק כשבוחרים אותו
-const AREAS = [{ id: 'krayot', name: 'הקריות', from: 'ממשרד הרישוי בחוצות המפרץ' }, { id: 'holon', name: 'חולון', from: 'מקניון עזריאלי חולון, שממנו יוצאים לטסטים לפי אתר לימוד נהיגה' }, { id: 'beersheva', name: 'באר שבע', from: 'ממשרד הרישוי ברחוב המנוף' }], got = {};
+const AREAS = CITIES.map(c => ({ ...c, from: c.src === 'est' ? 'מ' + c.start + '. לא מצאנו מאיפה בדיוק יוצאים כאן לטסט' : c.src === 'site' ? 'מ' + c.start + ', שמשם יוצאים לטסטים לפי אתר הכנה לטסט' : 'מ' + c.start })), got = {};
 const area = async id => got[id] ||= (await import('./world-' + id + '.js')).default;
 const show = id => { for (const s of ['home', 'drive', 'end']) $(s).hidden = s !== id };
 // מפה של המסלול האמיתי, עם נקודה על כל טעות
@@ -19,4 +20,4 @@ for (const a of AREAS) { const b = document.createElement('button'); b.dataset.i
 $('go').onclick = begin; $('again').onclick = begin; $('back').onclick = () => { if (D) { D.dispose(); D = null } show('home') };
 $('quit').onclick = () => { if (D && !D.st.done) { D.pause(true); $('pauseBox').hidden = false } }; $('resume').onclick = () => { $('pauseBox').hidden = true; D.pause(false) }; $('stop').onclick = () => { $('pauseBox').hidden = true; D.finish(false) }; document.addEventListener('visibilitychange', () => { if (document.hidden && D && D.st.run) $('quit').click() });
 $('help').onclick = () => { if (D && !D.st.done) { D.pause(true); $('helpBox').hidden = false } }; $('helpOk').onclick = () => { $('helpBox').hidden = true; D.pause(false) }; $('rotQuit').onclick = () => $('back').click();
-show('home'); V.init(); { const r = Q.get('r'); pickArea(/^(holon|sharet)$/.test(r) ? 'holon' : /^(noy|zeev|beersheva)$/.test(r) ? 'beersheva' : 'krayot', r).then(() => { document.fonts.ready.then(() => map($('hmap'), R)); if (Q.has('go')) begin() }) }
+show('home'); V.init(); { const r = Q.get('r'); pickArea(AREAS.find(a => a.id === r || a.routes.some(q => q.id === r))?.id || 'krayot', r).then(() => { document.fonts.ready.then(() => map($('hmap'), R)); if (Q.has('go')) begin() }) }
