@@ -343,7 +343,7 @@ function drawPass() {
   const on = Pay.active(), items = pay.items || [], cur = items.find(x => x.pass.id === pay.pick);
   $('pasH').textContent = on ? 'הפס פעיל.' : 'כל העיר פתוחה.';
   $('pasSub').textContent = on ? `הכול פתוח עד ${heDate(Pay.endDate())}. אחר כך האפליקציה חוזרת למצב החינמי, וההתקדמות נשמרת. הפס לא מתחדש לבד.` : 'משלמים פעם אחת, מתכוננים לטסט, וזהו. הפס לא מתחדש לבד.';
-  $('pasList').innerHTML = [`כל ${LESSONS.length} השיעורים, ולא רק 4 הראשונים`, `כל ${TESTS.length} סוגי הטסטים, בלי הגבלה`, 'דוח מלא על כל טעות אחרי כל נסיעה'].map(t => `<li>${t}</li>`).join('');
+  $('pasList').innerHTML = [`כל ${LESSONS.length} השיעורים, ולא רק 4 הראשונים`, `כל ${TESTS.length} סוגי הטסטים, בלי הגבלה`, 'נסיעה ברחובות האמיתיים של 46 ערים שיש בהן טסטים', 'דוח מלא על כל טעות אחרי כל נסיעה'].map(t => `<li>${t}</li>`).join('');
   $('pasSim').hidden = Pay.mode !== 'sim'; $('pasBuy').hidden = on || !Pay.sells; $('pasApp').hidden = on || Pay.sells;
   $('pasOpts').innerHTML = items.map(x => `<button role="radio" aria-checked="${x.pass.id === pay.pick}" class="${x.pass.id === pay.pick ? 'on' : ''}" data-p="${x.pass.id}"${pay.busy ? ' disabled' : ''}><span><b>${x.pass.name}</b><small>${x.pass.months ? ['הכי משתלם', perMonth(x)].filter(Boolean).join(': ') : x.pass.len}</small></span><strong>${esc(x.item.priceString)}</strong></button>`).join('');
   $('pasOpts').querySelectorAll('button').forEach(b => b.onclick = () => { pay.pick = b.dataset.p; drawPass(); $('pasOpts').querySelector('.on').focus({ preventScroll: true }) });
@@ -400,5 +400,5 @@ $('btnResetYes').onclick = () => { const keep = { onboarded: 1 }; try { localSto
 $('btnStart').onclick = () => { store.d.onboarded = 1; store.d.testDate = $('obDate').value || null; store.save(); show('home') };
 
 addEventListener('pointerdown', V.unlock, true); addEventListener('keydown', V.unlock, true); V.init(); Pay.init();
-(document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(() => show(store.d.onboarded ? 'home' : 'onboard'));
+(document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(() => { show(store.d.onboarded ? 'home' : 'onboard'); if (store.d.onboarded && new URLSearchParams(location.search).get('go') === 'pass') { history.replaceState(history.state, '', location.pathname); openPass() } }); // ?go=pass: מגיעים מעמוד הערים, כשהמסלול שנבחר נעול
 if (DEBUG) window.__app = { store, show, openLesson, openTest, startDrive, startTest, testCfg, freshRoute, state, genRoute, LESSONS, TESTS, simOpts, drawLessons, drawSigns, Pay, openPass, finishDrive, openDoc, stack: () => [...stack] };
