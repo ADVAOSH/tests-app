@@ -1,6 +1,14 @@
-# טסטי בערים אמיתיות: נסיעת ניסיון
+# ערים אמיתיות בתוך טסטי
 
-עמוד נפרד מהאפליקציה. נוסעים בו בתלת־ממד ברחובות אמיתיים: בקריות, ממשרד הרישוי בחוצות המפרץ, בחולון, מקניון עזריאלי, ובבאר שבע, ממשרד הרישוי ברחוב המנוף.
+עמוד `app/cities/`: נסיעה ברחובות אמיתיים ב-46 הערים שיש בהן טסטים, 73 מסלולים. חלק מפס ההכנה (`app/js/pay.js`), ומסלול אחד (`halutz`) פתוח לכולם. נטענת רק העיר שנבחרה. המסלולים שלנו, לא מסלולים רשמיים.
+
+## להוסיף או לבנות מחדש עיר
+- מקור: קובץ של כל הארץ, `il.osm.pbf`. `PBF=il.osm.pbf python3 -I extract.py <תיקייה> <id>:<lat>:<lon>:<רדיוס>` חותך עיר.
+- `cities.mjs`: נקודת יציאה, שכונות, סגנון (חוף, אבן, צפון, דרום). `plan.mjs` מתכנן מסלול דרך השכונות.
+- `DEM=dem-<id>.json node tools/cities/build-world.mjs <id> <id>.json` בונה, `terrain.py` יוצר את קובץ הגובה, ואחר כך `node tools/cities/index.mjs`.
+- `houses: 1` מוסיף בתים כלליים איפה שהמפה כמעט ריקה מבניינים (רהט).
+- אחרי שינוי: `turn-check.cjs app <מסלולים>` ו-`check.cjs`.
+
 
 - `app/cities/js/world-krayot.js`, `app/cities/js/world-holon.js` ו-`app/cities/js/world-beersheva.js` נוצרו מנתוני OpenStreetMap (© OpenStreetMap contributors) וזמינים ברישיון ODbL 1.0. הקוד עצמו לא תחת הרישיון הזה.
 - בנייה מחדש: `node tools/cities/build-world.mjs <krayot|holon|beersheva> <roads.json,...> <things.json,...> [poi.json,...] [hill.json]`. המסלולים וההגדרות של כל אזור ב-`tools/cities/areas.mjs`. הקבצים הם תשובות Overpass (`out body geom`) לכבישים, רמזורים ומעברי חצייה, ולבניינים, שימושי קרקע ועצים.
