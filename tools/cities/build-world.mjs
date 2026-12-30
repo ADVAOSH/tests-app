@@ -88,7 +88,7 @@ for (const R of ROUTES) {
   ev.sort((a, b) => a.s - b.s);
   const px = gauss(q => q.px, 2.2), pz = gauss(q => q.pz, 2.2), py = gauss(q => q.y, 8);
   const segs = []; S.forEach((q, i) => { const w = q.e.w, l = segs[segs.length - 1], nm = w.ring ? 'כיכר' : w.name, lim = w.lim || 50; if (l && l.n === q.n && l.name === nm && l.lim === lim && l.one === w.one) return; segs.push({ s: i, n: q.n, name: nm, lim, kn: w.lim > 0, one: w.one, r: RANK[w.cls] }) });
-  routes.push({ id: R.id, name: R.name, sub: R.sub, len: Math.round(total), p: S.flatMap((_, i) => [r2(px[i]), r2(pz[i]), r2(py[i])]), segs, man, ev });
+  routes.push({ id: R.id, name: R.name, sub: R.sub, len: Math.round(total), p: S.flatMap((_, i) => [r2(px[i]), r2(pz[i]), r2(py[i])]), segs, man, ev, ...(R.hide ? { hide: 1 } : {}) });
 }
 
 // ---------- מה נכנס לעולם: רק מה שקרוב למסלולים
