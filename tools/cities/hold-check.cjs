@@ -1,0 +1,14 @@
+// בודק את תחושת ההגה בערים האמיתיות: כמה הרכב זז בכל אורך לחיצה, ומתי הוא מחליף נתיב. אותם מספרים צריכים לצאת בשיעורים (tools/steer-check.cjs).
+// הרצה: node tools/cities/hold-check.cjs [מסלול]
+const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
+const root = path.join(__dirname, '../../app'), rid = process.argv[2] || 'bay', ty = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.json': 'application/json' };
+const srv = http.createServer((q, r) => { const f = path.join(root, decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html')); fs.readFile(f, (e, b) => { r.writeHead(e ? 404 : 200, { 'content-type': ty[path.extname(f)] || 'application/octet-stream' }); r.end(b) }) }).listen(0, async () => {
+  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), p = await b.newPage({ bypassCSP: true, viewport: { width: 200, height: 100 } }); p.on('pageerror', e => console.log('ERR', e.message));
+  await p.goto(`http://localhost:${srv.address().port}/cities/?r=${rid}&manual&bot&go`); await p.waitForFunction('window.__d&&__d.st.run', null, { timeout: 60000 });
+  const rows = await p.evaluate(() => { window.__manual = 1; const D = __d, st = D.st, I = D.inp, R = D.route, out = [];
+    // קטע ישר עם שני נתיבים, רחוק מפניות
+    let s0 = 0; for (let s = 30; s < R.segs.at(-1).s && !s0; s += 5) { const n = q => { let g = R.segs[0]; for (const x of R.segs) { if (x.s > q) break; g = x } return g.n }, h = [0, 20, 40, 60, 80, 100].map(k => D.world(s + k, 0)[3]); if ([0, 20, 40, 60, 80, 100].every(k => n(s + k) === 2) && h.every(x => Math.abs(x - h[0]) < .03) && !R.man.some(m => m.t !== 'S' && m.s0 < s + 170 && m.s1 > s - 5)) s0 = s }
+    if (!s0) return [['אין במסלול קטע ישר מתאים']];
+    for (const kmh of [25, 45]) for (const [T, sig] of [[.12, 0], [.3, 0], [.6, 0], [1.1, 0], [.6, 1]]) { Object.assign(st, { done: false, ending: 0, run: true, miss: null, iv: null, lock: 0, ref: null, prs: null, flags: {}, off: 0, offW: 0, offT: 0, opp: false, v: kmh / 3.6, steer: 0, s: s0, li: 0, lat: 0, belt: true }); st.errs.length = 0; [D.ego.x, D.ego.y, D.ego.z, D.ego.hd] = D.world(s0, 0); if ((I.sig === -1) !== !!sig) D.C.signal(-1); let max = 0;
+      for (let t = 0; t < 4; t += 1 / 60) { for (const c of D.cars) { c.on = false; c.m.visible = false } I.stL = t < T ? 1 : 0; I.gas = I.brake = 0; D.step(1 / 60); st.v = kmh / 3.6; st.iv = null; st.lock = 0; max = Math.max(max, st.lat) } I.stL = 0; if (I.sig) D.C.signal(I.sig); out.push([kmh + ' קמ"ש', 'לחיצה ' + T, sig ? 'עם איתות' : 'בלי איתות', 'זז ' + max.toFixed(2) + ' מ׳', st.li ? 'החליף נתיב' : 'נשאר בנתיב']) } return out });
+  for (const r of rows) console.log(r.join(' | ')); await b.close(); srv.close() });
