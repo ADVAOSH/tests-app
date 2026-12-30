@@ -14,6 +14,9 @@ adb exec-out screencap -p > shots/3-drive.png
 said() { for _ in $(seq 1 15); do adb logcat -d | grep "\"step\":\"$1\"" >/dev/null && return 0; sleep 2; done; echo "missing step $1"; return 1; }
 adb shell input keyevent BACK; said back || BAD=1; adb exec-out screencap -p > shots/4-back.png
 adb shell input keyevent BACK; said back2 || BAD=1
+# עיר אמיתית: עמוד נפרד, ולכן בודקים גם בו שהנסיעה עולה ושכפתור החזרה עוצר
+for _ in 1 2 3 4 5 6; do said city && break; done; adb exec-out screencap -p > shots/5-city.png
+adb shell input keyevent BACK; said cityback || BAD=1
 adb shell pidof $PKG >/dev/null || { echo "back closed the app"; exit 1; }
 adb shell dumpsys window | grep -iE 'KEEP_SCREEN_ON|mCurrentFocus' | head -3 | tee shots/window.txt
 adb shell dumpsys package $PKG | grep -E 'versionCode|targetSdk|permission' | tee shots/package.txt

@@ -1,0 +1,45 @@
+<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-himuDWmHJj9k7NqZPO91aLforE+939ndLhAWdZKgCrc='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'"><title>טסטי: לתרגל בעיר שבה נבחנים</title>
+<meta name="claude:search" content="נסיעה בתלת־ממד ברחובות אמיתיים ב-46 ערים בישראל שיש בהן טסטים. סימולטור נהיגה לתרגול טסט: בוחרים עיר ומסלול, נוהגים עם הגה, גז, בלם, איתות ומראות, ומקבלים סיכום טעויות על מפה.">
+<link rel="stylesheet" href="style.css"><script type="importmap">{"imports":{"three":"../vendor/three.module.js"}}</script></head><body>
+<main id="home"><div class="wrap"><button id="home2" class="bk" type="button">חזרה לטסטי</button><h1>לתרגל בעיר שבה נבחנים</h1><p class="lead">46 ערים שיש בהן טסטים, עם הרחובות האמיתיים שלהן. המסלולים שלנו, ולא מסלולים רשמיים: בטסט המסלול נבחר באקראי.</p><section id="city" aria-labelledby="cname"><h2 id="cname"></h2><p class="lead" id="from"></p><canvas id="hmap" width="900" height="760" role="img" aria-label="מפת המסלול"></canvas><div id="routes" role="group" aria-label="בחירת מסלול"></div><button id="go" class="cta">לצאת לדרך</button><p id="goSub" hidden>מסלול אחד פתוח לכולם: חלוצי התעשייה בקריות. שאר המסלולים נפתחים עם פס הכנה.</p></section><h2 class="allc" id="allc">כל הערים</h2><input id="find" type="search" placeholder="חיפוש עיר" aria-label="חיפוש עיר" autocomplete="off"><div id="areas" role="group" aria-labelledby="allc"></div><p id="none" hidden>אין עיר כזאת ברשימה.</p>
+<ul class="how"><li>נוהגים כמו בסימולטור הראשי של טסטי: הגה, גז, בלם, איתות, מראות והילוך.</li><li>המסלול קבוע. אם פספסת פנייה, זה נרשם, חוזרים אל לפני הצומת, והרכב פונה לבד. גם אחרי טעות פוסלת ממשיכים לנסוע.</li><li>הרחובות, השמות, הכיכרות ומיקום הרמזורים אמיתיים. גובה הבניינים, זמני הרמזור, חלק מהנתיבים והמהירות המותרת ברוב הרחובות משוערים.</li><li>חלק מהתמרורים מסומנים במפה, והשאר הוצבו לפי מבנה הצומת והחוק. הם עוד לא נבדקו בשטח.</li><li>מיקום תחנות הדלק וחלק מהעסקים אמיתי, והשמות שונו מעט. שאר השלטים, הרכבים החונים והדקלים הם השלמה.</li></ul><p class="cr"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · גובה הקרקע: Mapzen Terrain Tiles, SRTM</p></div></main>
+<section id="drive" hidden aria-label="הנסיעה">
+  <div id="view"></div>
+  <div id="hud">
+    <div id="topc">
+      <div id="ex"><svg id="arw" viewBox="0 0 24 24" aria-hidden="true"><path d=""/></svg><div class="ptx"><small id="exWho">הבוחן אומר</small><span id="instr" role="status" aria-live="polite"></span><span id="isub"></span></div><b id="idist"></b></div>
+    </div>
+    <div id="where"><canvas id="mini" width="150" height="80" role="img" aria-label="מפה קטנה של הרחובות מסביב"></canvas><div id="street"></div></div>
+    <div id="clu"><div id="lim">50</div><div id="spd"><b id="kmh">0</b><small>קמ"ש</small></div></div>
+    <button class="c hb" id="quit" aria-label="הפסקה ויציאה"><svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg></button>
+    <button class="c hb" id="help" aria-label="עזרה: איך נוהגים">?</button>
+    <button class="c hb" id="rc" aria-label="מרכוז המבט"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
+    <button class="c ped" id="brake" aria-label="בלם">בלם<svg class="shoe" viewBox="0 0 48 80" aria-hidden="true"><path d="M24 3c11 0 16 9 15 22-1 9-3 14-3 21H12c0-7-2-12-3-21C8 12 13 3 24 3z" fill="#1A2030"/><path d="M12 50h24v13c0 9-5 14-12 14s-12-5-12-14z" fill="#0d0e10"/><path d="M17 22h14M17 29h14M18 36h12" stroke="#EFE6CF" stroke-width="2.6" stroke-linecap="round"/></svg></button>
+    <button class="c ped" id="gas" aria-label="גז">גז</button>
+    <button class="c st" id="stL" aria-label="הגה שמאלה"><svg viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8z"/></svg><small>הגה</small></button>
+    <button class="c st" id="stR" aria-label="הגה ימינה"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8z"/></svg><small>הגה</small></button>
+    <button class="c sig" id="sigL" aria-pressed="false" aria-label="איתות שמאלה"><svg viewBox="0 0 24 24"><path d="M3 12l8-7v4h10v6H11v4z"/></svg><small>איתות</small></button>
+    <button class="c sig" id="sigR" aria-pressed="false" aria-label="איתות ימינה"><svg viewBox="0 0 24 24"><path d="M21 12l-8-7v4H3v6h10v4z"/></svg><small>איתות</small></button>
+    <div id="low">
+      <button class="c" id="gear" aria-label="הילוך: החלפה בין קדימה לרוורס"><span id="gD" class="on" data-g="D"></span><span id="gR" data-g="R"></span><small>הילוך</small></button>
+      <div id="mirs" role="group" aria-label="מבט למראות">
+        <button class="c mir" id="mirL" aria-label="שמאל: מבט למראה השמאלית"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="4"/></svg><small>שמאל</small></button>
+        <button class="c mir" id="mirC" aria-label="אמצע: מבט למראה האמצעית"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="4"/></svg><small>אמצע</small></button>
+        <button class="c mir" id="mirR" aria-label="ימין: מבט למראה הימנית"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="4"/></svg><small>ימין</small></button>
+      </div>
+    </div>
+    <div id="mid">
+      <div id="err" role="alert"></div>
+      <button class="c" id="belt" hidden>חגור חגורת בטיחות</button>
+    </div>
+    <div id="rcam" hidden><svg viewBox="0 0 160 90" preserveAspectRatio="none"><path d="M40 90 L62 40 M120 90 L98 40" stroke="#FFC917" stroke-width="2" fill="none"/><path d="M50 68h60" stroke="#E8452C" stroke-width="2"/><path d="M57 52h46" stroke="#FFC917" stroke-width="2"/><path d="M62 40h36" stroke="#23A55A" stroke-width="2"/></svg><b>מצלמה אחורית</b></div>
+  </div>
+  <div id="fade"></div>
+  <div id="rot"><img src="img/testi-mascot-look.svg" alt=""><h2>מסובבים את הטלפון לרוחב</h2><p>הנסיעה מתחילה כשהטלפון שוכב. אם המסך לא מסתובב, מבטלים את נעילת הסיבוב.</p><button class="lnk" id="rotQuit">חזרה</button></div>
+  <div id="pauseBox" hidden><div><h2>הפסקה</h2><button id="resume" class="cta">להמשיך</button><button id="stop" class="sec">לסיים את הנסיעה</button></div></div>
+  <div id="helpBox" hidden><div><h2>איך נוהגים</h2><ul><li>חוגרים, לוחצים גז, ומשחררים כדי להאט. בלם עוצר.</li><li>אחרי שהבוחן אומר לפנות, מאותתים ולוחצים על ההגה לאותו צד. הרכב יפנה כשיגיע לצומת. ברמזור אדום אפשר ללחוץ גם אחרי שעומדים.</li><li>לחיצה קצרה על ההגה מזיזה מעט. לחיצה ארוכה מעבירה נתיב.</li><li>למראות מסתכלים בהזזת הטלפון, בגרירה על המסך או בכפתורים.</li></ul><button id="helpOk" class="cta">הבנתי</button></div></div>
+  <div id="load" hidden><img src="img/testi-mascot-happy.svg" alt=""><span>בונה את הרחובות…</span></div>
+  <span id="osm">© OpenStreetMap</span>
+</section>
+<main id="end" hidden><div class="wrap"><h1 id="et"></h1><p id="es" class="lead"></p><canvas id="emap" width="900" height="760" role="img" aria-label="המסלול והטעויות"></canvas><ul id="el"></ul><button id="again" class="cta">נסיעה נוספת</button><button id="back" class="sec">למסך הראשי</button></div></main>
+<script type="module" src="js/main.js"></script></body></html>

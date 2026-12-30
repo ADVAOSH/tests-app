@@ -417,3 +417,8 @@ body.nb #toast{bottom:calc(var(--nb) + 14px)}
 #docEn{align-self:flex-end;margin:-10px 0 -2px}
 @media (min-aspect-ratio:1/1) and (max-height:440px){#lessons .page,#account .page{padding-left:calc(24px + var(--sl))}#account .page{padding-inline:var(--pi)}#lessons .page{padding-top:calc(14px + var(--st))}#test .testTxt{top:calc(12px + var(--st))}.acHead{min-height:112px;padding-top:calc(16px + var(--st));padding-bottom:16px}.acHead img{width:120px;height:120px}}
 body.bigtxt #tabs b{font-size:13.5px;letter-spacing:-.02em}
+
+/* נסיעה בעיר אמיתית */
+.citylnk{display:flex;align-items:center;justify-content:center;min-height:48px;margin:6px 0 -8px;font-size:16px;font-weight:700;color:var(--ink);text-decoration:underline;text-underline-offset:4px}.ttbtn.city{text-decoration:none}
+@media (min-aspect-ratio:1/1){.ttrow{display:flex;gap:8px}.ttrow .ttbtn{flex:1 1 0;min-width:0;padding:6px 14px}.ttrow small,.ttrow .city span{display:none}.ttrow .ttbtn b{font-size:16px}}
+@media (min-aspect-ratio:1/1) and (max-height:370px){body.bigtxt .ttrow .city{display:none}}

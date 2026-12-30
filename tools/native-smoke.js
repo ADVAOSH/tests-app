@@ -8,7 +8,17 @@ const until = async (f, ms = 60000) => { for (let t = 0; t < ms; t += 200) { if 
 const box = document.createElement('pre'); box.id = 'smoke';
 box.style.cssText = 'position:fixed;left:25%;top:30%;z-index:9999;margin:0;padding:6px;background:#000c;color:#fff;font:10px/1.3 monospace;direction:ltr;text-align:left;pointer-events:none;white-space:pre-wrap;max-width:60%';
 const say = s => { out.step = s; box.textContent = JSON.stringify(out, null, 1); document.body.append(box); console.log('SMOKE ' + JSON.stringify(out)) };
-(async () => {
+// אחרי הנסיעה הרגילה: נסיעה אחת בעיר אמיתית, מהמסלול הפתוח לכולם
+const city = async () => {
+  await until(() => $('go').textContent && !$('go').classList.contains('lock')); out.towns = $('areas').querySelectorAll('button').length; await wait(1500); $('go').click();
+  out.drive = await until(() => !$('drive').hidden && $('load').hidden && !!$('view').querySelector('canvas'), 120000); await until(() => innerWidth > innerHeight, 20000);
+  if (!$('belt').hidden) $('belt').click();
+  let n = 0; const t0 = performance.now(), tick = () => { n++; requestAnimationFrame(tick) }; tick(); await wait(8000);
+  Object.assign(out, { size: innerWidth + 'x' + innerHeight, fps: +(n / (performance.now() - t0) * 1000).toFixed(1), instr: $('instr').textContent, native: !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform()) }); say(out.drive ? 'city' : 'failed');
+  if (await until(() => !$('pauseBox').hidden, 60000)) say('cityback');
+};
+if (location.pathname.includes('/cities/')) city().catch(e => { out.err.push(String(e)); say('failed') });
+else (async () => {
   await until(() => document.querySelector('.screen.on')); await wait(1500); say('open');
   if ($('onboard').classList.contains('on')) $('btnStart').click();
   await wait(6000); $('btnGo').click(); await wait(2500); $('btnDrive').click();
@@ -23,4 +33,5 @@ const say = s => { out.step = s; box.textContent = JSON.stringify(out, null, 1);
   say('done');
   // tools/android-smoke.sh לוחץ עכשיו על כפתור החזרה של הטלפון: קודם הפסקה, ואז חזרה לנסיעה
   if (await until(() => !$('pause').hidden, 60000)) { say('back'); if (await until(() => $('pause').hidden, 60000)) say('back2') }
+  await wait(4000); location.href = 'cities/index.html';
 })().catch(e => { out.err.push(String(e)); say('failed') });
