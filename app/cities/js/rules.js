@@ -14,6 +14,30 @@ export const MEAN = {
 // עיגול כחול עם חץ אלכסוני ימינה ולמטה (תמרור 214)
 export const keepR = g => { g.fillStyle = '#fff'; g.beginPath(); g.arc(64, 64, 62, 0, 7); g.fill(); g.fillStyle = '#1f5ccc'; g.beginPath(); g.arc(64, 64, 57, 0, 7); g.fill(); g.save(); g.translate(64, 64); g.rotate(Math.PI / 4); g.fillStyle = '#fff'; g.fillRect(-40, -8, 50, 16); g.beginPath(); g.moveTo(42, 0); g.lineTo(6, -27); g.lineTo(6, 27); g.fill(); g.restore() };
 
+// האם נקודה נמצאת בתוך כביש. עמודים, קירות ומדרכות לא נבנים שם. me הוא כביש שמתעלמים ממנו
+const gridMemo = new WeakMap();
+export function roadAt(WD) {
+  if (gridMemo.has(WD)) return gridMemo.get(WD);
+  const N = WD.nodes, C = 24, G = new Map(); for (const w of WD.ways) for (let i = 1; i < w.i.length; i++) { const a = N[w.i[i - 1]], b = N[w.i[i]], e = [a, b, w]; for (let x = Math.floor((Math.min(a[0], b[0]) - 11) / C); x <= Math.floor((Math.max(a[0], b[0]) + 11) / C); x++) for (let z = Math.floor((Math.min(a[1], b[1]) - 11) / C); z <= Math.floor((Math.max(a[1], b[1]) + 11) / C); z++) { const k = x + ',' + z; (G.get(k) || G.set(k, []).get(k)).push(e) } }
+  const over = ([a, b, w], x, z, pad) => { const dx = b[0] - a[0], dz = b[1] - a[1], u = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(a[0] + dx * u - x, a[1] + dz * u - z) < wayW(w) / 2 + pad ? a[2] + (b[2] - a[2]) * u + 1e-9 : 0 };
+  // גם הקו שהנהג נוסע בו הוא כביש: בפנייה חדה הוא חותך את הפינה
+  const PG = new Map(); for (const r of WD.routes) for (let i = 0; i + 2 < r.p.length; i += 3) { const k = Math.floor(r.p[i] / 4) + ',' + Math.floor(r.p[i + 1] / 4); (PG.get(k) || PG.set(k, []).get(k)).push([r.p[i], r.p[i + 1], r.p[i + 2]]) }
+  const path = (x, z, y, d) => { const a = Math.floor(x / 4), b = Math.floor(z / 4); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const p of PG.get((a + i) + ',' + (b + j)) || []) if ((p[0] - x) ** 2 + (p[1] - z) ** 2 < d * d && Math.abs(p[2] - y) < 2.4) return true; return false };
+  const f = (x, z, y, me, pad = .35) => path(x, z, y, 1.75 + Math.max(0, pad)) || (G.get(Math.floor(x / C) + ',' + Math.floor(z / C)) || []).some(e => { if (e[2] === me) return false; const h = over(e, x, z, pad + (e[2].u === 1 ? .6 : 0)); return h !== 0 && (e[2].u === 1 || Math.abs(h - y) < 2.4) });
+  // מעל תעלה פתוחה של מעבר תחתון
+  f.pit = (x, z, me) => (G.get(Math.floor(x / C) + ',' + Math.floor(z / C)) || []).some(e => e[2] !== me && e[2].u === 1 && Math.min(e[0][2], e[1][2]) < -.12 && over(e, x, z, .5));
+  // כמה הכביש שבתעלה נמוך מהקרקע בנקודה הזאת
+  f.dip = (x, z) => { let y = 0; for (const e of G.get(Math.floor(x / C) + ',' + Math.floor(z / C)) || []) if (e[2].u === 1) y = Math.min(y, over(e, x, z, .5)); return y };
+  // משהו בגובה y שיכסה את הנהג או את הכביש שלפניו
+  f.cover = (x, z, y, me) => f.pit(x, z, me) || f.low(x, z, y);
+  f.low = (x, z, y) => { const a = Math.floor(x / 4), b = Math.floor(z / 4); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const p of PG.get((a + i) + ',' + (b + j)) || []) if ((p[0] - x) ** 2 + (p[1] - z) ** 2 < 3.8 && y - p[2] > .35 && y - p[2] < 2.4) return true; return false };
+  f.way = (x, z, y) => (G.get(Math.floor(x / C) + ',' + Math.floor(z / C)) || []).some(e => { const h = over(e, x, z, -.05); return h !== 0 && Math.abs(h - y) < 2.4 }); f.path = path; // אי תנועה שנופל על כביש או על הקו של הנהג לא נבנה
+  if (WD.x.med) WD.x.med = WD.x.med.filter(([x, z, h, gap, trunk, my]) => { const c = Math.cos(h), s = Math.sin(h), w = Math.max(.2, gap / 2 - (trunk && gap > 12 ? 3.7 : .5)); for (const a of [-4.6, -2.3, 0, 2.3, 4.6]) for (const r of [-w, 0, w]) { const X = x + s * a + c * r, Z = z - c * a + s * r; if (path(X, Z, my || 0, 1.7) || f.way(X, Z, my || 0)) return false } return true });
+  gridMemo.set(WD, f); return f;
+}
+// המקום הקרוב לעמוד מחוץ לכביש: קודם ימינה מכיוון הנסיעה, אחר כך שמאלה. מחזיר כמה לזוז, או null
+export const aside = (WD, x, z, y, hd, far = 6) => { const at = roadAt(WD), c = Math.cos(hd), s = Math.sin(hd); for (let o = 0; o <= far; o += .4) if (!at(x + c * o, z + s * o, y)) return o; for (let o = .4; o <= 3; o += .4) if (!at(x - c * o, z - s * o, y)) return -o; return null };
+
 const memo = new WeakMap();
 export function roadRules(WD) {
   if (memo.has(WD)) return memo.get(WD);
@@ -33,7 +57,7 @@ export function roadRules(WD) {
     for (const e of l) { if (top - e.w.r < 1 || e.w.r % 1 || e.L < 6 || major.some(m => Math.abs(Math.sin(ad(m.hd, e.hd))) < .5)) continue; const back = Math.min(mw / 2 + 1.6, e.L - 1), s = Math.sin(e.hd), c = Math.cos(e.hd), o = wayW(e.w) / 2 + (bay && e.w.r <= 2 ? bay : 0) + .7, x = n[0] - s * back + c * o, z = n[1] + c * back + s * o; const real = has(['stop', 'yield'], n[0], n[1], e.hd, 16); lines.push([e, back, 0]); give.add(i); if (!real) sg.push(['yield', x, z, n[2], e.hd]) } }
   for (const q of sg) if (q[0] === 'stop' || q[0] === 'yield') { let b = null, bd = 13; for (const l of IN.values()) for (const e of l) if (Math.abs(ad(e.hd, q[4])) < .15 && !e.w.g) { const d = Math.hypot(N[e.b][0] - q[1], N[e.b][1] - q[2]); if (d < bd) { bd = d; b = e } } if (b && N[b.b][4] >= 3 && !lines.some(l => l[0].b === b.b && Math.abs(ad(l[0].hd, b.hd)) < .3)) { const e = b, f = (N[e.b][0] - q[1]) * Math.sin(e.hd) - (N[e.b][1] - q[2]) * Math.cos(e.hd); lines.push([e, Math.max(3, Math.min(f, e.L - .5)), 0]) } }
   // ---------- אי תנועה: 214 בקצה שפוגשים ראשון
-  const med = WD.x.med || []; for (const m of med) { if (!near(m[0], m[1]) || m[3] < 1.2) continue; for (const f of [0, Math.PI]) { const hd = m[2] + f, s = Math.sin(hd), c = Math.cos(hd); if (med.some(o => { if (o === m) return false; const dx = o[0] - m[0], dz = o[1] - m[1], a = dx * s - dz * c; return a < -2 && a > -16 && Math.abs(dx * c + dz * s) < 4 })) continue; const x = m[0] - s * 3.6, z = m[1] + c * 3.6; if (!has(['keepR'], x, z, hd, 26)) sg.push(['keepR', x, z, 0, hd]) } }
+  roadAt(WD); const med = WD.x.med || []; for (const m of med) { if (!near(m[0], m[1]) || m[3] < 1.2) continue; for (const f of [0, Math.PI]) { const hd = m[2] + f, s = Math.sin(hd), c = Math.cos(hd); if (med.some(o => { if (o === m) return false; const dx = o[0] - m[0], dz = o[1] - m[1], a = dx * s - dz * c; return a < -2 && a > -16 && Math.abs(dx * c + dz * s) < 4 })) continue; const x = m[0] - s * 3.6, z = m[1] + c * 3.6; if (!has(['keepR'], x, z, hd, 26)) sg.push(['keepR', x, z, 0, hd]) } }
   // ---------- אזהרות לאורך המסלולים: 60 מטר לפני, כמו שהמדריך קובע לדרך עירונית
   const sch = []; for (const [i, l] of Object.entries(WD.x.nm || {})) if (l.some(t => /בית ספר|בית הספר|תיכון|יסודי|גן ילדים|חטיבת/.test(t)) && WD.b[i]) sch.push([WD.b[i][2], WD.b[i][3]]);
   for (const r of WD.routes) { const P = r.p, len = P.length / 3 - 2, at = s => { const i = Math.max(0, Math.min(len, Math.round(s))); return [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]] }, hd = s => { const a = at(s - 3), b = at(s + 3); return Math.atan2(b[0] - a[0], a[1] - b[1]) }, seg = s => { let q = r.segs[0]; for (const g of r.segs) { if (g.s > s) break; q = g } return q };
@@ -43,6 +67,8 @@ export function roadRules(WD) {
     // מהירות: כשהיא משתנה, ובדרך ארוכה שוב כל 700 מטר בערך
     let pl = 50, ls = 0; for (const g of r.segs) { const e = r.segs.find(q => q.s > g.s)?.s ?? len; if (g.lim && g.lim !== pl && e - g.s > 60) { put(String(g.lim), g.s + 30); pl = g.lim; ls = g.s } for (let s = ls + 700; s < e - 40; s += 700) if (g.lim && g.r >= 3 && s > g.s) { put(String(g.lim), s); ls = s } }
     for (const q of sch) { let b = 0, bd = 60; for (let s = 0; s < len; s += 5) { const p = at(s), d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d < bd) { bd = d; b = s } } if (b) put('kids', b - 60) } }
+  // תמרור לא עומד בתוך כביש: זז לשפה, ואם אין לו מקום הוא לא מוצב
+  for (let i = sg.length - 1; i >= 0; i--) { const [k, x, z, y, hd] = sg[i]; if (!near(x, z)) continue; const o = aside(WD, x, z, y, hd, k === 'keepR' ? 0 : 6); if (o === null || k === 'keepR' && o) sg.splice(i, 1); else if (o) sg[i] = [k, x + Math.cos(hd) * o, z + Math.sin(hd) * o, y, hd] }
   // ---------- קווי עצירה כמלבנים: [x, z, y, hd, רוחב]
   const stopL = lines.filter(([e]) => near(N[e.b][0], N[e.b][1])).map(([e, back, ring]) => { const n = N[e.b], s = Math.sin(e.hd), c = Math.cos(e.hd), W = e.w.o ? e.w.n * LW : e.w.n * LW, o = e.w.o ? 0 : wayW(e.w) / 4, u = Math.min(back, e.L); return [n[0] - s * u + c * o, n[1] + c * u + s * o, n[2] + (N[e.a][2] - n[2]) * u / e.L, e.hd, Math.min(W, wayW(e.w)), ring, e.b] });
   const out = { sg, stopL, give }; memo.set(WD, out); return out;

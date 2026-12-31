@@ -70,7 +70,7 @@ export function createCockpit({ S, R, st, ego, on, act }) {
 
   let fr = 0, rcBox = null;
   function render(dt) { cab.position.set(ego.x, ego.y, ego.z); cab.rotation.set(sus.p + (st.tilt || 0), -ego.hd, 0, 'YXZ'); cab.updateMatrixWorld(true); wheel.rotation.z = -clamp(st.steer * (4 + Math.abs(st.v) * .5) + .75 * (st.press || 0), -2.5, 2.5) - (st.wv || 0); drawHand();
-    cam.position.copy(HEAD).applyMatrix4(cab.matrixWorld); cam.rotation.set((-2 + inp.lookPitch) * DEG + (sus.p + (st.tilt || 0)) * Math.cos(inp.lookYaw * DEG), -ego.hd + inp.lookYaw * DEG, 0, 'YXZ');
+    cam.position.copy(HEAD).applyMatrix4(cab.matrixWorld); if (act.eye) { const n = act.eye(cam.position) ? .01 : .2; if (n !== cam.near) { cam.near = n; cam.updateProjectionMatrix() } } cam.rotation.set((-2 + inp.lookPitch) * DEG + (sus.p + (st.tilt || 0)) * Math.cos(inp.lookYaw * DEG), -ego.hd + inp.lookYaw * DEG, 0, 'YXZ');
     // בפריים שבו הצללים מצוירים מחדש המראות מחכות לפריים הבא, כדי שלא תהיה קפיצה
     if (!R.shadowMap.needsUpdate) { const m = mirrors[fr++ % 3]; m.cam.position.copy(m.cpos).applyMatrix4(cab.matrixWorld); m.cam.rotation.set(-(st.tilt || 0), -ego.hd + m.yaw, 0, 'YXZ'); for (const o of mirrors) o.m.visible = o.fr.visible = false; R.setRenderTarget(m.rt); R.render(S, m.cam); for (const o of mirrors) o.m.visible = o.fr.visible = true; } R.setRenderTarget(null); R.render(S, cam);
     const rv = st.gear < 0; $('rcam').hidden = !rv; if (!rv) rcBox = null; else { rcamC.position.set(0, 1.05, 2.15).applyMatrix4(cab.matrixWorld); rcamC.rotation.set(-28 * DEG, -ego.hd + Math.PI, 0, 'YXZ'); R.setRenderTarget(rcamT); R.render(S, rcamC); R.setRenderTarget(null);
