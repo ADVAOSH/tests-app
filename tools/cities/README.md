@@ -13,6 +13,7 @@
 - `DEM=dem-<id>.json node tools/cities/build-world.mjs <id> <id>.json` בונה, `terrain.py` יוצר את קובץ הגובה, ואחר כך `node tools/cities/index.mjs`.
 - `houses: 1` מוסיף בתים כלליים איפה שהמפה כמעט ריקה מבניינים (רהט).
 - אחרי שינוי: `turn-check.cjs app <מסלולים>` ו-`check.cjs`.
+- אחרי כל שינוי בבניית עיר, בתמרורים או ברכבים חונים: `clear-check.cjs <מסלולים>`. הוא מחפש כל 5 מטרים משהו מוצק בתוך הנתיב. הנהג האוטומטי נוסע דרך קירות ולא מגלה בעיה כזאת.
 
 
 - הקריות: `build-world.mjs krayot kata2.json,ka1.json,kb1.json kata2.json,ka2.json,kb2.json kata2.json,ke1.json,poi.json hill.json`. `kata2.json` הוא חיתוך של קריית אתא (`32.803:35.085:3600`) בלי מה שכבר נמצא בקבצים הישנים. באר שבע: קובץ אחד, `31.236:34.795:3800`.
