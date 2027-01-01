@@ -200,7 +200,7 @@ export function createDrive(WD, route, hooks = {}) {
     st.press = (st.press || 0) + ((st.iv ? 0 : sT * turned(st.prs ? st.prs.t : 1) || (m && m.arm && !m.j && st.v > 1 && m.s0 - st.s < 40 ? dirOf(m) * .3 : 0)) - (st.press || 0)) * Math.min(1, dt * (sT ? 12 : 5)); // ההגה המצויר מגיב מיד לכל לחיצה
     if (st.ending && (st.v < .05 || st.t - st.ending > 2.5)) { finish(true); return }
     guard(brk); const iv = st.iv; st.pg = gas ? Math.min(1, Math.max(.45, (st.pg || 0) + dt * 1.6)) : 0; st.pb = brk ? Math.min(1, Math.max(.45, (st.pb || 0) + dt * 1.8)) : 0; let bf = brk * st.pb * BR;
-    if (iv) { iv.t += dt; gas = 0; sT = 0; if (iv.m === 'b') bf = HB; if (iv.m === 'w' ? iv.t > .8 && !st.ref || iv.t > 4.5 : st.v < .05 && iv.t > 1.8) ivOff(); st.lock = 1 } else if (st.lock) { if (!c0.gas && !c0.sT) st.lock = 0; else gas = sT = 0 }
+    if (iv) { iv.t += dt; gas = 0; sT = 0; if (iv.m === 'b') bf = HB; if (iv.m === 'w' ? iv.t > .8 && !st.ref || iv.t > 4.5 : st.v < .05 && iv.t > 1.8) ivOff(); st.lock = { gas: 1, st: 1, t: 0 } } else if (st.lock) { const k = st.lock; if (!c0.gas) k.gas = 0; if (!c0.sT) k.st = 0; if (k.gas) { gas = 0; const t0 = k.t; k.t += dt; if (t0 < 1.2 && k.t >= 1.2) flash('עוזבים את הגז ולוחצים שוב') } if (k.st) sT = 0; if (!k.gas && !k.st) st.lock = null }
     // נתיב: מספר הנתיבים משתנה לאורך הדרך, והרכב נשאר בנתיב קיים
     if (st.gear > 0) steerPress(sT, dt, n); if (!st.opp && st.li > n - 1) toLane(n - 1, true); else if (st.opp && (st.li !== n || g.one)) toLane(g.one ? n - 1 : n, true);
     const B = bend(), tight = B.at < 4 || st.inRing, v2 = Math.max(1, st.v * st.v); let cap = tight ? .62 : Math.min(.62 / (1 + Math.abs(st.v) / 6), Math.atan(AY * 2.6 / v2)), sIn = 0;
