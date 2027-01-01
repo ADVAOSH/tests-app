@@ -44,7 +44,7 @@
     <p class="why" id="lWhy"></p>
     <ul class="lsigns" id="lSigns" aria-label="תמרורים שיופיעו בדרך"></ul>
     <ol class="rules" id="lRules"></ol>
-    <label class="toggle"><span><b>עזר נהיגה</b> · שומר נתיב. פונים בלחיצה על ההגה, ועוברים נתיב בלחיצה ארוכה</span><input type="checkbox" id="lAssist"><i></i></label>
+    <label class="toggle"><span><b>עזרה בהגה</b> · הרכב נשאר לבד בנתיב ולא עובר את המהירות, ופונים בלחיצה. מתאים להתחלה, פחות דומה לטסט</span><input type="checkbox" id="lAssist"><i></i></label>
     <div class="flex1"></div>
     <div class="stick"><button class="pill green wide" id="btnDrive">יוצאים<svg viewBox="0 0 24 24"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg></button></div>
   </div>
@@ -58,7 +58,7 @@
     <span class="kick yel" id="tKick" hidden>טסט מלא</span>
     <h1 class="statement"><span id="tMin">7</span> דקות.<br>מסלול אקראי.<br><b>אפס רמזים.</b></h1>
     <p><b id="tSub"></b>. הבוחן אומר רק לאן לפנות, והדוח מחכה בסוף. טעות שמסכנת מישהו עוצרת את הטסט במקום.</p>
-    <label class="toggle dk"><span><b>עזר נהיגה</b></span><input type="checkbox" id="tAssist"><i></i></label>
+    <label class="toggle dk"><span><b>עזרה בהגה</b></span><input type="checkbox" id="tAssist"><i></i></label>
     <button class="lnk" id="tLast" hidden></button>
     <div id="tShut" hidden><p id="tShutTxt"></p><button class="pill yel" id="btnShut">לפס הכנה</button></div>
   </div>
@@ -69,6 +69,7 @@
 <!-- נהיגה -->
 <section role="main" class="screen" id="drive">
   <div id="simRoot"></div>
+  <div id="fadeB"></div>
   <div id="hud">
     <div id="topc">
       <div id="ex"><svg id="pWheel" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 12v9"/></svg>
@@ -85,6 +86,7 @@
     <button class="c hb" id="rc" aria-label="מרכוז המבט"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
     <button class="c ped" id="brake" aria-label="בלם">בלם<svg class="shoe" viewBox="0 0 48 80" aria-hidden="true"><path d="M24 3c11 0 16 9 15 22-1 9-3 14-3 21H12c0-7-2-12-3-21C8 12 13 3 24 3z" fill="#1A2030"/><path d="M12 50h24v13c0 9-5 14-12 14s-12-5-12-14z" fill="#0d0e10"/><path d="M17 22h14M17 29h14M18 36h12" stroke="#EFE6CF" stroke-width="2.6" stroke-linecap="round"/></svg></button>
     <button class="c ped" id="gas" aria-label="גז">גז</button>
+    <div class="c wh" id="wh" role="img" aria-label="הגה. מסובבים באצבע, או בחצים במקלדת"></div>
     <button class="c st" id="stL" aria-label="הגה שמאלה"><svg viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8z"/></svg><small>הגה</small></button>
     <button class="c st" id="stR" aria-label="הגה ימינה"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8z"/></svg><small>הגה</small></button>
     <button class="c sig" id="sigL" aria-pressed="false" aria-label="איתות שמאלה"><svg viewBox="0 0 24 24"><path d="M3 12l8-7v4h10v6H11v4z"/></svg><small>איתות</small></button>
@@ -222,7 +224,7 @@
   <div class="page scr" tabindex="0">
     <h1 class="big">הגדרות</h1>
     <div class="grp">
-    <label class="toggle"><span><b>עזר נהיגה</b> · שומר נתיב. פונים בלחיצה על ההגה, ועוברים נתיב בלחיצה ארוכה</span><input type="checkbox" id="setAssist"><i></i></label>
+    <label class="toggle"><span><b>עזרה בהגה</b> · הרכב נשאר לבד בנתיב ולא עובר את המהירות, ופונים בלחיצה. מתאים להתחלה, פחות דומה לטסט</span><input type="checkbox" id="setAssist"><i></i></label>
     <label class="toggle"><span><b>קול הבוחן</b> · מקריא את ההוראות</span><input type="checkbox" id="setVoice"><i></i></label>
     <label class="toggle"><span><b>מבט בהזזת הטלפון</b> · למראות ולשטח המת</span><input type="checkbox" id="setGyro"><i></i></label>
     <label class="toggle"><span><b>טקסט גדול</b> · מגדיל את הכתב במסכים ובהוראות הבוחן</span><input type="checkbox" id="setBig"><i></i></label>
@@ -314,12 +316,13 @@
   <h2 id="howH">איך נוהגים</h2>
   <ol class="scr" tabindex="0" aria-label="הוראות הנהיגה">
     <li><b>חגורה</b>: לוחצים על הכפתור הצהוב "חגור חגורת בטיחות".</li>
-    <li><b>נוסעים</b>: גז ובלם בצד שמאל. עם עזר נהיגה, גז לחוץ שומר על המהירות המותרת. ההילוך צהוב, באמצע למטה: D קדימה, R רוורס.</li>
+    <li><b>נוסעים</b>: גז ובלם בצד שמאל.. ההילוך צהוב, באמצע למטה: D קדימה, R רוורס.</li>
     <li><b>מקשיבים לבוחן</b>: ההוראה מופיעה בכחול למעלה. בשיעורים המורה גם מסביר מה לעשות, ובטסט הבוחן אומר רק לאן לפנות.</li>
     <li><b>איתות</b>: שני החצים מימין. לוחצים לפני פנייה ולפני מעבר נתיב.</li>
     <li><b>מראות</b>: מסובבים את הטלפון לצד המראה, כמו ראש. סיבוב קטן מספיק: כשמסגרת המראה נדלקת בצהוב, המבט נספר. אם חיישני התנועה לא עובדים או כבויים בהגדרות, מופיעים כפתורי מראות מתחת להילוך. כל לחיצה מסתכלת וחוזרת.</li>
-    <li><b>הגה</b>: שני העיגולים הגדולים מימין. הרכב שומר נתיב לבד, אבל לא פונה לבד: אחרי שאומרים לך לפנות, לוחצים פעם אחת לצד הפנייה, והרכב יפנה כשיגיע לצומת. בדרך, הרכב נוטה הצידה כל עוד לוחצים, ומתיישר לבד כשעוזבים. כדי לעבור נתיב מאותתים, מביטים במראה ומחזיקים את ההגה. בחניה מסובבים לבד.</li>
-    <li><b>דוושה ויד נוספות</b>: בטעות מסוכנת המורה בולם או תופס את ההגה ומסביר למה. בטסט זה הבוחן, וזה אומר שנכשלת. אחרי זה עוזבים את הגז ולוחצים שוב.</li>
+    <li><b>הגה</b>: מסובבים את הגלגל שמימין באצבע, כמו הגה אמיתי. עוזבים, והוא חוזר למרכז והרכב מתיישר. בעיקול, בכיכר ובפנייה מחזיקים אותו מסובב עד שמתיישרים. מי שלא מסובב ממשיך ישר. בשיעור, משולש ליד ההגה מראה לאן לסובב, וכשהוא ירוק ההגה במקום.</li>
+    <li><b>מהירות</b>: הרכב לא שומר לבד על המהירות המותרת. לפני פנייה מאטים לבערך 20 קמ"ש.</li>
+    <li><b>דוושה ויד נוספות</b>: בטעות מסוכנת המורה בולם או תופס את ההגה ומסביר למה. בטסט זה הבוחן, וזה אומר שנכשלת. אחרי בלימה עוזבים את הגז ולוחצים שוב.</li>
     <li><b>הפסקה</b>: כפתור ההפסקה למעלה משמאל עוצר את הנסיעה. משם ממשיכים או יוצאים.</li>
     <li class="kb"><b>במחשב</b>: חצים לנהיגה, Q ו-E לאיתות, Z C X למראות, R לרוורס, B לחגורה.</li>
   </ol>

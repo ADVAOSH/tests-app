@@ -1,6 +1,7 @@
 // תא הנהג, כמו בסימולטור הראשי (app/js/sim.js): לוח המחוונים, ההגה, המראות, היד של הבוחן, המבט והכפתורים.
 import * as T from 'three';
-import { gaze } from '../../js/feel.js';
+import { gaze, TURN } from '../../js/feel.js';
+import { createWheel } from '../../js/wheel.js';
 import { createCabin } from '../../js/cabin.js';
 import { mirrorType } from '../../js/gfx.js';
 const DEG = Math.PI / 180, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), $ = id => document.getElementById(id);
@@ -25,6 +26,7 @@ export function createCockpit({ S, R, st, ego, on, act }) {
   const buzz = n => { try { navigator.vibrate && navigator.vibrate(n) } catch (_) { } };
   const hold = (el, k) => { const off = () => { inp[k] = 0; el.classList.remove('on') }; for (const t of ['pointerup', 'pointercancel']) on(el, t, off); on(el, 'pointerleave', e => { if (e.pointerType === 'mouse') off() }); on(el, 'contextmenu', e => e.preventDefault()); on(el, 'pointerdown', e => { try { el.setPointerCapture(e.pointerId) } catch (_) { } e.preventDefault(); inp[k] = 1; tap[k] = .1; el.classList.add('on'); buzz(8) }) };
   for (const k of ['gas', 'brake', 'stL', 'stR']) hold($(k), k);
+  const WH = createWheel($('wh'), on); $('wh').hidden = !st.real; $('stL').hidden = $('stR').hidden = st.real;
   function gear() { if (Math.abs(st.v) > .4) { act.flash('עצור לגמרי לפני החלפת הילוך'); return } st.gear *= -1; $('gD').classList.toggle('on', st.gear > 0); $('gR').classList.toggle('on', st.gear < 0); $('gear').setAttribute('aria-label', 'הילוך: ' + (st.gear > 0 ? 'קדימה' : 'רוורס') + '. לחיצה מחליפה'); buzz(12) }
   function signal(d) { inp.sig = inp.sig === d ? 0 : d; st.sigS = st.s; $('sigL').setAttribute('aria-pressed', inp.sig < 0); $('sigR').setAttribute('aria-pressed', inp.sig > 0); buzz(12) }
   const beltOn = () => { st.belt = true; $('belt').hidden = true; buzz(12) }, YP = { mirL: [43, 0], mirC: [-27, 20], mirR: [-63, 0] }; let glance = null, clock = 0;
@@ -46,7 +48,7 @@ export function createCockpit({ S, R, st, ego, on, act }) {
   const gyroCheck = () => { const a = performance.now() - gyMove < 4000; if (a === gyAlive) return; gyAlive = a; $('mirs').hidden = a; if (!a) { gy0 = null; inp.gyroYaw = inp.gyroPitch = 0 } };
 
   // הפקודות של הנהג ברגע הזה: דוושות והגה
-  function read(dt) { const kg = keys.ArrowUp || keys.KeyW, kb = keys.ArrowDown || keys.KeyS, kl = keys.ArrowLeft || keys.KeyA, kr = keys.ArrowRight || keys.KeyD, r = { gas: Math.max(inp.gas, kg ? 1 : 0), brk: Math.max(inp.brake, kb ? 1 : 0), sT: (inp.stR || tap.stR > 0 || kr ? 1 : 0) - (inp.stL || tap.stL > 0 || kl ? 1 : 0) }; tap.stL -= dt; tap.stR -= dt; return r }
+  function read(dt, real) { const kg = keys.ArrowUp || keys.KeyW, kb = keys.ArrowDown || keys.KeyS, kl = keys.ArrowLeft || keys.KeyA, kr = keys.ArrowRight || keys.KeyD, r = { gas: Math.max(inp.gas, kg ? 1 : 0), brk: Math.max(inp.brake, kb ? 1 : 0), sT: (inp.stR || tap.stR > 0 || kr ? 1 : 0) - (inp.stL || tap.stL > 0 || kl ? 1 : 0) }; tap.stL -= dt; tap.stR -= dt; r.a = real ? WH.read(dt, r.sT) : 0; return r }
   function lookStep(dt) { clock += dt; gyroCheck(); if (glance && clock > glance.until) glance = null; const ky = keys.KeyZ ? 43 : keys.KeyC ? -63 : keys.KeyX ? -27 : glance ? glance.y : 0, kp = keys.KeyX ? 20 : glance ? glance.p : 0;
     if (lId == null) { inp.dragYaw *= Math.pow(.15, dt); inp.dragPitch *= Math.pow(.15, dt); if (Math.abs(inp.dragYaw) < .5) inp.dragYaw = 0; if (Math.abs(inp.dragPitch) < .5) inp.dragPitch = 0 }
     const ty = ky || clamp(inp.gyroYaw - inp.dragYaw, -100, 100), tp = ky ? kp : clamp(inp.gyroPitch - inp.dragPitch, -25, 25); inp.lookYaw += (ty - inp.lookYaw) * Math.min(1, dt * 10); inp.lookPitch += (tp - inp.lookPitch) * Math.min(1, dt * 10);
@@ -57,7 +59,7 @@ export function createCockpit({ S, R, st, ego, on, act }) {
   function susStep(dt, acc) { const t = clamp(acc * .0032, -.03, .012); sus.vp += ((t - sus.p) * 120 - sus.vp * 14) * dt; sus.p += sus.vp * dt }
 
   let fr = 0, rcBox = null;
-  function render(dt) { cab.position.set(ego.x, ego.y, ego.z); cab.rotation.set(sus.p + (st.tilt || 0), -ego.hd, 0, 'YXZ'); cab.updateMatrixWorld(true); wheel.rotation.z = -clamp(st.steer * (4 + Math.abs(st.v) * .5) + .75 * (st.press || 0), -2.5, 2.5) - (st.wv || 0); drawHand(st.hk, st.hd); CAB.gauges(Math.abs(st.v) * 3.6);
+  function render(dt) { cab.position.set(ego.x, ego.y, ego.z); cab.rotation.set(sus.p + (st.tilt || 0), -ego.hd, 0, 'YXZ'); cab.updateMatrixWorld(true); if (st.real) { const a = st.a || 0; wheel.rotation.z = -a * TURN; WH.draw(a, act.need ? act.need() : null) } else wheel.rotation.z = -clamp(st.steer * (4 + Math.abs(st.v) * .5) + .75 * (st.press || 0), -2.5, 2.5) - (st.wv || 0); drawHand(st.hk, st.hd); CAB.gauges(Math.abs(st.v) * 3.6);
     cam.position.copy(HEAD).applyMatrix4(cab.matrixWorld); if (act.eye) { const n = act.eye(cam.position) ? .01 : .2; if (n !== cam.near) { cam.near = n; cam.updateProjectionMatrix() } } cam.rotation.set((-2 + inp.lookPitch) * DEG + (sus.p + (st.tilt || 0)) * Math.cos(inp.lookYaw * DEG), -ego.hd + inp.lookYaw * DEG, 0, 'YXZ');
     // בפריים שבו הצללים מצוירים מחדש המראות מחכות לפריים הבא, כדי שלא תהיה קפיצה
     if (!R.shadowMap.needsUpdate) { const m = mirrors[fr++ % 3]; m.cam.position.copy(m.cpos).applyMatrix4(cab.matrixWorld); m.cam.rotation.set(-(st.tilt || 0), -ego.hd + m.yaw, 0, 'YXZ'); for (const o of mirrors) o.m.visible = o.fr.visible = false; R.setRenderTarget(m.rt); R.render(S, m.cam); for (const o of mirrors) o.m.visible = o.fr.visible = true; } R.setRenderTarget(null); R.render(S, cam);
@@ -65,7 +67,7 @@ export function createCockpit({ S, R, st, ego, on, act }) {
       const [b, c] = rcBox ||= [$('rcam').getBoundingClientRect(), R.domElement.getBoundingClientRect()]; oc.right = c.width; oc.top = c.height; oc.updateProjectionMatrix(); rq.scale.set(b.width, b.height, 1); rq.position.set(b.left - c.left + b.width / 2, c.height - (b.top - c.top + b.height / 2), 0); R.autoClear = false; R.clearDepth(); R.render(hud, oc); R.autoClear = true }
     const bl = st.t % .8 < .4; $('sigL').classList.toggle('on', inp.sig === -1 && bl); $('sigR').classList.toggle('on', inp.sig === 1 && bl); $('sigL').classList.toggle('act', inp.sig === -1); $('sigR').classList.toggle('act', inp.sig === 1) }
   function size(w, h) { cam.aspect = w / h; cam.updateProjectionMatrix(); rcBox = null }
-  const release = () => { inp.gas = inp.brake = inp.stL = inp.stR = 0; for (const k in keys) keys[k] = 0; for (const id of ['gas', 'brake', 'stL', 'stR']) $(id).classList.remove('on') };
+  const release = () => { WH.center(); inp.gas = inp.brake = inp.stL = inp.stR = 0; for (const k in keys) keys[k] = 0; for (const id of ['gas', 'brake', 'stL', 'stR']) $(id).classList.remove('on') };
   $('gD').classList.add('on'); $('gR').classList.remove('on'); for (const id of ['brake', 'stL', 'stR']) $(id).classList.remove('iv'); $('sigL').setAttribute('aria-pressed', false); $('sigR').setAttribute('aria-pressed', false); release();
-  return { cab, wheel, cam, mirrors, inp, tap, read, lookStep, susStep, render, size, release, signal, look, gear, beltOn, last: n => mirrors.find(m => m.name === n).last, dispose() { for (const m of mirrors) m.rt.dispose(); rcamT.dispose() } };
+  return { cab, wheel, cam, mirrors, inp, tap, read, lookStep, susStep, render, size, release, center: WH.center, WH, signal, look, gear, beltOn, last: n => mirrors.find(m => m.name === n).last, dispose() { for (const m of mirrors) m.rt.dispose(); rcamT.dispose() } };
 }
