@@ -27,7 +27,8 @@ const shape = a => Math.sign(a) * Math.abs(a) ** 1.25, unshape = d => Math.sign(
 export const bendy = (k, turnAngle) => sm(.004, .011, Math.abs(k)) * sm(.05, .14, Math.abs(turnAngle)); // 0 = כביש ישר, 1 = עיקול שצריך לסובב בו
 export const drift = v => lim(2 / Math.max(2, v), .05, .42); // הזווית הגדולה ביותר ביחס לכביש בכביש ישר
 // a = ההגה (1- שמאלה עד 1 ימינה), need = זווית הגלגלים שהכביש דורש, k = עקמומיות הכביש, psi = זווית הרכב ביחס לכביש, c = bendy, quick = מיד אחרי פנייה, שם הרכב מתיישר מהר יותר, calm = ממש לפני פנייה, שבה כבר מתחילים לסובב
-export function steerReal({ a, v, need, k, psi, c, calm, quick }) { const cap = steerMax(v), want = shape(a) * drift(v) * (calm ? .3 : 1), straight = Math.atan(2.6 * (k + 1.3 * (want - psi) / Math.max(quick ? 2.2 : 3.5, v * (quick ? .5 : .9)))), u = shape(a) * cap;
+// soft = בערים: מי שסובב יותר מדי באותו כיוון לא עולה על המדרכה, וההגה העזוב מחזיר לאט למרכז הנתיב (mid)
+export function steerReal({ a, v, need, k, psi, c, calm, quick, soft, mid = 0, early = 1 }) { const cap = steerMax(v), want = shape(a) * drift(v) * (calm ? .3 : 1) * early + (Math.abs(a) < .06 ? mid : 0), straight = Math.atan(2.6 * (k + 1.3 * (want - psi) / Math.max(quick ? 2.2 : 3.5, v * (quick ? .5 : .9)))), u0 = shape(a) * cap, hi = Math.abs(need) * 1.15 + .02, u = soft && u0 * need > 0 && Math.abs(need) > .05 && Math.abs(u0) > hi ? Math.sign(u0) * (hi + (Math.abs(u0) - hi) * .12) : u0;
   let w = 0; if (Math.abs(need) > .004 && u * need > 0) { const r = u / lim(need, -cap * 1.1, cap * 1.1); w = .86 * sm(.3, .62, r) * (1 - .8 * sm(1.9, 3.4, r)) }
   return lim(straight * (1 - c) + (u + (need - u) * w) * c, -.62, .62) }
 // איפה ההגה צריך להיות עכשיו. המורה מסמן את זה על ההגה, והנהג האוטומטי של הבדיקות מסובב לשם
