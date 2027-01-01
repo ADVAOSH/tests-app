@@ -1,6 +1,6 @@
 // הצורות של הסימולטור הראשי: קופסאות שמקבלות חומר אמיתי לפי התפקיד שלהן, בניינים עם מרפסות, עצים, רכבים ואנשים.
 import * as T from 'three';
-import { surf, pbr, tx, tier, softShadow, bake, Mat } from './gfx.js';
+import { surf, pbr, tx, tier, onTier, softShadow, bake, Mat } from './gfx.js';
 import { Swarm } from './swarm.js';
 import { person, has, ADULTS, KIDS } from './people.js';
 import * as K from '../cities/js/look.js';
@@ -85,3 +85,5 @@ export function cyclist() { const p = person('woman'); if (!p) return null; cons
 export function scooter() { const p = person('teen'); if (!p) return null; const G = new T.Group(), bl = met(0x1b1d20, .5, .4); for (const z of [-.5, .45]) { const w = new T.Mesh(new T.TorusGeometry(.09, .03, 8, 18), met(0x111214, .9, 0)); w.rotation.y = Math.PI / 2; w.position.set(0, .12, z); G.add(w) } const d = new T.Mesh(new T.BoxGeometry(.19, .05, .85), bl); d.position.set(0, .16, 0); G.add(d, tube([[0, .14, -.5], [0, 1.1, -.4]], .022, bl), tube([[-.24, 1.1, -.38], [.24, 1.1, -.38]], .016, bl)); p.position.set(0, .18, .08); p.userData.pose({ lean: .1, thigh: [.18, -.1], calf: [.2, .12], arm: .55, elbow: .6 });
   // שרשרת זהב וכובע שחור, כמו שדנאל ביקש
   const cap = new T.Mesh(new T.SphereGeometry(.118, 16, 8, 0, 6.3, 0, 1.5), met(0x0c0c0d, .85, 0)), br = new T.Mesh(new T.CylinderGeometry(.085, .085, .012, 16, 1, false, Math.PI / 2, Math.PI), cap.material), ch = new T.Mesh(new T.TorusGeometry(.085, .009, 6, 22), met(0xffc231, .2, 1)); cap.position.set(0, .13, -.005); cap.scale.set(.95, 1, 1.1); br.position.set(0, .135, -.1); p.userData.B.head.add(cap, br); ch.rotation.x = 1.15; ch.position.set(0, .02, -.03); p.userData.B.neck_01.add(ch); G.add(p, softShadow(.7, 1.4)); return bake(G) }
+
+onTier(() => { roofM = railM = tyreM = rimM = null; BM = {}; for (const k in cms) delete cms[k] });

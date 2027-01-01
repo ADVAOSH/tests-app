@@ -6,7 +6,7 @@ import { DRAW } from './signs.js';
 import { AY, shiftLen, refAt as curveAt, lean, reach, OPP_HOLD, glide, settle, turned, gaze, TURN, steerReal, steerMax, wheelFor } from './feel.js';
 import { createWheel } from './wheel.js';
 import { createPark, measure, PCAP, STALL } from './park.js';
-import { loadGfx, bake, Mat, setupSky, setupShadows, createReflection, mirrorType, surf, tier, setTier } from './gfx.js';
+import { loadGfx, bake, Mat, setupSky, setupShadows, createReflection, mirrorType, surf, tier, setTier, probe } from './gfx.js';
 import * as GW from './gfx-world.js';
 import { createCabin } from './cabin.js';
 
@@ -851,13 +851,14 @@ if (!HINT) { instr(PT === 'par' ? SAYT.parkPar : SAYT.parkPerp); return }
   let prev = performance.now(), redraw = true, rcBox = null; // בהפסקה לא מציירים שוב ושוב את אותה תמונה: חוסך סוללה וחום
   // איכות מסתגלת: אם הפריימים איטיים מורידים רזולוציה ואת קצב המראות, עד שהנסיעה חלקה
   const q = { pr: Math.min(devicePixelRatio || 1, TR ? 1.5 : 1.1), mir: 1, ft: 16, n: 0, refl: true };
-  function tune(ms) { q.ft += (Math.min(ms, 100) - q.ft) * .06; if (++q.n < 75) return; q.n = 0; if (q.ft < 21) return; if (q.mir < 2) q.mir = 2; else if (refl && q.refl) { q.refl = false; refl.off() } else if (q.pr > .8) { q.pr = Math.max(.8, q.pr - .2); R.setPixelRatio(q.pr); fit() } else if (q.mir < 4) q.mir = 4; else if (!q.end) { q.end = true; setTier(TR - 1) } q.ft = 16 }
+  function tune(ms) { q.ft += (Math.min(ms, 100) - q.ft) * .06; if (++q.n < 75) return; q.n = 0; if (q.ft < 21) return; if (q.ft > 45 && !q.end) { if (refl && q.refl) { q.refl = false; refl.off() } q.mir = 4; q.pr = .8; R.setPixelRatio(q.pr); fit(); q.end = true; setTier(TR - 1) } /* לאט מאוד: כל ההורדות בבת אחת */ else if (q.mir < 2) q.mir = 2; else if (refl && q.refl) { q.refl = false; refl.off() } else if (q.pr > .8) { q.pr = Math.max(.8, q.pr - .2); R.setPixelRatio(q.pr); fit() } else if (q.mir < 4) q.mir = 4; else if (!q.end) { q.end = true; setTier(TR - 1) } q.ft = 16 }
   function loop(now) { if (disposed) return; const raw = now - prev, dt = Math.min(.05, raw / 1000); prev = now; if (st.run && !st.done) { st.t += dt; step(dt); if (!cfg.bot) tune(raw) } else if (!cfg.bot && !redraw) { raf = requestAnimationFrame(loop); return } redraw = false; render(); raf = requestAnimationFrame(loop) }
   function fit() { const el = $('simRoot'), w = el.clientWidth, h = el.clientHeight; if (!w || !h) return; R.setSize(w, h, false); R.domElement.style.width = w + 'px'; R.domElement.style.height = h + 'px'; cam.aspect = w / h; cam.updateProjectionMatrix(); redraw = true; rcBox = null }
   ['resize', 'orientationchange'].forEach(t => on(window, t, () => { if (t === 'orientationchange') gy0 = null; fit(); setTimeout(fit, 300); setTimeout(fit, 900) })); if (window.visualViewport) on(visualViewport, 'resize', fit);
   $('gD').classList.add('on'); $('gR').classList.remove('on'); $('instr').textContent = 'מוכן?'; $('exWho').textContent = COACH ? 'המורה אומר' : 'הבוחן אומר'; parkHudOff(); $('err').classList.remove('on'); for (const id of ['brake', 'stL', 'stR']) $(id).classList.remove('iv'); fit(); R.compile(S, cam); render();
   raf = requestAnimationFrame(loop);
   const api = {
+    heavy: () => !cfg.bot && probe(R, render),
     start() { gyroCheck(); st.run = true; st.started = true; if (cfg.rain && cfg.voice) setTimeout(() => { if (!disposed) V.rain(1) }, 300); $('belt').hidden = st.belt; prev = performance.now(); fit(); V.unlock(); if (cfg.voice && cfg.intro) { V.speak(cfg.intro, 'c'); st.introT = Math.min(14, 1 + cfg.intro.length * .075) } },
     pause(b) { if (st.done || !st.started) return; st.run = !b; if (b) { inp.gas = inp.brake = inp.stL = inp.stR = 0; for (const k in keys) keys[k] = 0; for (const id of ['gas', 'brake', 'stL', 'stR']) $(id).classList.remove('on'); V.stop(); V.siren(0); V.rain(0) } else { prev = performance.now(); if (cfg.rain && cfg.voice) V.rain(1) } },
     setAssist(v) { assist = v; hudWheel() },

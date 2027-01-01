@@ -25,7 +25,8 @@ function map(c, r, errs = [], upto) { const g = c.getContext('2d'), w = c.width,
 // באייפון צריך אישור לחיישן התנועה, ואפשר לבקש אותו רק מתוך לחיצה
 const askMotion = () => { try { const O = window.DeviceOrientationEvent; if (O && O.requestPermission) O.requestPermission().catch(() => { }) } catch (e) { } };
 // יוצאים לנסיעה. fix = תרגול חוזר של קטע אחד: {from, to, again}
-function launch(route, o) { full(); V.unlock(); askMotion(); show('drive'); $('pauseBox').hidden = true; $('load').hidden = false; requestAnimationFrame(() => setTimeout(async () => { await Promise.race([loadGfx(['day']), new Promise(r => setTimeout(r, 15000))]); if (D) D.dispose(); RUN = route; D = createDrive(WD, route, { easy: easy(), bot: DEV && Q.has('bot'), manual: DEV && Q.has('manual'), ...o }); if (DEV) window.__d = D; if (o.again && o.again !== 'bt') { D.st.belt = true; $('belt').hidden = true } $('load').hidden = true; D.start() }, 30)) }
+function launch(route, o) { full(); V.unlock(); askMotion(); show('drive'); $('pauseBox').hidden = true; $('load').hidden = false; requestAnimationFrame(() => setTimeout(async () => { await Promise.race([loadGfx(['day']), new Promise(r => setTimeout(r, 15000))]); if (D) D.dispose(); RUN = route; const make = () => createDrive(WD, route, { easy: easy(), bot: DEV && Q.has('bot'), manual: DEV && Q.has('manual'), ...o }); D = make(); if (D.heavy) { D.dispose(); await loadGfx(['day']); D = make() } // טלפון חלש: העולם נבנה שוב בגרפיקה קלה, לפני שיוצאים
+   if (DEV) window.__d = D; if (o.again && o.again !== 'bt') { D.st.belt = true; $('belt').hidden = true } $('load').hidden = true; D.start() }, 30)) }
 function begin() { if (R.random ? !Pay.unlocked() : !open(R)) { location.href = '../index.html?go=pass'; return } FX = null; launch(R.random ? draw(WD) : R, { onEnd, mode: MODE, from: +Q.get('s') || 0 }) }
 
 // ---------- סוף הנסיעה: אותו ניקוד כמו בסימולטור הראשי (js/score.js), ותיקון של כל טעות באותו קטע

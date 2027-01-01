@@ -10,6 +10,11 @@ const KEY = 'testi-gfx', cl = v => Math.max(0, Math.min(2, v | 0));
 export const tier = () => { try { const v = localStorage.getItem(KEY); if (v !== null) return cl(+v); const m = navigator.deviceMemory || 8; return m <= 2 ? 0 : m <= 4 ? 1 : 2 } catch (e) { return 2 } };
 // אם הנסיעה לא הייתה חלקה גם אחרי כל ההורדות, הנסיעה הבאה מתחילה בדרגה אחת פחות
 export const setTier = v => { try { localStorage.setItem(KEY, cl(v)) } catch (e) { } };
+// חומרים שנשמרים בין נסיעות נבנים מחדש כשהדרגה השתנתה, כדי שהירידה תורגש כבר בעולם הבא ולא רק אחרי סגירה
+const fresh = []; let built = null; export const onTier = f => { fresh.push(f) };
+// מדידה מאחורי מסך הטעינה, פעם אחת במכשיר: כמה זמן לוקחת תמונה. מחזירה true אם ירדנו דרגה וצריך לבנות את העולם מחדש
+export const measured = () => { try { return localStorage.getItem(KEY) !== null } catch (e) { return true } };
+export function probe(R, draw) { if (measured()) return false; const gl = R.getContext(), px = new Uint8Array(4), one = () => { const a = performance.now(); draw(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return performance.now() - a }; for (let i = 0; i < 4; i++) one(); const ms = [one(), one(), one(), one(), one()].sort((a, b) => a - b)[2], t = tier(), n = ms > 50 ? 0 : ms > 28 ? Math.max(0, t - 1) : t; setTier(n); return n < t }
 
 const img = (n, o = {}) => TX[n] ||= new T.TextureLoader().loadAsync(base + n + '.webp').then(t => { t.wrapS = t.wrapT = o.clamp ? T.ClampToEdgeWrapping : T.RepeatWrapping; if (!o.data) t.colorSpace = T.SRGBColorSpace; t.anisotropy = o.an || (o.data ? 2 : tier() > 1 ? 6 : 3); return TX[n] = t }).catch(() => { TX[n] = null; return null });
 export const tx = n => TX[n] && TX[n].isTexture ? TX[n] : null;
@@ -18,7 +23,7 @@ const AZ = { day: 214.1, grey: 168, low: 220.4 };
 async function sky(kind) { if (SKY[kind]) return; const [b, t] = await Promise.all([fetch(base + `env-${kind}.bin`).then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer() }), img('sky-' + kind, { an: 1 })]).catch(() => [null, null]); if (!b) return; const s = new Uint8Array(b), W = 256, H = 128, o = new Uint16Array(W * H * 4);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4, j = ((H - 1 - y) * W + x) * 4, f = Math.pow(2, s[i + 3] - 136); const lu = (s[i] * .3 + s[i + 1] * .55 + s[i + 2] * .15) * f; for (let k = 0; k < 3; k++) o[j + k] = T.DataUtils.toHalfFloat((s[i + k] * f) * .6 + lu * .4); o[j + 3] = 15360 }
   const e = new T.DataTexture(o, W, H, T.RGBAFormat, T.HalfFloatType); e.mapping = T.EquirectangularReflectionMapping; e.minFilter = e.magFilter = T.LinearFilter; e.wrapS = T.RepeatWrapping; e.needsUpdate = true; SKY[kind] = { env: e, map: t } }
-export function loadGfx(kinds = ['day'], names) { const n = tier() > 0; return Promise.all([...kinds.map(sky), loadPeople(names), img(n ? 'plants' : 'plants-s', { clamp: 1, an: 4 }), ...['asphalt', 'paving', 'grass', 'dirt', 'stucco', 'stone', 'roof', 'hedge'].map(k => img('tex/' + k)), ...(n ? ['asphalt-n', 'paving-n', 'stucco-n', 'stone-n', 'leather-n'].map(k => img('tex/' + k, { data: 1 })) : [])]) }
+export function loadGfx(kinds = ['day'], names) { const n = tier() > 0; if (built !== null && built !== tier()) for (const f of fresh) f(); built = tier(); return Promise.all([...kinds.map(sky), loadPeople(names), img(n ? 'plants' : 'plants-s', { clamp: 1, an: 4 }), ...['asphalt', 'paving', 'grass', 'dirt', 'stucco', 'stone', 'roof', 'hedge'].map(k => img('tex/' + k)), ...(n ? ['asphalt-n', 'paving-n', 'stucco-n', 'stone-n', 'leather-n'].map(k => img('tex/' + k, { data: 1 })) : [])]) }
 
 // ---------- חומרים
 // מרקם שנמדד לפי המקום בעולם ולא לפי הצורה: אותו אספלט ממשיך בלי תפר בין קטעי כביש, גם על קופסאות שנמתחו
@@ -61,7 +66,7 @@ function wetShader(s) { Object.assign(s.uniforms, wetU); s.vertexShader = s.vert
   #include <opaque_fragment>`) }
 // בדרגה 0 אותם חומרים בלי ברק: בערך חצי מהחישוב לכל נקודה במסך
 export const Mat = o => { if (tier() > 0) return new T.MeshStandardMaterial(o); const { roughness, metalness, roughnessMap, metalnessMap, normalMap, envMapIntensity, ...r } = o; if (metalness > .5) r.color = new T.Color(r.color ?? 0xffffff).multiplyScalar(.7); return new T.MeshLambertMaterial(r) };
-const cache = {};
+const cache = {}; onTier(() => { for (const k in cache) delete cache[k] });
 // k = גודל האריח במטרים, mac = [תדירות, עוצמה] של שינוי הגוון
 export function surf(name, { map, n, k = 4, rough = .9, metal = 0, ns = 1, mac, wet, env = 1, color = 0xffffff, offset, ...o } = {}) {
   const id = name + (wet ? '-wet' : ''); if (cache[id]) return cache[id]; const N = tier() > 0 && n ? tx('tex/' + n) : null, M = Mat({ color, map: map ? tx('tex/' + map) : null, normalMap: N, roughness: rough, metalness: metal, envMapIntensity: env, ...o }); if (N) M.normalScale.set(ns, ns);
