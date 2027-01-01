@@ -5,6 +5,9 @@ import * as V from './voice.js';
 import { DRAW } from './signs.js';
 import { AY, shiftLen, refAt as curveAt, lean, reach, OPP_HOLD, glide, settle, turned, gaze } from './feel.js';
 import { createPark, measure, PCAP, STALL } from './park.js';
+import { loadGfx, bake, Mat, setupSky, setupShadows, createReflection, mirrorType, surf, tier, setTier } from './gfx.js';
+import * as GW from './gfx-world.js';
+import { createCabin } from './cabin.js';
 
 const DEG = Math.PI / 180, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)];
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1));[a[i], a[j]] = [a[j], a[i]] } return a };
@@ -49,6 +52,9 @@ const flat = o => typeof o === 'string' ? [o] : Object.values(o).flatMap(flat);
 // tools/tts.mjs קורא את הטבלה, כי בטסט הבוחן מסביר בקול רק את הטעויות האלה
 const IV = { rl: 'b', st: 'b', pd: 'b', pj: 'b', pb: 'b', ph: 'b', sc: 'b', cr: 'b', yd: 'b', ry: 'b', lo: 'b', bs: 'b', nr: 'b', wp: 'b', bt: 'b', cy: 'b', sp: 'b', wr: 'b', ne: 'b', oc: 'w', so: 'w', oj: 'w', ox: 'w', us: 'w', bl: 'w', cb: 'w' };
 
+const moodOf = c => c.rain ? 'rain' : c.sky || '', SKYF = { rain: 'grey', cloud: 'grey', low: 'low' };
+// טוען את התמונות והאנשים לפני שבונים את הרחוב. רשת איטית לא חוסמת את הנסיעה: אחרי 15 שניות מתחילים עם מה שיש
+export const prepare = cfg => Promise.race([loadGfx([SKYF[moodOf(cfg)] || 'day']), new Promise(r => setTimeout(r, 15000))]);
 export function createDrive(cfg, hooks = {}) {
   const ac = new AbortController(), on = (t, ev, fn, o = {}) => t.addEventListener(ev, fn, { ...o, signal: ac.signal });
   const $ = id => document.getElementById(id);
@@ -111,48 +117,32 @@ export function createDrive(cfg, hooks = {}) {
   const feats = segs.flatMap(g => g.feats);
 
   // ---------- רנדרר וסצנה
-  const R = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); R.setPixelRatio(Math.min(devicePixelRatio, 1.5)); R.domElement.id = 'simCanvas';
+  const R = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); R.setPixelRatio(Math.min(devicePixelRatio, tier() ? 1.5 : 1.1)); R.domElement.id = 'simCanvas';
   $('simRoot').prepend(R.domElement);
-  const S = new T.Scene(); S.background = new T.Color(0xbfe3f2); S.fog = new T.Fog(0xd5e6ea, 70, 230);
-  S.add(new T.HemisphereLight(0xffffff, 0x9a8a6c, 1.25)); const sun = new T.DirectionalLight(0xfff1d8, 1.9); sun.position.set(-30, 60, 10); S.add(sun);
+  const S = new T.Scene(), TR = tier(), FAR = TR ? 440 : 300;
+  // שעה ביום ומזג אוויר: שמיים מצולמים, ומהם גם האור וההשתקפויות. "low" = שמש נמוכה מולך, רואים פחות טוב
+  const low = cfg.sky === 'low' && !cfg.rain, lowH = segs[Math.floor(segs.length / 2)].hd, sky = setupSky(R, S, moodOf(cfg), { dir: low ? new T.Vector3(Math.sin(lowH) * 60, 21, -Math.cos(lowH) * 60).normalize() : undefined, radius: FAR * .96 }), sun = sky.sun;
+  S.fog.far = Math.min(S.fog.far, 430); if (!TR) { S.fog.far = Math.min(S.fog.far, 285); S.fog.near = Math.min(S.fog.near, 60) }
+  const shade = TR && !cfg.rain ? setupShadows(R, sun, sun.position.clone().normalize(), 72, TR > 1 ? 2048 : 1024) : null, flats = [];
   const BR = cfg.rain ? 4.7 : 6.5; let rain = null, wipers = []; // בגשם הבלימה ארוכה יותר ורואים פחות רחוק
-  if (cfg.rain) { S.background.set(0x98a4ae); S.fog = new T.Fog(0xa2adb6, 35, 150); S.children[0].intensity = .95; sun.intensity = .55; sun.color.set(0xdfe8f0);
+  if (cfg.rain) {
     const p = []; for (let i = 0; i < 420; i++) { const x = rnd(-14, 14), y = rnd(0, 10), z = rnd(-24, 6); if (Math.abs(x) < 1.3 && Math.abs(z) < 2.6) continue; for (const q of [0, 10]) p.push(x, y + q, z, x + .02, y + q + .55, z) }
     const G = new T.BufferGeometry(); G.setAttribute('position', new T.Float32BufferAttribute(p, 3)); rain = new T.LineSegments(G, new T.LineBasicMaterial({ color: 0xdde6ee, transparent: true, opacity: .5 })); rain.frustumCulled = false; S.add(rain) }
-  // שעה ביום: משנה רק אור וצבעים. "low" = שמש נמוכה מולך, רואים פחות טוב
-  const SKY = { cloud: [0xc9d3d9, 0xccd5da, 60, 210, 1.35, .8, 0xf2f5f8], morn: [0xcfe6ee, 0xe6e4dc, 55, 210, 1.15, 1.7, 0xffe6c0], low: [0xf0c08c, 0xefc391, 40, 170, .95, 1.5, 0xffb870] }[cfg.rain ? '' : cfg.sky];
-  let sunG = null; if (SKY) { S.background.set(SKY[0]); S.fog = new T.Fog(SKY[1], SKY[2], SKY[3]); S.children[0].intensity = SKY[4]; sun.intensity = SKY[5]; sun.color.set(SKY[6]) }
-  const mats = {}; const M = c => mats[c] || (mats[c] = new T.MeshLambertMaterial({ color: c }));
-  const box = (w, h, d, c, x, y, z, p = S, ry = 0) => { const m = new T.Mesh(new T.BoxGeometry(w, h, d), typeof c === 'number' ? M(c) : c); m.position.set(x, y, z); m.rotation.y = ry; p.add(m); return m };
+  let sunG = null;
+  const mats = {}; const M = c => mats[c] || (mats[c] = Mat({ color: c, roughness: .6 }));
+  const box = (w, h, d, c, x, y, z, p = S, ry = 0) => { if (p === S && typeof c === 'number') return marks.box(x, y, z, w, h, d, c, ry); const m = new T.Mesh(new T.BoxGeometry(w, h, d), typeof c === 'number' ? M(c) : c); m.position.set(x, y, z); m.rotation.y = ry; p.add(m); return m };
   const tex = (w, h, fn) => { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d')); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t };
-  if (cfg.sky === 'low' && !cfg.rain) { const h = segs[Math.floor(segs.length / 2)].hd; sun.position.set(Math.sin(h) * 60, 14, -Math.cos(h) * 60);
-    sunG = new T.Mesh(new T.PlaneGeometry(110, 110), new T.MeshBasicMaterial({ map: tex(128, 128, g => { const q = g.createRadialGradient(64, 64, 4, 64, 64, 64); q.addColorStop(0, 'rgba(255,250,225,1)'); q.addColorStop(.13, 'rgba(255,240,195,1)'); q.addColorStop(.2, 'rgba(255,214,150,.55)'); q.addColorStop(1, 'rgba(255,190,120,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128) }), transparent: true, fog: false, depthWrite: false })); sunG.userData.h = h; sunG.rotation.y = -h; S.add(sunG) }
-  const UB = new T.BoxGeometry(1, 1, 1), dm = new T.Object3D(), tc = new T.Color(), instMat = new T.MeshLambertMaterial({ color: 0xffffff });
-  // חזיתות: דירות עם מרפסות, אבן ירושלמית, ומבני תעשייה. BT = סוגי הבניינים: [גובה, חזית]
-  const facade = tex(128, 96, g => { g.fillStyle = '#efe6d0'; g.fillRect(0, 0, 128, 96); g.fillStyle = '#d8ccb0'; g.fillRect(0, 88, 128, 8);
-    for (let x = 0; x < 2; x++) { g.fillStyle = '#5d7386'; g.fillRect(12 + x * 64, 22, 40, 42); g.fillStyle = '#e9e0c9'; g.fillRect(31 + x * 64, 22, 2, 42); g.fillStyle = '#c9bd9f'; g.fillRect(8 + x * 64, 64, 48, 5); g.fillStyle = '#b9ad90'; for (let k = 0; k < 6; k++) g.fillRect(10 + x * 64 + k * 8, 69, 2, 14); g.fillRect(8 + x * 64, 69, 48, 2) } });
-  const stone = tex(128, 96, g => { g.fillStyle = '#f2e6c9'; g.fillRect(0, 0, 128, 96); g.strokeStyle = '#d5c49c'; g.lineWidth = 1.5; for (let y = 0; y < 8; y++) { g.strokeRect(-2, y * 12, 132, 12); for (let x = 0; x < 6; x++) { g.beginPath(); g.moveTo(x * 24 + (y % 2) * 12, y * 12); g.lineTo(x * 24 + (y % 2) * 12, y * 12 + 12); g.stroke() } }
-    for (let x = 0; x < 2; x++) { g.fillStyle = '#c8b487'; g.beginPath(); g.arc(32 + x * 64, 40, 18, Math.PI, 0); g.lineTo(50 + x * 64, 76); g.lineTo(14 + x * 64, 76); g.fill(); g.fillStyle = '#4e6474'; g.beginPath(); g.arc(32 + x * 64, 40, 13, Math.PI, 0); g.lineTo(45 + x * 64, 72); g.lineTo(19 + x * 64, 72); g.fill() } });
-  const hangar = tex(128, 96, g => { g.fillStyle = '#d9dcdf'; g.fillRect(0, 0, 128, 96); g.fillStyle = '#bcc1c6'; for (let x = 0; x < 16; x++) g.fillRect(x * 8, 0, 3, 96); g.fillStyle = '#5c6b7a'; g.fillRect(0, 14, 128, 14) });
-  const cottage = tex(128, 96, g => { g.fillStyle = '#f7f0df'; g.fillRect(0, 0, 128, 96); for (let x = 0; x < 2; x++) { g.fillStyle = '#7a5a3c'; g.fillRect(10 + x * 64, 24, 44, 40); g.fillStyle = '#6f8b9b'; g.fillRect(14 + x * 64, 28, 36, 32); g.fillStyle = '#f7f0df'; g.fillRect(31 + x * 64, 28, 3, 32) } });
-  const glassF = tex(128, 96, g => { g.fillStyle = '#8fb0c2'; g.fillRect(0, 0, 128, 96); g.fillStyle = '#6d92a8'; for (let x = 0; x < 4; x++) for (let y = 0; y < 2; y++) if ((x + y) % 2) g.fillRect(x * 32, y * 48, 32, 48); g.fillStyle = '#e3ebef'; for (let x = 0; x < 4; x++) g.fillRect(x * 32, 0, 3, 96); for (let y = 0; y < 2; y++) g.fillRect(0, y * 48, 128, 5) });
-  const BT = [[9, facade], [12, facade], [15, facade], [18, facade], [27, facade], [36, facade], [9, stone], [12, stone], [8, hangar], [11, hangar], [5, cottage], [30, glassF], [45, glassF]];
-  const bldMat = BT.map(([h, f]) => { const t = f.clone(); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(2, h / 3); t.needsUpdate = true; return new T.MeshLambertMaterial({ map: t }) });
+  if (low) { const h = lowH;
+    sunG = new T.Mesh(new T.PlaneGeometry(110, 110), new T.MeshBasicMaterial({ map: tex(128, 128, g => { const q = g.createRadialGradient(64, 64, 4, 64, 64, 64); q.addColorStop(0, 'rgba(255,250,225,1)'); q.addColorStop(.13, 'rgba(255,240,195,1)'); q.addColorStop(.2, 'rgba(255,214,150,.55)'); q.addColorStop(1, 'rgba(255,190,120,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128) }), transparent: true, fog: false, depthWrite: false, toneMapped: false })); sunG.renderOrder = 6; sunG.userData.h = h; sunG.rotation.y = -h; S.add(sunG) }
+  // BT = גובה של כל סוג בניין. החזית של כל סוג נבחרת ב-gfx-world.js
+  const BT = [9, 12, 15, 18, 27, 36, 9, 12, 8, 11, 5, 30, 45];
   // מראה השכונות: סוגי הבניינים לבתים ולרחובות מסחריים, וצבעים
   const HOOD = { old: { h: [6, 6, 7], s: [7, 7, 6], c: [0xffffff, 0xfff3dc, 0xf6e8c8] }, sea: { h: [0, 1, 1], s: [1, 2], c: [0xffffff, 0xffffff, 0xf4f8fb, 0xeaf3f7], palm: true }, new: { h: [3, 4, 4, 5], s: [4, 5, 3], c: [0xffffff, 0xe6eaee, 0xf3ead8] },
     ind: { h: [8, 8, 9], s: [9, 8, 1], c: [0xffffff, 0xcfd9e2, 0xe6dfd0, 0xd9e2d3] }, garden: { h: [10, 10, 0], s: [0, 1], c: [0xffffff, 0xfdf3e0, 0xf3ead8], green: 1 }, port: { h: [9, 8, 1], s: [8, 0, 1], c: [0xdfe8ee, 0xe9d8c4, 0xffffff, 0xc7dbe6], palm: true, crate: 1 }, campus: { h: [11, 3, 11], s: [11, 4], c: [0xffffff, 0xe9f1f5], green: 1 },
     tower: { h: [5, 12, 11, 4], s: [12, 5, 11], c: [0xffffff, 0xe8edf1, 0xf1ece2] }, village: { h: [10], s: [10, 0], c: [0xffffff, 0xfbeed6, 0xf0e4cc], green: 1 }, south: { h: [6, 0, 6], s: [7, 6], c: [0xf3dfb8, 0xecd3a4, 0xffffff], palm: true }, road: { h: [10], s: [10], c: [0xffffff] },
     mid: { h: [0, 1, 2], s: [1, 2, 3, 3], c: [0xfff6e2, 0xf3e6c8, 0xffffff, 0xeadfc6, 0xf7ead0] } };
-  // Chunk: כל הקופסאות של מקטע או צומת מצוירות בקריאת ציור אחת, ונחתכות כשהן מחוץ למסך
-  class Chunk {
-    constructor() { this.b = []; this.bl = BT.map(() => []) }
-    box(x, y, z, w, h, l, c, ry = 0) { this.b.push([x, y, z, w, h, l, c, ry]) }
-    gb(g, s, d, y, w, h, l, c, ry = 0) { const [x, z] = W(g, s, d); this.b.push([x, y, z, w, h, l, c, -g.hd + ry]) }
-    mk(list, mat) { if (!list.length) return; const m = new T.InstancedMesh(UB, mat, list.length);
-      list.forEach((b, i) => { dm.position.set(b[0], b[1], b[2]); dm.scale.set(b[3], b[4], b[5]); dm.rotation.set(0, b[7] || 0, 0); dm.updateMatrix(); m.setMatrixAt(i, dm.matrix); m.setColorAt(i, tc.setHex(b[6])) });
-      m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; m.computeBoundingSphere(); S.add(m) }
-    flush() { this.mk(this.b, instMat); this.bl.forEach((l, k) => this.mk(l, bldMat[k])) }
-  }
+  class Chunk extends GW.Boxes { constructor() { super(S, cfg.rain, flats) } gb(g, s, d, y, w, h, l, c, ry = 0) { const [x, z] = W(g, s, d); this.box(x, y, z, w, h, l, c, -g.hd + ry) } }
+  const marks = new Chunk(), BLD = GW.createBuildings(S), GREEN = GW.createGreen(S), signAt = [];
   const bldGrid = new Map();
   function bldFree(x, z) { const kx = Math.round(x / 14), kz = Math.round(z / 14); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const l = bldGrid.get((kx + i) + ',' + (kz + j)); if (l) for (const p of l) if (Math.abs(p[0] - x) < 13 && Math.abs(p[1] - z) < 13) return false }
     const k = kx + ',' + kz; if (!bldGrid.has(k)) bldGrid.set(k, []); bldGrid.get(k).push([x, z]); return true }
@@ -161,8 +151,8 @@ export function createDrive(cfg, hooks = {}) {
   // בונים רק את מה שרואים מהמסלול: הרחובות של המסלול והרחובות שיוצאים מהצמתים שלו
   const builtE = Object.values(EDGES).filter(e => onRoute.has(e.id) || route.includes(e.a) || route.includes(e.b)), builtN = new Set(builtE.flatMap(e => [e.a, e.b]));
   { const xs = [...builtN].map(id => NODES[id].x), zs = [...builtN].map(id => NODES[id].y), x0 = Math.min(...xs) - 300, x1 = Math.max(...xs) + 300, z0 = Math.min(...zs) - 300, z1 = Math.max(...zs) + 300; 
-    // הקרקע מצוירת ראשונה ובלי לכתוב לעומק. בלי זה משטח ענק שצמוד לכביש "ניצח" אותו בחלק מהפריימים, והכביש נצבע בצבע חול
-    const gm = box(x1 - x0, .1, z1 - z0, new T.MeshLambertMaterial({ color: COL.ground, depthWrite: false }), (x0 + x1) / 2, -.06, (z0 + z1) / 2); gm.renderOrder = -1 }
+    // הקרקע מצוירת אחרי הבתים ולפני הכביש, בלי לכתוב לעומק. כך מה שמוסתר לא מחושב. בלי זה משטח ענק שצמוד לכביש "ניצח" אותו בחלק מהפריימים, והכביש נצבע בצבע חול
+    const gm = box(x1 - x0, .1, z1 - z0, surf('ground', { map: 'dirt', k: 5, mac: [.09, .8], env: .7, color: 0xd2c3a2, depthWrite: false }), (x0 + x1) / 2, -.06, (z0 + z1) / 2); gm.renderOrder = .3; gm.receiveShadow = true; flats.push(gm) }
 
   // ---------- תמרורים
   const signT = {}; for (const k in DRAW) signT[k] = tex(128, 128, DRAW[k]);
@@ -173,16 +163,15 @@ export function createDrive(cfg, hooks = {}) {
   const laneSign = mv => tex(192, 128, c => { c.fillStyle = '#fff'; c.fillRect(0, 0, 192, 128); c.fillStyle = '#1f5ccc'; c.fillRect(5, 5, 182, 118); c.fillStyle = '#fff'; c.fillRect(94, 14, 4, 100); mv.forEach((set, k) => arrows(c, 48 + k * 96, 58, 34, set.join(''), '#fff')) });
   const nameT = {}; const nameTex = name => nameT[name] || (nameT[name] = tex(320, 80, g => { g.fillStyle = '#fff'; g.fillRect(0, 0, 320, 80); g.fillStyle = '#1d5bbf'; g.fillRect(4, 4, 312, 72); g.fillStyle = '#fff'; g.font = '700 40px Rubik, Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl'; g.fillText(name, 160, 43) }));
   const natz = tex(96, 160, c => { c.save(); c.translate(48, 80); c.scale(1, 2.1); c.fillStyle = '#ffc917'; c.font = '800 40px Rubik, Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'rtl'; c.fillText('נת"צ', 0, 2); c.restore() });
-  function decal(map, g, s, d, w, l) { const m = new T.Mesh(new T.PlaneGeometry(w, l), new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false })), [x, z] = W(g, s, d); m.position.set(x, .025, z); m.rotation.set(-Math.PI / 2, -g.hd, 0, 'YXZ'); S.add(m) }
+  function decal(map, g, s, d, w, l) { const m = new T.Mesh(new T.PlaneGeometry(w, l), new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false, color: 0xd6d6d2, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -12 })), [x, z] = W(g, s, d); m.position.set(x, .025, z); m.rotation.set(-Math.PI / 2, -g.hd, 0, 'YXZ'); S.add(m) }
   const poles = new Chunk();
-  function sign(k, g, s, d, w = .8, h = .8, y0 = 2.6, yaw = 0) { const [x, z] = W(g, s, d); poles.box(x, y0 / 2, z, .08, y0, .08, COL.pole); const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: typeof k === 'object' ? k : signT[k], transparent: true, side: T.DoubleSide })); m.position.set(x, y0 + (h - .8) / 2, z); m.rotation.y = -g.hd + yaw; m.translateZ(.05); S.add(m); return m }
+  function sign(k, g, s, d, w = .8, h = .8, y0 = 2.6, yaw = 0) { const [x, z] = W(g, s, d); poles.box(x, y0 / 2, z, .08, y0, .08, COL.pole); signAt.push([x, z, -g.hd + yaw]); const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: typeof k === 'object' ? k : signT[k], transparent: true, side: T.DoubleSide, toneMapped: false, fog: false, color: 0xf2f2f2 })); m.position.set(x, y0 + (h - .8) / 2, z); m.rotation.y = -g.hd + yaw; m.translateZ(.05); S.add(m); return m }
 
   // ---------- בניית העולם: כל המקטעים וכל הצמתים של השכונה
   const obs = []; const addV = (m, g, s, d, ho, v, kind, len = 4.2, w = .92) => { const o = { m, g, s, d, ho, v, kind, len, w, on: true }; obs.push(o); return o };
   const pal = [0x8a8f96, 0x2f5f9a, 0x555a60, 0xa33030, 0xe8e8e8, 0x30343a, 0x6b7f5a, 0xc9b27a, 0x7a2f3a];
-  function carBoxes(C, x, z, hd, c, len = 4.2, h = .7) { const ry = -hd, fx = Math.sin(hd), fz = -Math.cos(hd); C.box(x, .3 + h / 2, z, 1.8, h, len, c, ry); C.box(x - fx * len * .05, .3 + h + .27, z - fz * len * .05, 1.6, .55, len * .52, COL.glass, ry); C.box(x, .3, z, 1.84, .45, len * .75, COL.tyre, ry) }
   const s0 = segs[0].j0 + 16, startParked = !two(segs[0], s0);
-  function tree(C, g, s, d, palm) { const [x, z] = W(g, s, d); if (palm) { C.box(x, 3.2, z, .3, 6.4, .3, COL.palm); C.box(x, 6.5, z, 3.4, .35, 1, COL.leaf2, .3); C.box(x, 6.6, z, 1, .35, 3.4, COL.leaf, .3); C.box(x, 6.3, z, 2.6, .3, 2.6, COL.leaf2, 1.1) } else { const k = rnd(.85, 1.25); C.box(x, 1.2, z, .22, 2.4, .22, COL.trunk); C.box(x, 3.1 * k, z, 2.4 * k, 2 * k, 2.4 * k, COL.leaf, rnd(0, 1)); C.box(x, 4.2 * k, z, 1.5 * k, 1.2 * k, 1.5 * k, COL.leaf2, rnd(0, 1)) } }
+  function tree(C, g, s, d, palm, k) { const [x, z] = W(g, s, d); GREEN.tree(x, z, palm, k) }
   function runs(a, b, step, fn) { const out = []; let cur = null; for (let s = a; s < b - 1e-6; s += step) { const v = fn(s + step / 2); if (cur && cur[2] === v) cur[1] = Math.min(b, s + step); else out.push(cur = [s, Math.min(b, s + step), v]) } return out }
   function street(g, isRoute) {
     const a = g.j0, b = g.len - g.jw, L = b - a, mid = (a + b) / 2, C = new Chunk(), e = g.edge, hz = hoodAt(...W(g, g.len / 2, 0)), hood = HOOD[hz], hw = e.limit > 50, ind = hood === HOOD.ind, palm = hood.palm || e.name.includes('דקלים');
@@ -220,36 +209,36 @@ export function createDrive(cfg, hooks = {}) {
       else if (type === 'lake') { C.gb(g, mid, sx * 31, .05, 42, .1, L, 0x6fb7d9); C.gb(g, mid, sx * 10.2, .3, .4, .6, L, COL.wall); for (let k = 0; k < 4; k++) tree(C, g, rnd(a + 6, b - 6), sx * rnd(11.5, 13.5), k % 2 === 0) }
       else if (type === 'park') { C.gb(g, mid, sx * 28, .06, 36, .12, L, COL.grass); for (let k = 0; k < 9; k++) tree(C, g, rnd(a + 6, b - 6), sx * rnd(13, 44), false); for (let k = 0; k < 2; k++) { const s = rnd(a + 20, b - 20); C.gb(g, s, sx * 10.6, .45, .5, .1, 1.8, COL.trunk); C.gb(g, s, sx * 10.85, .75, .08, .5, 1.8, COL.trunk) } }
       else if (type === 'school') { C.gb(g, mid, sx * 26, .05, 32, .1, L - 10, 0xe6d9b0); for (let s = a + 4; s < b - 3; s += 3) C.gb(g, s, sx * 10.1, .8, .08, 1.6, .08, COL.blue); for (const y of [.5, 1.5]) C.gb(g, mid, sx * 10.1, y, .06, .06, L - 8, COL.blue);
-        C.gb(g, mid, sx * 27, 4.2, 14, 8.4, Math.min(64, L - 40), 0xf3e2b3); C.gb(g, mid, sx * 19.9, 3.4, .2, 1.4, Math.min(60, L - 44), COL.blue); C.gb(g, mid, sx * 19.9, 6.4, .2, 1.4, Math.min(60, L - 44), COL.blue) }
+        const [x, z] = W(g, mid, sx * 27); BLD.add(x, z, 14, 9.7, Math.min(64, L - 40), -g.hd, 2, 0xf3e2b3); C.gb(g, mid, sx * 19.7, 3.35, .5, .16, Math.min(60, L - 44), COL.blue) }
       else {
         const shops = type === 'shops', lat = shops ? 16 : 18;
         if (!shops && !ind) for (const [r0, r1, v] of runs(a + 8, b - 6, 2, s => !lot(g, s, sx))) if (v) { C.gb(g, (r0 + r1) / 2, sx * 10.1, .45, .3, .9, r1 - r0, COL.wall); C.gb(g, (r0 + r1) / 2, sx * 10.9, .6, 1.1, 1.2, r1 - r0 - 1, COL.hedge) }
-        for (let s = a + 10; s < b - 8; s += rnd(13.5, 17)) { if (lot(g, s - 7, sx) || lot(g, s + 7, sx)) continue; const [x, z] = W(g, s, sx * (lat + rnd(-.3, .8))); if (!bldFree(x, z)) continue; const k = pick(shops ? hood.s : hood.h), bh = BT[k][0];
-          C.bl[k].push([x, bh / 2, z, 12, bh, 12, pick(hood.c), -g.hd]); if (k === 10) { C.gb(g, s, sx * lat, bh + .3, 13, .6, 13, 0xb4523a); C.gb(g, s, sx * lat, bh + 1.1, 8.6, 1.1, 13, 0xa54831); C.gb(g, s, sx * lat, bh + 1.9, 4, .7, 13, 0x9a4029) } else if (bh < 16 && !ind && k < 8) for (const q of [-3, 2]) { C.gb(g, s + q, sx * (lat - 3), bh + .55, .7, .7, 1.7, 0xf4f4f4); C.gb(g, s + q, sx * (lat - 4.2), bh + .35, 1.3, .5, 1.6, 0x26364a) } // דודי שמש
+        for (let s = a + 10; s < b - 8; s += rnd(13.5, 17)) { if (lot(g, s - 7, sx) || lot(g, s + 7, sx)) continue; const [x, z] = W(g, s, sx * (lat + rnd(-.3, .8))); if (!bldFree(x, z)) continue; const k = pick(shops ? hood.s : hood.h), bh = BT[k];
+          BLD.add(x, z, 12, bh, 12, -g.hd, k, pick(hood.c), shops && !ind);
           if (shops && !ind) C.gb(g, s, sx * 10.7, 3.05, 1.5, .14, 10, pick([0xb5412f, 0x2b5fa5, 0x2f7d4f, 0xd9a520, 0x8a8f96])) }
       }
       if (hw) continue;
       if (hood.crate && type !== 'park') for (let s = a + 26; s < b - 20; s += rnd(34, 60)) for (let q = 0; q < 2; q++) C.gb(g, s, sx * 11.3, 1.3 + q * 2.5, 2.4, 2.4, 6, pick([0xb5412f, 0x2b5fa5, 0x2f7d4f, 0xd9822b])); // מכולות
-      for (let s = a + 8; s < b - 6; s += rnd(9, 14)) { if (nearCw(g, s, 6) || lot(g, s, sx) || busBay(g, s, sx) || (isRoute && g.i === 0 && sx > 0 && Math.abs(s - s0) < 3)) continue; tree(C, g, s, sx * 6.9, palm) }
+      for (let s = a + 8; s < b - 6; s += rnd(9, 14)) { if (nearCw(g, s, 6) || lot(g, s, sx) || busBay(g, s, sx) || (isRoute && g.i === 0 && sx > 0 && Math.abs(s - s0) < 3)) continue; tree(C, g, s, sx * (palm ? 7.9 : 8.5), palm, .72) }
       for (let s = a + rnd(20, 40); s < b - 14; s += rnd(55, 90)) if (!nearCw(g, s, 6) && !lot(g, s, sx) && !busBay(g, s, sx)) [0x2f7d4f, 0xe07b28, 0x2b5fa5].forEach((c, k) => C.gb(g, s + k * 1.15, sx * 9.3, .65, .8, 1.3, .95, c)); // פחי מיחזור
       for (let s = a + (sx > 0 ? 18 : 36); s < b - 10; s += 36) { if (lot(g, s, sx)) continue; C.gb(g, s, sx * 6.35, 3.2, .14, 6.4, .14, COL.pole); C.gb(g, s, sx * 5.6, 6.35, 1.6, .1, .14, COL.pole); C.gb(g, s, sx * 4.9, 6.28, .5, .1, .3, 0xfff3c4) }
       // רכבים חונים (לא בדרך ראשית)
       if (!g.wide) for (let s = a + 14; s < b - 16; s += rnd(7, 22)) {
         if (g.feats.some(f => Math.abs(s - f.s) < (f.t === 'pull' ? 6 : f.t === 'works' ? 20 : 11)) || Math.random() < .4 || (sx > 0 && (two(g, s) || two(g, s + 12) || (g.mg && Math.abs(s - g.mg) < 16))) || (g.jt === 'rb' && s > g.len - g.jw - 14) || g.noov) continue;
         if (isRoute && sx > 0 && ((g.i === 0 && s > s0 - 9 && s < s0 + 24) || (g === PG && PARK && Math.abs(s - PS) < 22) || (g.i > 0 && s < a + 34 && segs[g.i - 1].pk != null))) continue;
-        const hd = g.hd + (sx > 0 ? 0 : Math.PI), [x, z] = W(g, s, sx * 4.65); carBoxes(C, x, z, hd, pick(pal)); if (isRoute) addV(null, g, s, sx * 4.65, sx > 0 ? 0 : Math.PI, 0, 'parked') }
+        const hd = g.hd + (sx > 0 ? 0 : Math.PI), [x, z] = W(g, s, sx * 4.65); GREEN.car(x, z, hd); if (isRoute) addV(null, g, s, sx * 4.65, sx > 0 ? 0 : Math.PI, 0, 'parked') }
     }
     C.flush();
   }
   function junction(n) {
     const C = new Chunk(), jw = jwOf(n);
-    if (n.t === 'rb') { const cyl = (r, h, c, y) => { const m = new T.Mesh(new T.CylinderGeometry(r, r, h, 40), M(c)); m.position.set(n.x, y, n.y); S.add(m) }; const k2 = n.rb2, tr = k2 ? 3.6 : 2.2; cyl(jw + .4, .02, COL.asph, .001); cyl(k2 ? 7.1 : 4.9, .18, COL.walk, .09); cyl(k2 ? 6.6 : 4.4, .3, COL.grass, .15);
+    if (n.t === 'rb') { const cyl = (r, h, c, y) => C.geo(new T.CylinderGeometry(r, r, h, 48), c, n.x, y, n.y, h); const k2 = n.rb2, tr = k2 ? 3.6 : 2.2; cyl(jw + .4, .02, COL.asph, .001); cyl(k2 ? 7.1 : 4.9, .18, COL.walk, .09); cyl(k2 ? 6.6 : 4.4, .3, COL.grass, .15);
       for (let k = 0; k < (k2 ? 5 : 3); k++) { const a = k * (k2 ? 1.26 : 2.1); tree(C, IDF, -(n.y + Math.cos(a) * tr), n.x + Math.sin(a) * tr, true) }
       if (k2) for (let i = 0; i < 20; i++) { const a = i * Math.PI / 10; C.box(n.x + 10.2 * Math.sin(a), .012, n.y - 10.2 * Math.cos(a), .13, .02, 1.6, COL.white, Math.PI / 2 - a) } }
     else { C.box(n.x, .001, n.y, JW * 2, .022, JW * 2, COL.asph); for (const sx of [-1, 1]) for (const sz of [-1, 1]) C.box(n.x + sx * (JW + 2), .075, n.y + sz * (JW + 2), 4, .15, 4, COL.walk) }
     for (const k of ['N', 'E', 'S', 'W']) { const D = DIR[k], e = n.arms[k], ns = k === 'N' || k === 'S';
       if (!e) { const x = n.x + D.dx * (jw + 2), z = n.y + D.dy * (jw + 2); C.box(x, .075, z, ns ? 2 * jw + 8 : 4, .15, ns ? 4 : 2 * jw + 8, COL.walk); C.box(n.x + D.dx * (jw + .1), .08, n.y + D.dy * (jw + .1), ns ? 2 * jw : .25, .16, ns ? .25 : 2 * jw, COL.curb);
-        C.box(n.x + D.dx * (jw + 4.3), .45, n.y + D.dy * (jw + 4.3), ns ? 2 * jw + 8 : .3, .9, ns ? .3 : 2 * jw + 8, COL.wall); const bx = n.x + D.dx * (jw + 12), bz = n.y + D.dy * (jw + 12); if (bldFree(bx, bz)) { const hd = HOOD[hoodAt(n.x, n.y)], k = pick(hd.h), h = BT[k][0]; C.bl[k].push([bx, h / 2, bz, 12, h, 12, pick(hd.c), 0]) } }
+        C.box(n.x + D.dx * (jw + 4.3), .45, n.y + D.dy * (jw + 4.3), ns ? 2 * jw + 8 : .3, .9, ns ? .3 : 2 * jw + 8, COL.wall); const bx = n.x + D.dx * (jw + 12), bz = n.y + D.dy * (jw + 12); if (bldFree(bx, bz)) { const hd = HOOD[hoodAt(n.x, n.y)], k = pick(hd.h), h = BT[k]; BLD.add(bx, bz, 12, h, 12, 0, k, pick(hd.c)) } }
       else if (e.oneway && (e.oneway === 'ab' ? e.b : e.a) === n.id) { // אין כניסה: שני תמרורים בפתח הרחוב
         const f = { ox: n.x, oz: n.y, hd: D.hd, dx: Math.sin(D.hd), dz: -Math.cos(D.hd), rx: Math.cos(D.hd), rz: Math.sin(D.hd) }; for (const d of [-6.3, 6.3]) sign('noentry', f, jw + 1.2, d, .85, .85, 2.5, Math.PI) }
     }
@@ -258,10 +247,9 @@ export function createDrive(cfg, hooks = {}) {
 
   // ---------- שחקנים: רכבים, הולכי רגל, רוכבים
   const glass = M(COL.glass), tyre = M(COL.tyre);
-  function carMesh(c, len = 4.2, h = .7) { const m = new T.Group(); box(1.8, h, len, c, 0, .3 + h / 2, 0, m); box(1.6, .55, len * .52, glass, 0, .3 + h + .27, len * .05, m); box(1.84, .45, len * .75, tyre, 0, .3, 0, m);
-    for (const sx of [-.62, .62]) { box(.36, .16, .06, 0xfff6cf, sx, .78, -len / 2 - .01, m); box(.36, .16, .06, 0xb3261a, sx, .78, len / 2 + .01, m) } S.add(m); return m }
-  function blinkers(o, side, zs) { o.hz = []; for (const sx of side) for (const sz of zs) o.hz.push(box(.24, .16, .08, 0xff9a1a, sx, .8, sz, o.m)); o.hz.forEach(h => h.visible = false) }
-  function person(shirt, k = 1) { const m = new T.Group(); const b = new T.Mesh(new T.CapsuleGeometry(.24 * k, .9 * k, 4, 8), M(shirt)); b.position.y = .85 * k; const h = new T.Mesh(new T.SphereGeometry(.16 * k, 10, 8), M(0xc99570)); h.position.y = 1.6 * k; m.add(b, h); S.add(m); return m }
+  function carMesh(c, len = 4.2) { const m = GW.car(c, len); S.add(m); return m }
+  function blinkers(o, side, zs) { o.hz = []; for (const sx of side) for (const sz of zs) o.hz.push(box(.24, .16, .08, new T.MeshBasicMaterial({ color: 0xffa01e, toneMapped: false }), sx, .8, sz, o.m)); o.hz.forEach(h => h.visible = false) }
+  function person(shirt, k = 1) { const real = GW.someone(k < 1); if (real) { S.add(real); return real } const m = new T.Group(); const b = new T.Mesh(new T.CapsuleGeometry(.24 * k, .9 * k, 4, 8), M(shirt)); b.position.y = .85 * k; const h = new T.Mesh(new T.SphereGeometry(.16 * k, 10, 8), M(0xc99570)); h.position.y = 1.6 * k; m.add(b, h); S.add(m); return m }
   for (const e of builtE) { const g = onRoute.get(e.id); if (g) street(g, true); else street(frame(e.a, e.b), false) }
   for (const id of builtN) junction(NODES[id]);
   const park = { zone: false, sig: false, gears: 0, revChk: false, man: false, demo: null };
@@ -285,7 +273,7 @@ export function createDrive(cfg, hooks = {}) {
     if (g.jt === 'stop') { const hid = Math.random() < (cfg.hid ?? (TEST ? .25 : 0)); if (hid || Math.random() < .4) sign('stopW', g, g.len - 58, 6.2); if (hid) { const [x, z] = W(g, g.line - 3.6, 6.05); box(1.15, 1.5, 1.15, COL.leaf, x, 2.95, z); box(.9, .7, .9, COL.leaf2, x, 3.9, z); box(.16, 2.3, .16, COL.trunk, ...(([a, b]) => [a, 1.15, b])(W(g, g.line - 3.6, 6.4))) } }
     if (plain(g)) for (const k of ['R', 'L']) if (g.arms[k] && g.arms[k].noentry) sign('no' + k, g, g.len - (k === 'R' ? 19 : 22), 6.2);
     const n = segs[i + 1]; sign(nameTex(n.edge.name), g, g.len + g.jw + 1.4, (g.turn === 'L' ? -1 : 1) * (g.jw + 1.4), 1.5, .38, 2.9);
-    if (g.pk != null) { sign(laneSign(g.mv), g, g.pk, 6.4, 1.3, .86); g.mv.forEach((set, k) => { for (const ss of [g.line - 9.5, g.line - 33.5, g.line - 59.5]) { const m = new T.Mesh(new T.PlaneGeometry(1.6, 4), new T.MeshBasicMaterial({ map: roadArrow(set.join('')), transparent: true, depthWrite: false })); const [x, z] = W(g, ss, k ? 4.3 : 1.45); m.position.set(x, .025, z); m.rotation.set(-Math.PI / 2, -g.hd, 0, 'YXZ'); S.add(m) } }) }
+    if (g.pk != null) { sign(laneSign(g.mv), g, g.pk, 6.4, 1.3, .86); g.mv.forEach((set, k) => { for (const ss of [g.line - 9.5, g.line - 33.5, g.line - 59.5]) { const m = new T.Mesh(new T.PlaneGeometry(1.6, 4), new T.MeshBasicMaterial({ map: roadArrow(set.join('')), transparent: true, depthWrite: false, toneMapped: false, color: 0xd6d6d2, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -12 })); const [x, z] = W(g, ss, k ? 4.3 : 1.45); m.position.set(x, .025, z); m.rotation.set(-Math.PI / 2, -g.hd, 0, 'YXZ'); S.add(m) } }) }
     const stopLine = () => { const [x, z] = W(g, g.line, g.pk != null ? 2.85 : 1.8); box(g.pk != null ? 5.6 : 3.4, .03, .45, COL.white, x, .012, z, S, -g.hd) };
     if (g.jt === 'rb') { sign('yield', g, g.line, 6.2); sign('rb', g, g.line - .01, 6.2, .8, .8, 1.75); for (let d = .5; d < JW; d += 1) { const [x, z] = W(g, g.line, d); box(.5, .03, .5, COL.white, x, .012, z, S, -g.hd) }
       const fr = { ox: g.c[0], oz: g.c[1], hd: 0, dx: 0, dz: -1, rx: 1, rz: 0 }, nc = 1 + (Math.random() < .6);
@@ -307,63 +295,48 @@ export function createDrive(cfg, hooks = {}) {
   for (const f of [...feats]) { const g = f.g, ln = two(g, f.s) ? 4.3 : 1.8;
     if (f.t === 'cw') { sign('cw', g, f.s - 10, 6.2); if (f.s > g.j0 + 62) sign('pedW', g, f.s - 42, 6.2);
       if (g.wide && !g.bl && !g.mg && Math.random() < (cfg.van ?? .25)) { const p = { m: person(pick([0x3a5fa0, 0x9a3a3a, 0xd9a520])), g, s: f.s, d: 6.3, dir: -1, state: 'wait', tr: 30 }; peds.push(p);
-        const m = new T.Group(); box(1.95, 1.7, 5, 0xf2f2f2, 0, 1.3, 0, m); box(1.97, .6, 1.3, glass, 0, 1.7, -1.6, m); box(1.99, .45, 4, tyre, 0, .35, 0, m); for (const sx of [-.8, .8]) box(.22, .3, .06, 0xff2a1a, sx, 1.1, 2.52, m); S.add(m);
+        const m = GW.car(0xf2f2f2, 5, 'van'); S.add(m);
         const o = addV(m, g, f.s - 6.8, 4.3, 0, 0, 'van', 5.2, 1); o.state = 'hold'; o.vmax = 9; o.ped = p; leads.push(o); g.feats.push({ t: 'van', s: f.s - 4, g }); g.feats.sort((a, b) => a.s - b.s); continue }
       const np = g.limit < 50 && !g.edge.zone ? 2 : Math.random() < .8 ? 1 : 0; for (let k = 0; k < np; k++) { const dir = k ? 1 : pick([-1, -1, 1]); peds.push({ m: person(pick([0x3a5fa0, 0x9a3a3a, 0x3a7a4a, 0xd9a520]), g.limit < 50 && !g.edge.zone ? .82 : 1), g, s: f.s + (k ? .8 : -.4), d: -dir * 6.3, dir, state: 'wait' }) } }
     if (f.t === 'bump') sign('bump', g, f.s - 30, 6.2);
-    if (f.t === 'bus' && Math.random() < (cfg.bus ? 1 : .7)) { const m = new T.Group(); box(2.44, 2.7, 10.5, 0x2f8a55, 0, 1.75, 0, m); box(2.46, .9, 9.6, glass, 0, 2.3, 0, m); box(2.46, .5, 9.6, tyre, 0, .35, 0, m); box(2.2, .5, .1, 0xfff6cf, 0, .9, -5.3, m); S.add(m);
+    if (f.t === 'bus' && Math.random() < (cfg.bus ? 1 : .7)) { const m = GW.bus(); S.add(m);
       const o = addV(m, g, f.s, 7.1, 0, 0, 'bus', 10.5, 1.22); o.state = 'wait'; o.vmax = 7; o.tm = 0; blinkers(o, [-1.25], [-5, 5]); leads.push(o); f.bus = o }
     if (f.t === 'dad') { const o = addV(carMesh(0xf0f0f0), g, f.s, ln, 0, 0, 'dad'); blinkers(o, [-.85, .85], [-2.1, 2.1]); dads.push(o) }
     if (f.t === 'works') { const m = new T.Group(); box(2.2, .03, 8, 0x6b5a44, 0, .02, 0, m); box(1.4, .5, 2.4, 0x8a7355, .2, .25, .5, m); for (const z of [-4, 4]) { box(2.2, .3, .08, 0xf2f2f2, 0, .95, z, m); for (let k = 0; k < 4; k++) box(.28, .3, .1, COL.red, -.84 + k * .56, .95, z, m); for (const x of [-.95, .95]) box(.08, 1.1, .08, 0x333333, x, .55, z, m) }
       for (let k = 0; k < 4; k++) { box(.3, .6, .3, 0xff6a1a, -1.05, .3, -3 + k * 2, m); box(.32, .14, .32, 0xf2f2f2, -1.05, .38, -3 + k * 2, m) } S.add(m);
-      const o = addV(m, g, f.s, ln, 0, 0, 'works', 8.2, 1.15); o.hz = [-1, 1].map(x => box(.2, .2, .2, 0xffa51a, x, 1.25, 4, m)); dads.push(o); sign('works', g, f.s - 40, 6.2); sign('narrow', g, f.s - 20, 6.2) }
-    if (f.t === 'amb') { const m = new T.Group(); box(2, 1.9, 5.4, 0xf6f6f6, 0, 1.4, 0, m); box(2.02, .6, 1.4, glass, 0, 1.75, -1.7, m); box(2.03, .28, 5.42, COL.red, 0, 1.15, 0, m); box(2.04, .45, 4.4, tyre, 0, .35, 0, m); const bl = [-.55, .55].map(x => { const q = box(.6, .28, .4, new T.MeshBasicMaterial({ color: 0x2a6bff }), x, 2.5, -1.6, m); return q }); for (const x of [-.7, .7]) box(.36, .2, .06, 0xfff6cf, x, .85, -2.72, m); m.visible = false; S.add(m);
+      bake(m); const o = addV(m, g, f.s, ln, 0, 0, 'works', 8.2, 1.15); o.hz = [-1, 1].map(x => box(.2, .2, .2, 0xffa51a, x, 1.25, 4, m)); dads.push(o); sign('works', g, f.s - 40, 6.2); sign('narrow', g, f.s - 20, 6.2) }
+    if (f.t === 'amb') { const m = GW.ambulance(), bl = m.userData.bl; m.visible = false; S.add(m);
       const o = addV(m, g, -99, 1.8, 0, 0, 'amb', 5.6, 1.02); o.on = false; o.s0 = f.s; o.bl = bl; o.w0 = 0; o.state = 'wait'; ambs.push(o) }
-    if (f.t === 'truck') { const m = new T.Group(); box(2.4, 2.8, 7.5, 0xdedede, 0, 1.9, .6, m); box(2.3, 1.9, 1.9, 0x2f5f9a, 0, 1.45, -3.9, m); box(2.44, .55, 9, tyre, 0, .4, 0, m); S.add(m); const o = addV(m, g, f.s, ln, 0, 0, 'truck', 9.4, 1.22); o.state = 'wait'; o.vmax = fast(g) ? 15 : 5.5; leads.push(o) }
+    if (f.t === 'truck') { const m = GW.truck(); S.add(m); const o = addV(m, g, f.s, ln, 0, 0, 'truck', 9.4, 1.22); o.state = 'wait'; o.vmax = fast(g) ? 15 : 5.5; leads.push(o) }
     if (f.t === 'pull') { const o = addV(carMesh(pick(pal)), g, f.s, 4.65, 0, 0, 'pull'); o.state = 'wait'; o.vmax = 8.3; o.tm = 0; blinkers(o, [-.92], [-2.1, 2.1]); leads.push(o) }
-    if (f.t === 'cyc') { const m = new T.Group(); box(.08, .5, 1.5, 0x222222, 0, .55, 0, m); for (const z of [-.6, .6]) { const w = new T.Mesh(new T.TorusGeometry(.32, .04, 6, 14), tyre); w.rotation.y = Math.PI / 2; w.position.set(0, .34, z); m.add(w) }
-      const b = new T.Mesh(new T.CapsuleGeometry(.2, .5, 4, 8), M(0xe0622b)); b.position.set(0, 1.25, .05); b.rotation.x = -.35; const h = new T.Mesh(new T.SphereGeometry(.17, 10, 8), M(0xf2f2f2)); h.position.set(0, 1.78, -.18); m.add(b, h); S.add(m);
+    if (f.t === 'cyc') { const m = GW.cyclist() || carMesh(0x222222, 1.6); S.add(m);
       const o = addV(m, g, f.s, 3.15, 0, 0, 'cyc', 1.8, .35); o.state = 'wait'; cycs.push(o) }
-    if (f.t === 'scoot') { const m = new T.Group(); box(.25, .06, 1.1, 0x222222, 0, .15, 0, m); box(.05, 1, .05, 0x333333, 0, .65, -.5, m); box(.5, .04, .04, 0x333333, 0, 1.15, -.5, m);
-      const add = (geo, c, y, z = 0) => { const q = new T.Mesh(geo, typeof c === 'number' ? M(c) : c); q.position.set(0, y, z); m.add(q); return q };
-      add(new T.CapsuleGeometry(.14, .5, 4, 8), 0x2b2b2b, .6, .05); add(new T.CapsuleGeometry(.2, .4, 4, 8), 0xf4f4f4, 1.18); add(new T.SphereGeometry(.15, 10, 8), 0xc48a5e, 1.62); add(new T.CylinderGeometry(.16, .16, .1, 12), 0x0b0b0b, 1.72); box(.22, .02, .18, 0x0b0b0b, 0, 1.68, -.18, m);
-      const ch = add(new T.TorusGeometry(.13, .025, 6, 16), new T.MeshLambertMaterial({ color: 0xffc400, emissive: 0x553300 }), 1.42, -.02); ch.rotation.x = Math.PI / 2.4; S.add(m); scoots.push({ m, g, s: f.s, d: 6.4, state: 'wait', pause: 0 }) }
+    if (f.t === 'scoot') { const m = GW.scooter() || carMesh(0x222222, 1.2); S.add(m); scoots.push({ m, g, s: f.s, d: 6.4, state: 'wait', pause: 0 }) }
     if (f.t === 'jay') jays.push({ m: person(pick([0x6a4a8a, 0x2f6f7a, 0x8a5a2a])), g, s: f.s, d: 6.2, state: 'wait' });
     if (f.t === 'ball') { const bm = new T.Mesh(new T.SphereGeometry(.22, 12, 10), M(0xe8452c)); S.add(bm); balls.push({ m: bm, kid: person(0xffc917, .7), g, s: f.s, d: 6.6, kd: 6.4, state: 'wait', t: 0 }) }
   }
-  poles.flush();
+  poles.flush(); marks.flush(); BLD.flush();
+  // העצים בדרך אל תמרור יורדים: בסימולטור של טסט אסור שעץ יסתיר תמרור
+  GREEN.clear((x, z) => !signAt.some(([a, b, h]) => { const u = (x - a) * Math.sin(h) + (z - b) * Math.cos(h), v = (x - a) * Math.cos(h) - (z - b) * Math.sin(h); return u > -2 && u < 22 && Math.abs(v) < 4 })); GREEN.flush();
+  // הולכי רגל על המדרכות, הרחק ממעברי החצייה, כדי שלא יטעו את הנהג
+  const walkers = []; for (const g of segs) if (g !== PG && g.limit <= 50 && !fast(g)) for (const sx of [-1, 1]) for (let s = g.j0 + 14 + 9 * hash(g.edge.id + sx) % 20; s < g.len - g.jw - 30; s += 34 + hash(g.edge.id + s) % 30) { const a = s, b = Math.min(s + 24, g.len - g.jw - 12); if (b - a < 8 || g.feats.some(f => (f.t === 'cw' || f.t === 'bus' || f.t === 'jay' || f.t === 'ball' || f.t === 'scoot') && f.s > a - 9 && f.s < b + 9)) continue; const m = GW.someone(walkers.length % 6 === 5); if (!m) continue; m.visible = false; S.add(m); walkers.push({ m, g, a, L: b - a, d: sx * 7.1, v: .95 + hash(s + 'v') % 50 / 100, t0: hash(s + 't') % 100 }) }
   const lightState = g => { const t = (st.t + g.ph) % LC; return t < 7 ? 'g' : t < 9.5 ? 'gf' : t < 12 ? 'y' : t < 20.5 ? 'r' : 'ry' };
 
   // ---------- הרכב שלך ותא הנהג
   const g0s = segs[0], d0 = startParked ? 4.65 : nearest(lanesAt(g0s, s0), 4.3);
   const ego = { x: W(g0s, s0, d0)[0], z: W(g0s, s0, d0)[1], hd: g0s.hd, v: 0, steer: 0, ci: 0, s: s0, d: d0, gear: 1 };
   const cab = new T.Group(); cab.rotation.order = 'YXZ'; S.add(cab); const sus = { y: 0, vy: 0, p: 0, vp: 0, hit: {} };
-  box(1.9, .3, .7, 0x1a1b1e, 0, .74, -1.0, cab); box(1.9, .06, 1, 0x1a1b1e, 0, 1.9, -.5, cab);
-  for (const px of [-.95, .95]) { const p = box(.08, .9, .08, 0x1a1b1e, px, 1.42, -1, cab); p.rotation.x = -.5 }
-  box(.06, .45, 1.6, 0x26272b, -.98, .85, .1, cab); box(.06, .45, 1.6, 0x26272b, .98, .85, .1, cab); box(1.8, .1, 1.6, COL.green, 0, .68, -2.1, cab);
-  const wheel = new T.Mesh(new T.TorusGeometry(.17, .022, 8, 24), M(0x0d0e10)); wheel.position.set(-.4, .98, -.62); wheel.rotation.x = -.35; cab.add(wheel); box(.31, .035, .02, 0x23262d, 0, 0, 0, wheel); box(.035, .16, .02, 0x23262d, 0, -.08, 0, wheel); box(.09, .07, .03, 0x23262d, 0, 0, .005, wheel); { const m = new T.Mesh(new T.TorusGeometry(.17, .0235, 8, 6, .22), M(COL.yel)); m.rotation.z = Math.PI / 2 - .11; wheel.add(m) } // סימון צהוב למעלה, כדי שרואים לאן ההגה מסובב
-  // היד של המורה (או הבוחן) שמגיעה מהמושב הימני אל ההגה
-  // היד מתחילה מחוץ לתמונה, נסגרת על צד ימין של ההגה ונשארת צמודה אליו כשהוא מסתובב. הזרוע נמתחת בין היד לכתף
-  const hand = new T.Group(), fist = new T.Group(), arm = new T.Group(), SKIN = 0xc98f68; hand.visible = false; cab.add(hand); hand.add(fist, arm);
-  { const cap = (r, l, c, x, y, z, rz, rx, p) => { const m = new T.Mesh(new T.CapsuleGeometry(r, l, 4, 10), M(c)); m.position.set(x, y, z); m.rotation.set(rx, 0, rz); p.add(m); return m };
-    const palm = new T.Mesh(new T.SphereGeometry(.05, 14, 10), M(SKIN)); palm.scale.set(1.05, 1.1, .62); palm.position.set(.05, 0, .022); fist.add(palm);
-    for (let i = 0; i < 4; i++) cap(.0125, .046, SKIN, -.006, .036 - i * .025, .02, Math.PI / 2 + .1 * (1.5 - i), 0, fist); cap(.0135, .04, SKIN, .012, .05, .034, .75, 0, fist);
-    cap(.034, .2, SKIN, 0, .12, 0, 0, 0, arm); cap(.056, .62, COACH ? 0x2f5f9a : 0x5a6170, 0, .55, 0, 0, 0, arm); cap(.06, .012, COACH ? 0x254d7e : 0x474d5a, 0, .235, 0, 0, 0, arm) }
-  const UP = new T.Vector3(0, 1, 0), hA = new T.Vector3(), hB = new T.Vector3(.72, 1.2, .12), hR = new T.Vector3(.5, 1.02, -.3), hD = new T.Vector3(), hE = new T.Euler();
-  function drawHand() { const k = st.hk || 0; hand.visible = k > .01; if (!hand.visible) return; const e = k * k * (3 - 2 * k), a = (st.hd > 0 ? 1.6 : 1) + wheel.rotation.z; // תופסים ליד ראש ההגה, כדי שהמשיכה לצד תיראה ולא תרד מאחורי הכפתורים
-    hA.set(.17 * Math.cos(a), .17 * Math.sin(a), .012).applyEuler(hE.set(-.35, 0, 0)).add(wheel.position); hA.lerpVectors(hR, hA, e); hA.y += .07 * Math.sin(Math.PI * e); fist.position.copy(hA); fist.rotation.set(-.35, 0, (a - .35) * e);
-    hD.copy(hB).sub(hA).normalize(); arm.position.copy(hA).addScaledVector(hD, .035); arm.quaternion.setFromUnitVectors(UP, hD) }
-  if (rain) for (const x of [-.62, .12]) { const w = new T.Group(); w.position.set(x, .93, -1.02); box(.02, .62, .02, 0x0d0e10, 0, .31, 0, w); cab.add(w); wipers.push(w) }
+  const CAB = createCabin(cab, { rain: cfg.rain, sleeve: COACH ? 0x2f5f9a : 0x5a6170 }), wheel = CAB.wheel;
   const mirrors = [];
-  function mirror(name, w, h, pos, cpos, yaw, fov, ry) { const rt = new T.WebGLRenderTarget(224, Math.round(224 * h / w)); const cam = new T.PerspectiveCamera(fov, w / h, .1, 200);
+  function mirror(name, w, h, pos, cpos, yaw, fov, ry) { const rt = new T.WebGLRenderTarget(CAB.mirrorPx, Math.round(CAB.mirrorPx * h / w), { type: mirrorType(R) }); const cam = new T.PerspectiveCamera(fov, w / h, .1, FAR);
     rt.texture.wrapS = T.RepeatWrapping; rt.texture.repeat.x = -1; const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: rt.texture })); m.position.copy(pos); m.rotation.y = ry; cab.add(m);
-    const fr = new T.Mesh(new T.PlaneGeometry(w + .05, h + .05), new T.MeshBasicMaterial({ color: 0x111111 })); fr.position.copy(pos); fr.rotation.y = ry; fr.translateZ(-.005); cab.add(fr); mirrors.push({ name, rt, cam, m, fr, pos, cpos, yaw, last: -99 }) }
+    const fr = new T.Mesh(new T.PlaneGeometry(w + .02, h + .02), new T.MeshBasicMaterial({ color: 0x111111 })); fr.position.copy(pos); fr.rotation.y = ry; fr.translateZ(-.005); cab.add(fr); mirrors.push({ name, rt, cam, m, fr, pos, cpos, yaw, last: -99 }) }
   mirror('L', .28, .18, new T.Vector3(-1.12, 1.24, -.72), new T.Vector3(-1.15, 1.2, -.7), Math.PI - .14, 38, .5);
   mirror('R', .28, .18, new T.Vector3(1.12, 1.24, -.72), new T.Vector3(1.15, 1.2, -.7), Math.PI + .14, 38, -.5);
   mirror('C', .34, .1, new T.Vector3(0, 1.6, -.74), new T.Vector3(0, 1.45, -.3), Math.PI, 42, 0);
-  const rcamT = new T.WebGLRenderTarget(320, 180), rcamC = new T.PerspectiveCamera(110, 16 / 9, .1, 80); rcamT.texture.wrapS = T.RepeatWrapping; rcamT.texture.repeat.x = -1;
+  const rcamT = new T.WebGLRenderTarget(320, 180, { type: mirrorType(R) }), rcamC = new T.PerspectiveCamera(110, 16 / 9, .1, 80); rcamT.texture.wrapS = T.RepeatWrapping; rcamT.texture.repeat.x = -1;
   const hud = new T.Scene(), ocam = new T.OrthographicCamera(0, 1, 1, 0, -1, 1), rq = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: rcamT.texture })); hud.add(rq);
-  const cam = new T.PerspectiveCamera(72, innerWidth / innerHeight, .05, 260); const HEAD = new T.Vector3(-.4, 1.35, .05);
+  const cam = new T.PerspectiveCamera(72, innerWidth / innerHeight, .08, FAR); const HEAD = new T.Vector3(-.4, 1.35, .05);
 
   // ---------- קלט
   const egoM = PARK ? carMesh(COL.green) : null; if (egoM) egoM.visible = false;
@@ -823,18 +796,22 @@ if (!COACH) { instr(PT === 'par' ? SAYT.parkPar : SAYT.parkPerp); return }
     inp.gas = kmh < v - 1 ? 1 : 0; inp.brake = kmh > v + 2 || (dStop < .6) ? 1 : 0 }
 
   // ---------- ציור
+  const refl = cfg.rain && TR > 1 ? createReflection(R, S, () => [cab, rain, ...flats]) : null; let drawn = 0;
+  const along = (g, sg) => Math.atan2(sg * g.rx, sg * g.rz); // הפנים אל הכביש, למי שעומד בצד sg
+  const life = dt => { for (const o of obs) { if (!o.on || !o.m) continue; const t = o.m.userData.t; if (t) { const b = o.v < (o.pv ?? o.v) - .005 || o.v < .1 && o.kind !== 'parked'; GW.brake(t, b); o.pv = o.v } if (o.m.userData.ride && o.v > .2) o.m.userData.ride(st.t) }
+    for (const p of peds) { const [x, z] = pos(p); GW.stride(p.m, x, .15, z, dt, along(p.g, Math.sign(p.d) || 1)) } for (const j of jays) { const [x, z] = pos(j); GW.stride(j.m, x, j.d > 5.8 ? .15 : 0, z, dt, along(j.g, Math.sign(j.d) || 1)) } for (const b of balls) { const [x, z] = W(b.g, b.s - .6, b.kd); GW.stride(b.kid, x, b.kd > 5.8 ? .15 : 0, z, dt, along(b.g, Math.sign(b.kd) || 1)) }
+    for (const w of walkers) { const u = (st.t * w.v + w.t0) % (w.L * 2), s = w.a + (u < w.L ? u : w.L * 2 - u), [x, z] = W(w.g, s, w.d), on = (x - ego.x) ** 2 + (z - ego.z) ** 2 < (TR ? 4900 : 2000); w.m.visible = on; if (on) GW.stride(w.m, x, .15, z, dt) } };
   function render() {
-    st.frame++;
+    st.frame++; const dtG = clamp(st.t - drawn, 0, .1); drawn = st.t;
     for (const o of obs) { if (!o.on || !o.m) continue; const [x, z] = pos(o); o.m.position.set(x, 0, z); o.m.rotation.y = -(o.g.hd + o.ho) }
-    for (const p of peds) { const [x, z] = pos(p); p.m.position.set(x, .15, z) }
-    for (const j of jays) { const [x, z] = pos(j); j.m.position.set(x, j.d > 5.8 ? .15 : 0, z) }
-    for (const b of balls) { let [x, z] = W(b.g, b.s, b.d); b.m.position.set(x, .22 + (b.d > 5.8 ? .15 : 0), z); b.m.rotation.x += .1;[x, z] = W(b.g, b.s - .6, b.kd); b.kid.position.set(x, b.kd > 5.8 ? .15 : 0, z) }
+    life(dtG);
+    for (const b of balls) { const [x, z] = W(b.g, b.s, b.d); b.m.position.set(x, .22 + (b.d > 5.8 ? .15 : 0), z); b.m.rotation.x += .1 }
     for (const sc of scoots) { const [x, z] = pos(sc); sc.m.position.set(x, 0, z); sc.m.rotation.y = -(sc.g.hd - Math.PI / 2) }
     for (const g of segs) if (g.lamps) { const s = lightState(g), bl = st.t % .7 < .35; g.lamps.forEach((m, k) => { const lit = k === 0 ? (s === 'r' || s === 'ry') : k === 1 ? (s === 'y' || s === 'ry') : (s === 'g' || (s === 'gf' && bl)); m.material.color.setHex(lit ? m.userData.c : 0x222222) }) }
-    if (rain) { rain.position.set(ego.x, 5 - (st.t * 13) % 10 - 5, ego.z); rain.rotation.set(-Math.min(.6, ego.v / 26), -ego.hd, 0, 'YXZ'); const a = (1 - Math.cos(st.t * 4.2)) / 2 * 1.5 - .1; wipers.forEach(w => { w.rotation.z = 1.35 - a * 1.6 }) }
+    if (rain) { rain.position.set(ego.x, 5 - (st.t * 13) % 10 - 5, ego.z); rain.rotation.set(-Math.min(.6, ego.v / 26), -ego.hd, 0, 'YXZ'); CAB.sweep(st.t) }
     if (sunG) { const h = sunG.userData.h; sunG.position.set(ego.x + Math.sin(h) * 260, 34, ego.z - Math.cos(h) * 260) }
     for (const a of ambs) if (a.on) a.bl.forEach((q, k) => { q.visible = (st.t * 5 + k) % 2 < 1 });
-    cab.position.set(ego.x, sus.y, ego.z); cab.rotation.y = -ego.hd; cab.rotation.x = sus.p; cab.updateMatrixWorld(true); wheel.rotation.z = -clamp(ego.steer * (4 + Math.abs(ego.v) * .5) + .75 * (st.press || 0), -2.5, 2.5) - (st.wv || 0); drawHand();
+    cab.position.set(ego.x, sus.y, ego.z); cab.rotation.y = -ego.hd; cab.rotation.x = sus.p; cab.updateMatrixWorld(true); wheel.rotation.z = -clamp(ego.steer * (4 + Math.abs(ego.v) * .5) + .75 * (st.press || 0), -2.5, 2.5) - (st.wv || 0); CAB.drawHand(st.hk, st.hd); CAB.gauges(Math.abs(ego.v) * 3.6); if (sky.dome) sky.dome.position.set(ego.x, 0, ego.z); GREEN.update(ego.x, ego.z, ego.hd); if (shade) shade(ego.x, 0, ego.z, ego.hd);
     cam.position.copy(HEAD).applyMatrix4(cab.matrixWorld); cam.rotation.set((-2 + inp.lookPitch) * DEG + sus.p * Math.cos(inp.lookYaw * DEG), -ego.hd + inp.lookYaw * DEG, 0, 'YXZ');
     if (cfg.bot && window.__top) { cam.position.set(ego.x + Math.sin(ego.hd) * (window.__topF ?? 15), window.__top, ego.z - Math.cos(ego.hd) * (window.__topF ?? 15) + .01); cam.rotation.set(-Math.PI / 2, -ego.hd, 0, 'YXZ') }
     if (PK) PK.draw(st.t, COACH && park.zone, calm);
@@ -842,6 +819,7 @@ if (!COACH) { instr(PT === 'par' ? SAYT.parkPar : SAYT.parkPerp); return }
     // מראה אחת בכל פריים, בתורות. במכשיר איטי המראות מתעדכנות לאט יותר, כדי שהכביש יישאר חלק
     if (st.frame % q.mir === 0 && !park.demo) { const m = mirrors[(st.frame / q.mir | 0) % 3]; m.cam.position.copy(m.cpos).applyMatrix4(cab.matrixWorld); m.cam.rotation.set(0, -ego.hd + m.yaw, 0);
       for (const o of mirrors) o.m.visible = o.fr.visible = false; R.setRenderTarget(m.rt); R.render(S, m.cam); for (const o of mirrors) o.m.visible = o.fr.visible = true }
+    if (refl && q.refl && !park.demo && st.frame % 2) refl.draw(cam);
     R.setRenderTarget(null); R.render(S, cam);
     const rv = ego.gear < 0 && !park.demo; $('rcam').hidden = !rv; $('pdone').hidden = !park.zone || st.done || !!park.demo || (COACH && !(PK.cur().id === 'end' && Math.abs(ego.v) < .3 && measure(PT, pose(), PS).lvl >= 0)); if (PK) parkHud(); $('hud').classList.toggle('pk', park.zone);
     if (!rv) rcBox = null; if (rv) { rcamC.position.set(0, 1.05, 2.15).applyMatrix4(cab.matrixWorld); rcamC.rotation.set(-28 * DEG, -ego.hd + Math.PI, 0, 'YXZ'); R.setRenderTarget(rcamT); R.render(S, rcamC); R.setRenderTarget(null);
@@ -855,12 +833,12 @@ if (!COACH) { instr(PT === 'par' ? SAYT.parkPar : SAYT.parkPerp); return }
   }
   let prev = performance.now(), redraw = true, rcBox = null; // בהפסקה לא מציירים שוב ושוב את אותה תמונה: חוסך סוללה וחום
   // איכות מסתגלת: אם הפריימים איטיים מורידים רזולוציה ואת קצב המראות, עד שהנסיעה חלקה
-  const q = { pr: Math.min(devicePixelRatio || 1, 1.5), mir: 1, ft: 16, n: 0 };
-  function tune(ms) { q.ft += (Math.min(ms, 100) - q.ft) * .06; if (++q.n < 75) return; q.n = 0; if (q.ft < 21) return; if (q.mir < 2) q.mir = 2; else if (q.pr > .8) { q.pr = Math.max(.8, q.pr - .2); R.setPixelRatio(q.pr); fit() } else if (q.mir < 4) q.mir = 4; q.ft = 16 }
+  const q = { pr: Math.min(devicePixelRatio || 1, TR ? 1.5 : 1.1), mir: 1, ft: 16, n: 0, refl: true };
+  function tune(ms) { q.ft += (Math.min(ms, 100) - q.ft) * .06; if (++q.n < 75) return; q.n = 0; if (q.ft < 21) return; if (q.mir < 2) q.mir = 2; else if (refl && q.refl) { q.refl = false; refl.off() } else if (q.pr > .8) { q.pr = Math.max(.8, q.pr - .2); R.setPixelRatio(q.pr); fit() } else if (q.mir < 4) q.mir = 4; else if (!q.end) { q.end = true; setTier(TR - 1) } q.ft = 16 }
   function loop(now) { if (disposed) return; const raw = now - prev, dt = Math.min(.05, raw / 1000); prev = now; if (st.run && !st.done) { st.t += dt; step(dt); if (!cfg.bot) tune(raw) } else if (!cfg.bot && !redraw) { raf = requestAnimationFrame(loop); return } redraw = false; render(); raf = requestAnimationFrame(loop) }
   function fit() { const el = $('simRoot'), w = el.clientWidth, h = el.clientHeight; if (!w || !h) return; R.setSize(w, h, false); R.domElement.style.width = w + 'px'; R.domElement.style.height = h + 'px'; cam.aspect = w / h; cam.updateProjectionMatrix(); redraw = true; rcBox = null }
   ['resize', 'orientationchange'].forEach(t => on(window, t, () => { if (t === 'orientationchange') gy0 = null; fit(); setTimeout(fit, 300); setTimeout(fit, 900) })); if (window.visualViewport) on(visualViewport, 'resize', fit);
-  $('gD').classList.add('on'); $('gR').classList.remove('on'); $('instr').textContent = 'מוכן?'; $('exWho').textContent = COACH ? 'המורה אומר' : 'הבוחן אומר'; parkHudOff(); $('err').classList.remove('on'); for (const id of ['brake', 'stL', 'stR']) $(id).classList.remove('iv'); fit(); render();
+  $('gD').classList.add('on'); $('gR').classList.remove('on'); $('instr').textContent = 'מוכן?'; $('exWho').textContent = COACH ? 'המורה אומר' : 'הבוחן אומר'; parkHudOff(); $('err').classList.remove('on'); for (const id of ['brake', 'stL', 'stR']) $(id).classList.remove('iv'); fit(); R.compile(S, cam); render();
   raf = requestAnimationFrame(loop);
   const api = {
     start() { gyroCheck(); st.run = true; st.started = true; if (cfg.rain && cfg.voice) setTimeout(() => { if (!disposed) V.rain(1) }, 300); $('belt').hidden = st.belt; prev = performance.now(); fit(); V.unlock(); if (cfg.voice && cfg.intro) { V.speak(cfg.intro, 'c'); st.introT = Math.min(14, 1 + cfg.intro.length * .075) } },
@@ -870,8 +848,8 @@ if (!COACH) { instr(PT === 'par' ? SAYT.parkPar : SAYT.parkPerp); return }
     gyroOn() { if (disposed || cfg.gyro === false) return; window.removeEventListener('deviceorientation', onOri); on(window, 'deviceorientation', onOri) },
     get running() { return st.run && !st.done },
     dispose() { if (disposed) return; disposed = true; V.siren(0); V.rain(0); $('belt').hidden = true; cancelAnimationFrame(raf); ac.abort(); clearTimeout(flash.tm); V.stop(); parkHudOff(); if (PK) PK.dispose();
-      S.traverse(o => { if (o.geometry && o.geometry !== UB) o.geometry.dispose(); const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach(x => { if (x.map) x.map.dispose(); x.dispose() }) }); UB.dispose();
-      mirrors.forEach(m => m.rt.dispose()); rcamT.dispose(); R.dispose(); try { R.forceContextLoss() } catch (e) { } R.domElement.remove() },
+      S.traverse(o => { if (o.geometry) o.geometry.dispose(); const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach(x => { if (x.map) x.map.dispose(); x.dispose() }) });
+      mirrors.forEach(m => m.rt.dispose()); rcamT.dispose(); sky.dispose(); refl && refl.dispose(); R.dispose(); try { R.forceContextLoss() } catch (e) { } R.domElement.remove() },
     debug: { ego, wheel, inp, st, segs, sus, q, bs, keys, step, finish, park, PK, demoStart, demoStop, parkAgain, render, PG, PS, PT, obs, onc, crosses, opps, peds, leads, cycs, scoots, jays, balls, dads, ambs, rings, mirrors, lightState, lanesAt, R, S, cam, cab, lamps: () => segs.flatMap(g => g.lamps || []), info: () => R.info.render }
   };
   return api;
