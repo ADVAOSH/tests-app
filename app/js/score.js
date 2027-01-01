@@ -117,5 +117,9 @@ export function retryCfg(cfg, e, edgeAt) { const r = cfg.route, last = r.length 
   if (i < 0) return null; const park = PARKK.has(e.k) && cfg.park && cfg.park !== 'none'; if (park) i = last; if (START.has(e.k)) i = 0;
   const a = Math.max(0, i - 1), b = Math.min(r.length, Math.max(i + (e.k === 'jb' ? 4 : 3), a + 3)), keep = {}; for (const k of ['rain', 'sky']) if (cfg[k] != null) keep[k] = cfg[k];
   return { mode: 'lesson', hints: false, ...keep, park: park ? cfg.park : 'none', events: [], van: 0, jam: 0, ...(AGAIN[e.k] || {}), sure: true, hot: e.edge, roll: !START.has(e.k), route: r.slice(a, b) } }
+// בערים: מאיפה ועד איפה נוסעים שוב. מתחילים כ-150 מטר לפני, אף פעם לא באמצע פנייה או כיכר, ומסיימים אחרי שהיא נגמרה
+export function retrySpan(route, e) { const M = route.man.filter(m => m.t !== 'S'), at = s => M.find(m => s > m.s0 - 40 && s < m.s1 + 12); let a = e.s - 150, b = e.s + 60, m; while (a > 10 && (m = at(a))) a = m.s0 - 41;
+  for (const q of M) if (b > q.s0 - 25 && b < q.s1 + 25) b = q.s1 + 25;
+  return { from: e.k === 'bt' ? 10 : Math.max(10, Math.round(a)), to: Math.min(route.len - 6, Math.round(b)) } }
 // התיקון הצליח: הגענו לסוף בלי אותה טעות, ובלי טעות שמכשילה
 export const retryOk = (k, errs, complete) => !!complete && !errs.some(e => e.k === k || fatalOf(e));
