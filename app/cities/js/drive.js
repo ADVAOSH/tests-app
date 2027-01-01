@@ -18,7 +18,7 @@ const SAY = { belt: 'חגור חגורת בטיחות', iv: { b: 'בלמתי ב�
 const G = 9, Y = 3, AR = 2; // שניות ירוק, צהוב, ואדום לכולם
 
 // שעת היום: הנסיעה הראשונה תמיד באור יום, ואחריה חלק מהנסיעות לפני השקיעה
-const evening = test => { if (test) return false; try { const n = +localStorage.getItem('testi-real-n') || 0; localStorage.setItem('testi-real-n', n + 1); return n > 0 && Math.random() < .4 } catch (e) { return false } };
+const evening = test => { if (test) return false; try { const n = +localStorage.getItem('testi-real-n') || 0; localStorage.setItem('testi-real-n', n + 1); return n === 1 || n > 1 && Math.random() < .45 } catch (e) { return false } };
 export function createDrive(WD, route, hooks = {}) {
   const N = WD.nodes, bot = hooks.bot, EASY = !!hooks.easy, TEST = hooks.mode === 'test', HINT = !TEST && hooks.hints !== false, CLIP = TEST || !HINT, WHOM = TEST ? 'הבוחן' : 'המורה', ac = new AbortController(), on = (t, e, f, o = {}) => t.addEventListener(e, f, { ...o, signal: ac.signal });
   // ---------- מסך ועולם
