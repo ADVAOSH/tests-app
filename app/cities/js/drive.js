@@ -180,7 +180,7 @@ export function createDrive(WD, route, hooks = {}) {
 
   // רכבים הם מוצקים: אי אפשר לעבור דרכם. נוגעים = עוצרים במקום, ואחרי רגע המסך מתכהה והרכב השני מפנה את הדרך
   const bumped = [], poof = c => { if (c.fade) return; c.fade = 1; $('fade').classList.add('on'); bumped.push([c, st.t + .45]) };
-  const fault = o => { const f = Math.cos(o.hd - ego.hd); return !(st.miss || f > .7 && o.v > st.v + .2) && (f > .7 && o.lead > 1 || o.stuck > 1.5 && f > -.5 || st.opp || st.psi && Math.abs(st.psi) > .2 || o.fix || st.errs.some(e => /^(yd|ry|lo|rl|st|sl|ml|so)$/.test(e.k) && st.s - e.s < 40)) };
+  const fault = o => { const f = Math.cos(o.hd - ego.hd); return !(st.miss || f > .7 && o.v > st.v + .2) && (f > .7 && o.lead > 1 || o.stuck > 1.5 && f > -.5 || st.opp || st.psi && Math.abs(st.psi) > (o.v > 1.5 ? .5 : .2) /* רכב נוסע שחתך אותנו בזמן פנייה הוא לא טעות שלנו */ || o.fix || st.errs.some(e => /^(yd|ry|lo|rl|st|sl|ml|so)$/.test(e.k) && st.s - e.s < 40)) };
   function solidCars(dt) { const d = st.v * dt + Math.sign(st.v) * .12, h = ego.hd, x = ego.x + Math.sin(h) * d, z = ego.z - Math.cos(h) * d; for (const o of cars) { if (!o.on || Math.abs(o.x - x) + Math.abs(o.z - z) > 9) continue; if (!obb(x, z, h, .84, 2.05, o.x, o.z, o.hd, .82, 2.05)) continue; const f = (o.x - ego.x) * Math.sin(h) - (o.z - ego.z) * Math.cos(h); if (f * st.v < 0 && Math.abs(f) > 1) continue; if (!o.hitT) { o.hitT = st.t; if (Math.abs(st.v) > .6 && fault(o)) err('cr' + Math.round(st.s / 30), 'x', 'התנגשת ברכב', true) } st.v = 0; o.v = 0; break } }
   // ---------- הבוחן מתערב רק כשהנהג כבר לא יכול לעצור לבד
   const late = (d, brk) => { const v = st.v, e = v * v; return v > .3 && e / (2 * HB) + .1 * v >= d && !(brk && e / (2 * BR) <= d) };
