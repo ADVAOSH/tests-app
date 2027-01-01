@@ -8,7 +8,7 @@ const CASES = [['stop', 'stop', 40], ['stop', 'stop', 15], ['light', 'light', 45
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }); let bad = 0;
   const p = await b.newPage({ viewport: { width: 844, height: 390 } }); p.on('pageerror', e => { bad++; console.log('PAGEERR', e.message) });
-  await p.addInitScript(() => localStorage.setItem('testi2', JSON.stringify({ onboarded: 1, seenHow: 1, voice: false, gyro: false, assist: true })));
+  await p.addInitScript(() => localStorage.setItem('testi2', JSON.stringify({ onboarded: 1, seenHow: 2, voice: false, gyro: false, easy: true })));
   await p.goto('http://localhost:8765/app/index.html?bot=1'); await p.waitForFunction(() => window.__app);
   for (const mode of ['lesson', 'test']) for (const [id, kind, kmh] of ONLY.length ? CASES.filter(c => ONLY.includes(c[1])) : CASES) for (const fair of [false, true]) {
     if (fair && (kind === 'solid' || kind === 'curb')) continue;

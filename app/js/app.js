@@ -194,13 +194,13 @@ function drawQuiz() { const el = $('quiz'), k = quiz.q[quiz.i];
 $('btnQuiz').onclick = startQuiz; $('btnSigns').onclick = () => { drawSigns(); show('signs') };
 $('btnRules0').onclick = () => { drawRules(); show('rules') }; $('btnFacts').onclick = () => show('facts');
 $('btnSettings').onclick = () => show('settings');
-function drawSettings() { $('setAssist').checked = store.d.assist; $('setVoice').checked = store.d.voice; $('setGyro').checked = store.d.gyro; $('setBig').checked = !!store.d.big; $('resetAsk').hidden = true }
+function drawSettings() { $('setAssist').checked = store.d.easy; $('setVoice').checked = store.d.voice; $('setGyro').checked = store.d.gyro; $('setBig').checked = !!store.d.big; $('resetAsk').hidden = true }
 
 // ---------- שיעור
 // בכל פתיחה של שיעור מוגרל מסלול חדש באותו אזור, עם אותן דרישות. אם אין כזה, נשארים עם מסלול ברירת המחדל
 function freshRoute(l) { const r = genRoute(l.n, { ...lessonOpt(l), starts: nearNodes(l.route[0], 2), tries: 260 }); return r && !r.miss ? [...r] : l.route }
 const stageDots = n => `<i class="dots" aria-hidden="true">${[1, 2, 3].map(k => `<b class="${k <= n ? 'on' : ''}"></b>`).join('')}</i>`;
-function openLesson(id, stage) { state.lesson = L(id); state.stage = stage || Math.min(3, lvOf(state.lesson) + 1); state.lroute = freshRoute(state.lesson); $('lAssist').checked = store.d.assist; show('lesson') }
+function openLesson(id, stage) { state.lesson = L(id); state.stage = stage || Math.min(3, lvOf(state.lesson) + 1); state.lroute = freshRoute(state.lesson); $('lAssist').checked = store.d.easy; show('lesson') }
 function drawLesson() {
   const l = state.lesson, route = state.lroute || l.route, i = LESSONS.indexOf(l), m = lessonMeta(l), pts = lessonPath(route, l.park);
   { const b = $('btnDrive'), open = lessonOpen(l); b.firstChild.textContent = open ? 'יוצאים' : 'פתיחה עם פס הכנה'; b.classList.toggle('green', open); b.classList.toggle('yel', !open) }
@@ -212,7 +212,7 @@ function drawLesson() {
 }
 function drawStages() { const lv = lvOf(state.lesson); $('lStages').innerHTML = Sc.STAGES.map(s => `<button role="radio" aria-checked="${s.n === state.stage}" data-s="${s.n}"><b>${s.n}. ${s.name}</b><small>${s.n <= lv ? 'עבר' : s.n === lv + 1 ? 'הבא' : 'אפשר לדלג לכאן'}</small></button>`).join(''); $('lStageSub').textContent = Sc.STAGES[state.stage - 1].sub + '.';
   $('lStages').querySelectorAll('button').forEach(b => b.onclick = () => { state.stage = +b.dataset.s; drawStages(); $('lStages').querySelector('[aria-checked=true]').focus({ preventScroll: true }) }) }
-$('lAssist').onchange = e => { store.d.assist = e.target.checked; store.save() };
+$('lAssist').onchange = e => { store.d.easy = e.target.checked; store.save() };
 $('btnDrive').onclick = () => { const l = state.lesson; if (!lessonOpen(l)) return openPass(); goFull(); const sg = state.stage; startDrive({ mode: sg === 3 ? 'test' : 'lesson', hints: sg === 1, route: state.lroute || l.route, sky: ['', '', 'cloud', 'morn'][Math.floor(Math.random() * 4)], ...simOpts(l), ...(sg > 1 ? { teach: false } : {}), demo: sg === 1 && l.teach && !lvOf(l), intro: lessonIntro(l) }, { lesson: l, stage: sg, title: l.title }) };
 
 // ---------- טסט
@@ -230,8 +230,8 @@ $('tTypes').querySelectorAll('button').forEach(b => b.onclick = () => { store.d.
 $('btnTType').onclick = () => { $('ttModal').hidden = false; const on = $('tTypes').querySelector('.on') || $('tTypes').firstElementChild; on.scrollIntoView({ block: 'center' }); try { on.focus({ preventScroll: true }) } catch (e) { } };
 $('btnTTClose').onclick = closeTT;
 const openTest = () => show('test');
-function drawTest() { $('tAssist').checked = store.d.assist; const t = store.d.tests[store.d.tests.length - 1], b = $('tLast'); b.hidden = !(t && store.d.last && store.d.last.mode === 'test'); if (t) b.textContent = 'הטסט האחרון: ' + (t.pass ? 'עברת' : 'לא עברת'); drawTestType() }
-$('tAssist').onchange = e => { store.d.assist = e.target.checked; store.save() };
+function drawTest() { $('tAssist').checked = store.d.easy; const t = store.d.tests[store.d.tests.length - 1], b = $('tLast'); b.hidden = !(t && store.d.last && store.d.last.mode === 'test'); if (t) b.textContent = 'הטסט האחרון: ' + (t.pass ? 'עברת' : 'לא עברת'); drawTestType() }
+$('tAssist').onchange = e => { store.d.easy = e.target.checked; store.save() };
 function openLast() { const l = store.d.last; if (!l) return; state.res = l.res; state.ctx = { title: l.title || 'טסט מלא', mode: l.mode, lesson: l.lessonId ? L(l.lessonId) : null, stage: l.stage || 1, when: l.when }; state.cfg = l.cfg; show('report') }
 $('tLast').onclick = $('btnLast').onclick = openLast;
 function testCfg() { let t = ttype(); if (t.id === 'rand') { const c = TESTS.filter(x => x.id !== 'weak' && x.id !== 'long' && x.id !== 'cross' && x.id !== 'daily'); t = c[Math.floor(Math.random() * c.length)] }
@@ -271,13 +271,13 @@ async function startDrive(cfg, ctx) {
   // אם התלת מימד לא נפתח במכשיר (אין WebGL, נגמר הזיכרון), חוזרים למפה עם הסבר במקום להיתקע על מסך הטעינה
   try { const { createDrive } = await import('./sim.js'); if (state.drive) { const old = state.drive; state.drive = null; old.dispose() }
     if (state.screen !== 'drive') { $('loading').hidden = true; return }
-    const drv = state.drive = createDrive({ ...cfg, assist: store.d.assist, voice: store.d.voice, gyro: store.d.gyro, bot: DEBUG }, { onFinish: finishDrive, onQuit: () => pauseDrive(true) }); if (DEBUG) window.__drive = drv;
+    const drv = state.drive = createDrive({ ...cfg, assist: !!store.d.easy, voice: store.d.voice, gyro: store.d.gyro, bot: DEBUG }, { onFinish: finishDrive, onQuit: () => pauseDrive(true) }); if (DEBUG) window.__drive = drv;
     const cv = $('simRoot').querySelector('canvas'); if (cv) cv.addEventListener('webglcontextlost', e => { if (state.drive !== drv) return; e.preventDefault(); quitDrive(); toast('התצוגה התלת ממדית נסגרה על ידי המכשיר. אפשר להתחיל את הנסיעה מחדש.') });
   } catch (e) { console.error(e); $('loading').hidden = true; quitDrive(); toast('לא הצלחנו לפתוח את הנסיעה במכשיר הזה. כדאי לסגור אפליקציות אחרות ולנסות שוב.'); return }
   $('loading').hidden = true;
   const begin = () => { if (!state.drive) return; if (portraitMq.matches) { const h = () => { if (!portraitMq.matches) { portraitMq.removeEventListener('change', h); setTimeout(begin, 500) } }; portraitMq.addEventListener('change', h); return } state.drive.start() };
   $('pause').hidden = true;
-  if (!store.d.seenHow) openHow(() => { store.d.seenHow = 1; store.save(); begin() }); else begin();
+  if (store.d.seenHow !== 2) openHow(() => { store.d.seenHow = 2; /* ההגה השתנה, אז ההסבר מופיע שוב פעם אחת */ store.save(); begin() }); else begin();
 }
 // "איך נוהגים" נפתח מכל מקום: בתחילת נסיעה, מכפתור העזרה, מההפסקה ומההגדרות
 function openHow(then) { const h = $('howto'); h.hidden = false; h.querySelector('ol').scrollTop = 0; $('btnHowGo').textContent = state.screen === 'drive' ? 'הבנתי, נוסעים' : 'הבנתי'; $('btnHowGo').onclick = () => { h.hidden = true; then && then() }; $('btnHowGo').focus({ preventScroll: true }) }
@@ -424,7 +424,7 @@ $('factList').innerHTML = FACTS.map(([t, x]) => `<li><b>${t}</b><span>${x}</span
 
 // ---------- הגדרות ופתיחה
 $('setDate').onchange = e => { store.d.testDate = e.target.value || null; store.save() };
-for (const [id, k] of [['setAssist', 'assist'], ['setVoice', 'voice'], ['setGyro', 'gyro']]) $(id).onchange = e => { store.d[k] = e.target.checked; store.save(); if (k === 'gyro') motion = '' };
+for (const [id, k] of [['setAssist', 'easy'], ['setVoice', 'voice'], ['setGyro', 'gyro']]) $(id).onchange = e => { store.d[k] = e.target.checked; store.save(); if (k === 'gyro') motion = '' };
 const applyBig = () => document.body.classList.toggle('bigtxt', !!store.d.big); applyBig();
 $('setBig').onchange = e => { store.d.big = e.target.checked; store.save(); applyBig() };
 // עזרה תוך כדי נסיעה: עוצר את הסימולציה ומציג שוב את "איך נוהגים"

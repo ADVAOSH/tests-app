@@ -1,7 +1,7 @@
 // בודק שמסך הנהיגה לא מסתיר את הדרך: נוסע בשיעורים, עוצר במצבים חשובים, ומודד כמה מהכביש, מהתמרורים,
 // מהרמזורים, מהולכי הרגל ומהמראות נמצא מתחת לכפתור או להודעה. מודד רק מה שנראה דרך השמשה (לא מאחורי לוח המחוונים).
 // קודם מפעילים שרת מקומי משורש הריפו: python3 -m http.server 8765
-// שימוש: node tools/hud-check.cjs [רוחבxגובה ...] [--big] [--safe] [--out=תיקייה לצילומים] [--url=כתובת]
+// שימוש: node tools/hud-check.cjs [רוחבxגובה ...] [--big] [--easy = כפתורי הגה במקום הגה עגול] [--safe] [--out=תיקייה לצילומים] [--url=כתובת]
 const { chromium } = require('playwright'), fs = require('fs');
 const args = process.argv.slice(2), opt = k => { const a = args.find(x => x.startsWith('--' + k)); return a ? a.split('=')[1] || '1' : '' };
 const sizes = args.filter(a => /^\d+x\d+$/.test(a)).map(a => a.split('x').map(Number)), OUT = opt('out'), URL_ = opt('url') || 'http://localhost:8765/app/index.html';
@@ -13,7 +13,7 @@ const CASES = [['start', 'start', { belt: 1 }], ['ped', 'ped', { feat: 'cw', m: 
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }); let fail = 0;
   for (const [w, h] of sizes) {
     const p = await b.newPage({ viewport: { width: w, height: h } }); p.on('pageerror', e => { fail++; console.log('PAGEERR', e.message) });
-    await p.addInitScript(big => { localStorage.setItem('testi2', JSON.stringify({ onboarded: 1, seenHow: 1, voice: false, gyro: false, assist: true, big })) }, !!opt('big'));
+    await p.addInitScript(({ big, easy }) => { localStorage.setItem('testi2', JSON.stringify({ onboarded: 1, seenHow: 2, voice: false, gyro: false, easy, big })) }, { big: !!opt('big'), easy: !!opt('easy') });
     await p.goto(URL_ + '?bot=1'); await p.waitForFunction(() => window.__app);
     // שוליים בטוחים של טלפון עם מגרעת, לרוחב
     if (opt('safe')) await p.addStyleTag({ content: ':root{--sl:47px!important;--sr:47px!important;--sb:21px!important}' });
@@ -26,7 +26,7 @@ const CASES = [['start', 'start', { belt: 1 }], ['ped', 'ped', { feat: 'cw', m: 
         let n = 0; while (!st.done && n++ < 6000 && !hit()) { st.t += .05; d.step(.05) } Math.random = mr; if (st.done || n >= 6000) { await new Promise(r => setTimeout(r, 1600)); A.show('home'); return null }
         if (c.belt) $('belt').hidden = false; if (c.rev && !c.fwd) { e.gear = -1; e.v = 0 } if (c.err) { $('err').textContent = 'לא אותתת ימינה לפני היציאה מהכיכר'; $('err').classList.add('on') }
         d.inp.lookYaw = d.inp.lookPitch = 0; await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
-        const W = innerWidth, H = innerHeight, V = new T.Vector3(), ray = new T.Raycaster(), vis = [...document.querySelectorAll('#ex,#err.on,#pdone,#pDemo,#pAgain,#belt,#street,#lanes,#clu,#hud .hb,#hud .ped,#gear,#hud .st,#hud .sig,#hud .mir,#rcam')].filter(x => x.offsetParent && !x.hidden).map(x => [x.id, x.getBoundingClientRect()]);
+        const W = innerWidth, H = innerHeight, V = new T.Vector3(), ray = new T.Raycaster(), vis = [...document.querySelectorAll('#ex,#err.on,#pdone,#pDemo,#pAgain,#belt,#street,#lanes,#clu,#hud .hb,#hud .ped,#gear,#hud .st,#hud .wh,#hud .sig,#hud .mir,#rcam')].filter(x => x.offsetParent && !x.hidden).map(x => [x.id, x.getBoundingClientRect()]);
         const out = {}, by = {}; const pt = (kind, x, y, z, own) => { V.set(x, y, z).project(d.cam); if (V.z > 1 || Math.abs(V.x) > 1 || Math.abs(V.y) > 1) return; const sx = (V.x + 1) / 2 * W, sy = (1 - V.y) / 2 * H;
           if (!own) { ray.setFromCamera(new T.Vector2(V.x, V.y), d.cam); if (ray.intersectObjects(d.cab.children, true).length) return }
           const o = out[kind] ||= [0, 0]; o[1]++; const k = vis.find(([, r]) => sx > r.left && sx < r.right && sy > r.top && sy < r.bottom); if (k) { o[0]++; by[kind + '<' + k[0]] = (by[kind + '<' + k[0]] || 0) + 1 } };
