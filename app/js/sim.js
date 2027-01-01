@@ -6,7 +6,7 @@ import { DRAW } from './signs.js';
 import { AY, shiftLen, refAt as curveAt, lean, reach, OPP_HOLD, glide, settle, turned, gaze, TURN, steerReal, steerMax, wheelFor } from './feel.js';
 import { createWheel } from './wheel.js';
 import { createPark, measure, PCAP, STALL } from './park.js';
-import { loadGfx, bake, Mat, setupSky, setupShadows, createReflection, mirrorType, surf, tier, setTier, probe } from './gfx.js';
+import { loadGfx, bake, Mat, setupSky, setupShadows, createReflection, mirrorType, surf, tier, setTier, probe, resetSun } from './gfx.js';
 import * as GW from './gfx-world.js';
 import { createCabin } from './cabin.js';
 
@@ -121,11 +121,11 @@ export function createDrive(cfg, hooks = {}) {
   const feats = segs.flatMap(g => g.feats);
 
   // ---------- רנדרר וסצנה
-  const R = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); R.setPixelRatio(Math.min(devicePixelRatio, tier() ? 1.5 : 1.1)); R.domElement.id = 'simCanvas';
+  const R = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); R.setPixelRatio(Math.min(devicePixelRatio, tier() > 1 ? 2 : tier() ? 1.5 : 1.1)); R.domElement.id = 'simCanvas';
   $('simRoot').prepend(R.domElement);
   const S = new T.Scene(), TR = tier(), FAR = TR ? 440 : 300;
   // שעה ביום ומזג אוויר: שמיים מצולמים, ומהם גם האור וההשתקפויות. "low" = שמש נמוכה מולך, רואים פחות טוב
-  const low = cfg.sky === 'low' && !cfg.rain, lowH = segs[Math.floor(segs.length / 2)].hd, sky = setupSky(R, S, moodOf(cfg), { dir: low ? new T.Vector3(Math.sin(lowH) * 60, 21, -Math.cos(lowH) * 60).normalize() : undefined, radius: FAR * .96 }), sun = sky.sun;
+  resetSun(); const low = cfg.sky === 'low' && !cfg.rain, lowH = segs[Math.floor(segs.length / 2)].hd, sky = setupSky(R, S, moodOf(cfg), { dir: low ? new T.Vector3(Math.sin(lowH) * 60, 21, -Math.cos(lowH) * 60).normalize() : undefined, radius: FAR * .96 }), sun = sky.sun;
   S.fog.far = Math.min(S.fog.far, 430); if (!TR) { S.fog.far = Math.min(S.fog.far, 285); S.fog.near = Math.min(S.fog.near, 60) }
   const shade = TR && !cfg.rain ? setupShadows(R, sun, sun.position.clone().normalize(), 72, TR > 1 ? 2048 : 1024) : null, flats = [];
   const BR = cfg.rain ? 4.7 : 6.5; let rain = null, wipers = []; // בגשם הבלימה ארוכה יותר ורואים פחות רחוק
@@ -837,7 +837,7 @@ if (!HINT) { instr(PT === 'par' ? SAYT.parkPar : SAYT.parkPerp); return }
     if (st.frame % q.mir === 0 && !park.demo) { const m = mirrors[(st.frame / q.mir | 0) % 3]; m.cam.position.copy(m.cpos).applyMatrix4(cab.matrixWorld); m.cam.rotation.set(0, -ego.hd + m.yaw, 0);
       for (const o of mirrors) o.m.visible = o.fr.visible = false; R.setRenderTarget(m.rt); R.render(S, m.cam); for (const o of mirrors) o.m.visible = o.fr.visible = true }
     if (refl && q.refl && !park.demo && st.frame % 2) refl.draw(cam);
-    R.setRenderTarget(null); R.render(S, cam);
+    R.setRenderTarget(null); if (!sunG && !park.demo) sky.glare(R, cam, dtG); R.render(S, cam);
     const rv = ego.gear < 0 && !park.demo; $('rcam').hidden = !rv; $('pdone').hidden = !park.zone || st.done || !!park.demo || (COACH && !(PK.cur().id === 'end' && Math.abs(ego.v) < .3 && measure(PT, pose(), PS).lvl >= 0)); if (PK) parkHud(); $('hud').classList.toggle('pk', park.zone);
     if (!rv) rcBox = null; if (rv) { rcamC.position.set(0, 1.05, 2.15).applyMatrix4(cab.matrixWorld); rcamC.rotation.set(-28 * DEG, -ego.hd + Math.PI, 0, 'YXZ'); R.setRenderTarget(rcamT); R.render(S, rcamC); R.setRenderTarget(null);
       const [b, c] = rcBox ||= [$('rcam').getBoundingClientRect(), R.domElement.getBoundingClientRect()], Wd = c.width, Hd = c.height; ocam.right = Wd; ocam.top = Hd; ocam.updateProjectionMatrix(); rq.scale.set(b.width, b.height, 1); rq.position.set(b.left - c.left + b.width / 2, Hd - (b.top - c.top + b.height / 2), 0);
@@ -850,8 +850,8 @@ if (!HINT) { instr(PT === 'par' ? SAYT.parkPar : SAYT.parkPerp); return }
   }
   let prev = performance.now(), redraw = true, rcBox = null; // בהפסקה לא מציירים שוב ושוב את אותה תמונה: חוסך סוללה וחום
   // איכות מסתגלת: אם הפריימים איטיים מורידים רזולוציה ואת קצב המראות, עד שהנסיעה חלקה
-  const q = { pr: Math.min(devicePixelRatio || 1, TR ? 1.5 : 1.1), mir: 1, ft: 16, n: 0, refl: true };
-  function tune(ms) { q.ft += (Math.min(ms, 100) - q.ft) * .06; if (++q.n < 75) return; q.n = 0; if (q.ft < 21) return; if (q.ft > 45 && !q.end) { if (refl && q.refl) { q.refl = false; refl.off() } q.mir = 4; q.pr = .8; R.setPixelRatio(q.pr); fit(); q.end = true; setTier(TR - 1) } /* לאט מאוד: כל ההורדות בבת אחת */ else if (q.mir < 2) q.mir = 2; else if (refl && q.refl) { q.refl = false; refl.off() } else if (q.pr > .8) { q.pr = Math.max(.8, q.pr - .2); R.setPixelRatio(q.pr); fit() } else if (q.mir < 4) q.mir = 4; else if (!q.end) { q.end = true; setTier(TR - 1) } q.ft = 16 }
+  const q = { pr: Math.min(devicePixelRatio || 1, TR > 1 ? 2 : TR ? 1.5 : 1.1), mir: 1, ft: 16, n: 0, refl: true };
+  function tune(ms) { q.ft += (Math.min(ms, 100) - q.ft) * .06; if (++q.n < 75) return; q.n = 0; if (q.ft < 21) return; if (q.ft > 45 && !q.end) { if (refl && q.refl) { q.refl = false; refl.off() } q.mir = 4; q.pr = .8; R.setPixelRatio(q.pr); fit(); q.end = true; setTier(TR - 1) } /* לאט מאוד: כל ההורדות בבת אחת */ else if (q.mir < 2) q.mir = 2; else if (refl && q.refl) { q.refl = false; refl.off() } else if (q.pr > 1.01) { q.pr = Math.max(1, q.pr * .85); R.setPixelRatio(q.pr); fit() } else if (q.mir < 4) q.mir = 4; else if (q.pr > .8) { q.pr = .8; R.setPixelRatio(q.pr); fit() } else if (!q.end) { q.end = true; setTier(TR - 1) } q.ft = 16 }
   function loop(now) { if (disposed) return; const raw = now - prev, dt = Math.min(.05, raw / 1000); prev = now; if (st.run && !st.done) { st.t += dt; step(dt); if (!cfg.bot) tune(raw) } else if (!cfg.bot && !redraw) { raf = requestAnimationFrame(loop); return } redraw = false; render(); raf = requestAnimationFrame(loop) }
   function fit() { const el = $('simRoot'), w = el.clientWidth, h = el.clientHeight; if (!w || !h) return; R.setSize(w, h, false); R.domElement.style.width = w + 'px'; R.domElement.style.height = h + 'px'; cam.aspect = w / h; cam.updateProjectionMatrix(); redraw = true; rcBox = null }
   ['resize', 'orientationchange'].forEach(t => on(window, t, () => { if (t === 'orientationchange') gy0 = null; fit(); setTimeout(fit, 300); setTimeout(fit, 900) })); if (window.visualViewport) on(visualViewport, 'resize', fit);

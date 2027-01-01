@@ -6,7 +6,7 @@ import { loadPeople } from './people.js';
 const base = new URL('../gfx/', import.meta.url).href, TX = {}, SKY = {};
 export const SUN = new T.Vector3(-.52, .74, .42).normalize(); // כיוון השמש בשני העולמות
 // דרגת איכות: 2 מלאה, 1 בלי השתקפות חיה בכביש, 0 לטלפון חלש (בלי צללים ובלי מפות בליטות). נשמרת בין נסיעות
-const KEY = 'testi-gfx', cl = v => Math.max(0, Math.min(2, v | 0));
+const KEY = 'testi-gfx2', cl = v => Math.max(0, Math.min(2, v | 0));
 export const tier = () => { try { const v = localStorage.getItem(KEY); if (v !== null) return cl(+v); const m = navigator.deviceMemory || 8; return m <= 2 ? 0 : m <= 4 ? 1 : 2 } catch (e) { return 2 } };
 // אם הנסיעה לא הייתה חלקה גם אחרי כל ההורדות, הנסיעה הבאה מתחילה בדרגה אחת פחות
 export const setTier = v => { try { localStorage.setItem(KEY, cl(v)) } catch (e) { } };
@@ -16,11 +16,11 @@ const fresh = []; let built = null; export const onTier = f => { fresh.push(f) }
 export const measured = () => { try { return localStorage.getItem(KEY) !== null } catch (e) { return true } };
 export function probe(R, draw) { if (measured()) return false; const gl = R.getContext(), px = new Uint8Array(4), one = () => { const a = performance.now(); draw(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return performance.now() - a }; for (let i = 0; i < 4; i++) one(); const ms = [one(), one(), one(), one(), one()].sort((a, b) => a - b)[2], t = tier(), n = ms > 50 ? 0 : ms > 28 ? Math.max(0, t - 1) : t; setTier(n); return n < t }
 
-const img = (n, o = {}) => TX[n] ||= new T.TextureLoader().loadAsync(base + n + '.webp').then(t => { t.wrapS = t.wrapT = o.clamp ? T.ClampToEdgeWrapping : T.RepeatWrapping; if (!o.data) t.colorSpace = T.SRGBColorSpace; t.anisotropy = o.an || (o.data ? 2 : tier() > 1 ? 6 : 3); return TX[n] = t }).catch(() => { TX[n] = null; return null });
+const img = (n, o = {}) => TX[n] ||= new T.TextureLoader().loadAsync(base + n + '.webp').then(t => { t.wrapS = t.wrapT = o.clamp ? T.ClampToEdgeWrapping : T.RepeatWrapping; if (!o.data) t.colorSpace = T.SRGBColorSpace; t.anisotropy = o.an || (o.data ? 4 : tier() > 1 ? 16 : 4); return TX[n] = t }).catch(() => { TX[n] = null; return null });
 export const tx = n => TX[n] && TX[n].isTexture ? TX[n] : null;
 // מפת השתקפות קטנה (256x128, RGBE) שמסובבת כך שהשמש בה נמצאת בכיוון של SUN
 const AZ = { day: 214.1, grey: 168, low: 220.4 };
-async function sky(kind) { if (SKY[kind]) return; const [b, t] = await Promise.all([fetch(base + `env-${kind}.bin`).then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer() }), img('sky-' + kind, { an: 1 })]).catch(() => [null, null]); if (!b) return; const s = new Uint8Array(b), W = 256, H = 128, o = new Uint16Array(W * H * 4);
+async function sky(kind) { if (SKY[kind]) return; const [b, t] = await Promise.all([fetch(base + `env-${kind}.bin`).then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer() }), img('sky-' + kind + (kind !== 'grey' && tier() > 1 && Math.max(screen.width, screen.height) * (devicePixelRatio || 1) > 1500 ? '-l' : ''), { an: 1 })]).catch(() => [null, null]); if (!b) return; const s = new Uint8Array(b), W = 256, H = 128, o = new Uint16Array(W * H * 4);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4, j = ((H - 1 - y) * W + x) * 4, f = Math.pow(2, s[i + 3] - 136); const lu = (s[i] * .3 + s[i + 1] * .55 + s[i + 2] * .15) * f; for (let k = 0; k < 3; k++) o[j + k] = T.DataUtils.toHalfFloat((s[i + k] * f) * .6 + lu * .4); o[j + 3] = 15360 }
   const e = new T.DataTexture(o, W, H, T.RGBAFormat, T.HalfFloatType); e.mapping = T.EquirectangularReflectionMapping; e.minFilter = e.magFilter = T.LinearFilter; e.wrapS = T.RepeatWrapping; e.needsUpdate = true; SKY[kind] = { env: e, map: t } }
 export function loadGfx(kinds = ['day'], names) { const n = tier() > 0; if (built !== null && built !== tier()) for (const f of fresh) f(); built = tier(); return Promise.all([...kinds.map(sky), loadPeople(names), img(n ? 'plants' : 'plants-s', { clamp: 1, an: 4 }), ...['asphalt', 'paving', 'grass', 'dirt', 'stucco', 'stone', 'roof', 'hedge'].map(k => img('tex/' + k)), ...(n ? ['asphalt-n', 'paving-n', 'stucco-n', 'stone-n', 'leather-n'].map(k => img('tex/' + k, { data: 1 })) : [])]) }
@@ -73,11 +73,11 @@ export function surf(name, { map, n, k = 4, rough = .9, metal = 0, ns = 1, mac, 
   if (offset) Object.assign(M, { polygonOffset: true, polygonOffsetFactor: -offset, polygonOffsetUnits: -offset * 4 });
   M.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <uv_vertex>', WUV(k)); if (mac) s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', MAC(...mac)); if (wet) wetShader(s) }; M.customProgramCacheKey = () => 'w' + k + (mac || '') + (wet ? 1 : 0); M.userData.keep = true; return cache[id] = M }
 // אותם חומרים לעולם שבו קואורדינטות המרקם כבר נמצאות בצורה (הערים)
-export function pbr(o) { const { n, ns = 1, ...r } = o, N = tier() > 0 && n ? tx('tex/' + n) : null, m = Mat({ roughness: .9, metalness: 0, ...r, normalMap: N }); if (N) m.normalScale.set(ns, ns); return m }
+export function pbr(o) { const { n, ns = 1, ...r } = o, N = tier() > 0 && n ? tx('tex/' + n) : null, m = Mat({ roughness: .84, metalness: 0, ...r, normalMap: N }); if (N) m.normalScale.set(ns, ns); return m }
 
 // ---------- שמיים, אור והשתקפות
 // מזג אוויר: [שמיים, עוצמת השמש, צבע השמש, עוצמת אור השמיים, חשיפה, צבע האובך, תחילת האובך, סופו]
-const MOOD = { '': ['day', 4.1, 0xfff0dc, 1.75, .8, 0xb9cbdc, 90, 520], cloud: ['grey', 1.1, 0xf4f4ff, .62, .74, 0xc3c8cc, 80, 430], morn: ['day', 3.9, 0xffe2b8, 1.6, .8, 0xd3d3cd, 60, 420], low: ['low', 3.6, 0xffb36b, 1.05, .82, 0xe0bd98, 45, 330], rain: ['grey', .35, 0xe4ebf2, .46, .74, 0x9da5ab, 25, 230], city: ['day', 4.1, 0xfff0dc, 1.75, .8, 0xbfd0df, 380, 1500], hill: ['day', 4.1, 0xfff0dc, 1.75, .8, 0xcbd7df, 200, 1100] };
+const MOOD = { '': ['day', 4.1, 0xfff0dc, 1.75, .8, 0xb9cbdc, 90, 520], cloud: ['grey', 1.1, 0xf4f4ff, .62, .74, 0xc3c8cc, 80, 430], morn: ['day', 3.9, 0xffe2b8, 1.6, .8, 0xd3d3cd, 60, 420], low: ['low', 3.6, 0xffb36b, 1.05, .82, 0xe0bd98, 45, 330], rain: ['grey', .35, 0xe4ebf2, .46, .74, 0x9da5ab, 25, 230], city: ['day', 5.2, 0xfff0d8, 1.35, .8, 0xbfd0df, 380, 1500], hill: ['day', 5.2, 0xfff0d8, 1.35, .8, 0xcbd7df, 200, 1100], dusk: ['low', 4.6, 0xffc07a, 1.2, .86, 0xe2c6a8, 200, 1300] };
 export function setupSky(R, S, mood = '', { dir = SUN, radius = 1000 } = {}) {
   const [kind, si, sc, ei, ex, fog, f0, f1] = MOOD[mood] || MOOD[''], K = SKY[kind]; R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = ex; S.background = new T.Color(fog); S.fog = new T.Fog(fog, f0, f1);
   const sun = new T.DirectionalLight(sc, si); S.add(sun, sun.target); sun.position.copy(dir).multiplyScalar(200); let dome = null, rt = null;
@@ -89,7 +89,24 @@ export function setupSky(R, S, mood = '', { dir = SUN, radius = 1000 } = {}) {
   else S.add(new T.HemisphereLight(0xdde9ff, 0xa89c82, 2));
   // צבע האובך עובר את אותו איזון חשיפה כמו העולם, ולכן מחשבים אותו הפוך כדי שיתלכד עם השמיים
   const inv = c => { const L = (v) => { let a = 0, b = 12; for (let i = 0; i < 30; i++) { const m = (a + b) / 2, x = m * ex / .6; (x * (x + .0245786) - .000090537) / (x * (.983729 * x + .432951) + .238081) < v ? a = m : b = m } return a }; return new T.Color(L(c.r), L(c.g), L(c.b)) }; S.fog.color.copy(inv(new T.Color(fog))); 
-  return { sun, dome, kind, dispose() { rt && rt.dispose() } } }
+  const glow = dome && kind !== 'grey' ? sunGlow(S, dome, dir, radius, sc, kind === 'low' ? 1 : .8) : null;
+  return { sun, dome, kind, glare: glow ? glow.update : () => { }, dispose() { rt && rt.dispose() } } }
+// השמש עצמה, ההילה שלה, והסינוור בשמשה כשנוסעים מולה. שאילתת הסתרה של כרטיס המסך אומרת אם השמש באמת נראית עכשיו,
+// ולכן הסינוור נעלם מאחורי בית, עץ או תקרת הרכב
+let glowT; function sunGlow(S, dome, dir, radius, color, k) {
+  if (!glowT) { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), q = g.createRadialGradient(128, 128, 0, 128, 128, 128); for (const [a, v] of [[0, 1], [.035, 1], [.06, .62], [.12, .3], [.25, .12], [.5, .035], [1, 0]]) q.addColorStop(a, `rgba(255,255,255,${v})`); g.fillStyle = q; g.fillRect(0, 0, 256, 256); glowT = new T.CanvasTexture(c); glowT.colorSpace = T.SRGBColorSpace }
+  const d = dir.clone().normalize(), add = o => new T.MeshBasicMaterial({ map: glowT, color, transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false, ...o }), R0 = radius * .92;
+  const disc = new T.Mesh(new T.PlaneGeometry(R0 * .5, R0 * .5), add({ opacity: k })); disc.position.copy(d).multiplyScalar(R0); disc.renderOrder = 6; disc.frustumCulled = false; const holder = new T.Group(); holder.add(disc); S.add(holder); disc.lookAt(0, 0, 0);
+  const pin = new T.Mesh(new T.PlaneGeometry(R0 * .018, R0 * .018), new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false, fog: false })); pin.position.copy(disc.position); pin.quaternion.copy(disc.quaternion); pin.renderOrder = 7; pin.frustumCulled = false; holder.add(pin);
+  const veil = new T.Mesh(new T.PlaneGeometry(1, 1), add({ opacity: 0, depthTest: false })); veil.renderOrder = 50; veil.visible = false; veil.frustumCulled = false; veil.layers.set(3); S.add(veil);
+  let main = null, q = null, wait = false, on = 0, seen = 0; pin.onBeforeRender = (R, _, c) => { const gl = R.getContext(); if (c !== main || wait || !gl.createQuery) return; q ||= gl.createQuery(); gl.beginQuery(gl.ANY_SAMPLES_PASSED, q); wait = 1 }; pin.onAfterRender = R => { if (wait === 1) { const gl = R.getContext(); gl.endQuery(gl.ANY_SAMPLES_PASSED); wait = 2 } };
+  const v = new T.Vector3(), f = new T.Vector3();
+  return { update(R, cam, dt = .016) { main = cam; cam.layers.enable(3); holder.position.set(cam.position.x, dome.position.y, cam.position.z); const gl = R.getContext(); if (wait === 2 && gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)) { on = gl.getQueryParameter(q, gl.QUERY_RESULT); wait = false }
+    f.set(0, 0, -1).applyQuaternion(cam.quaternion); const a = Math.max(0, f.dot(d)); seen += ((on && a > .3 ? 1 : 0) - seen) * Math.min(1, dt * 7); const o = seen * k * (.25 + .55 * a ** 6); veil.visible = o > .01; if (!veil.visible) return; veil.material.opacity = o; v.copy(d).multiplyScalar(1.2).add(cam.position); veil.position.copy(v); veil.quaternion.copy(cam.quaternion); veil.scale.setScalar(3.4) } } }
+// הכיוון של השמש לנסיעה הזאת. בחורף בארץ היא בדרום, ולכן בוחרים בין בוקר, צהריים ואחר הצהריים את השעה שבה רוב המסלול מואר מהצד:
+// ככה רואים צללים על הכביש והחזיתות מקבלות נפח. paths = [כיוון נסיעה ברדיאנים, אורך]
+export function pickSun(list, el = 40) { const L = []; for (let a = 115; a <= 245; a += 10) { const r = a * Math.PI / 180; let s = 0, w = 0; for (const [h, l] of list) { const d = Math.cos(h - r); s += l * (1 - d * d + (d > 0 ? .12 : 0)); w += l } L.push([s / (w || 1), r]) } L.sort((a, b) => b[0] - a[0]); const r = L[Math.floor(Math.random() * 4)][1], e = el * Math.PI / 180; return SUN.set(Math.sin(r) * Math.cos(e), Math.sin(e), -Math.cos(r) * Math.cos(e)) }
+export const resetSun = () => SUN.set(-.52, .74, .42).normalize();
 // צללי השמש: מצוירים מחדש רק אחרי תזוזה, כי הבתים והעצים לא זזים. ככה הטלפון עומד בזה
 export function setupShadows(R, sun, dir = SUN, size = 78, px = 2048) { R.shadowMap.enabled = true; R.shadowMap.type = T.PCFShadowMap; R.shadowMap.autoUpdate = false; sun.castShadow = true; Object.assign(sun.shadow.camera, { left: -size, right: size, top: size, bottom: -size, near: 10, far: 420 }); sun.shadow.mapSize.set(px, px); sun.shadow.normalBias = .05; sun.shadow.bias = -.0005; let X = 1e9, Z = 1e9, H = 9;
   return (x, y, z, hd) => { if (Math.hypot(x - X, z - Z) < 12 && Math.abs(Math.atan2(Math.sin(hd - H), Math.cos(hd - H))) < .5) return false; X = x; Z = z; H = hd; const q = size * 2 / px, a = Math.round((x + Math.sin(hd) * size * .6) / q) * q, b = Math.round((z - Math.cos(hd) * size * .6) / q) * q; sun.target.position.set(a, y, b); sun.position.set(a, y, b).addScaledVector(dir, 200); R.shadowMap.needsUpdate = true; return true } }
