@@ -93,5 +93,8 @@ const fake = ({ platform, owned, fail }) => {
       if (name === 'test') ok(await p.evaluate(() => { const b = document.getElementById('btnShut').getBoundingClientRect(); return b.bottom <= innerHeight }), `${w}x${h}${big ? ' גדול' : ''} כפתור הפס בטסט נראה בלי גלילה`);
       ok(!r.length, `${w}x${h}${big ? ' גדול' : ''} ${name} ${r.join(', ')}`); if (name !== 'lessons' || w === 390) await shot(p, `${name}-${w}x${h}${big ? '-big' : ''}`) }
     await p.context().close() }
+  // מחיקת כל הנתונים: נשארים רק הפס ורשומה נקייה. תיקון טעות בשיעור נעול מוביל לפס
+  { const p = await open({}, '?bot=1&pay=locked'); const left = await p.evaluate(() => { for (const k of ['testi_cities', 'testi_drawn', 'testi_map', 'testi-gfx', 'testi-real-lv2', 'testi_new', 'testi_pass']) localStorage.setItem(k, '1'); document.getElementById('btnResetYes').click(); return Object.keys(localStorage).sort().join(' ') }); ok(left === 'testi2 testi_pass', 'מחיקת כל הנתונים משאירה רק: ' + left);
+    await p.evaluate(() => { localStorage.removeItem('testi_pass') }); await p.reload(); await p.waitForFunction(() => window.__app); await p.evaluate(() => { __app.state.ctx = { lesson: __app.LESSONS[10] }; __app.state.rt = { i: 0 }; __app.state.res = { errs: [{}] }; __app.driveRetry() }); await T(p); ok(await vis(p, '#pass'), 'תיקון טעות בשיעור נעול מוביל לפס'); await p.context().close() }
   ok(!errs.length, 'בלי שגיאות דף ' + errs.join(' | ')); console.log(`${n - bad}/${n}`); await b.close(); process.exit(bad ? 1 : 0);
 })();
