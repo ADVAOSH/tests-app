@@ -365,7 +365,7 @@ function drawRetry() { const { i, mode, why } = state.rt, e = state.res.errs[i],
   const b = $('btnFix'), o = $('btnFixBack'); if (mode === 'ok') { b.textContent = nx ? 'לטעות הבאה' : 'לדוח'; b.onclick = () => nx ? openRetry(nx[1]) : toReport() } else { b.textContent = mode === 'brief' ? 'נוסעים' : 'עוד ניסיון'; b.onclick = driveRetry }
   o.textContent = 'לדוח'; o.hidden = mode === 'ok' && !nx; o.onclick = toReport }
 function toReport() { stack = stack.filter(x => x !== 'retry' && x !== 'stopped' && x !== 'report'); show('report') }
-function driveRetry() { const i = state.rt.i, c = retryOf(state.res.errs[i]); if (!c) return toReport(); goFull(); startDrive(c, { retry: 1, i, title: 'תיקון' }) }
+function driveRetry() { if (state.ctx.lesson && !lessonOpen(state.ctx.lesson)) return openPass(); const i = state.rt.i, c = retryOf(state.res.errs[i]); if (!c) return toReport(); goFull(); startDrive(c, { retry: 1, i, title: 'תיקון' }) }
 function finishRetry(res, ctx) { const e = state.res.errs[ctx.i], ok = Sc.retryOk(e.k, res.errs, res.complete), other = !ok && !res.errs.some(x => x.k === e.k) && res.errs.find(x => Sc.fatalOf(x));
   if (ok) { e.fixed = 1; const d = store.d, w = d.weak[e.k]; if (w && --w.n <= 0) delete d.weak[e.k]; if (d.last) d.last.res = state.res; store.save() }
   state.rt = { i: ctx.i, mode: ok ? 'ok' : 'bad', why: other ? 'הפעם קרה משהו אחר: ' + other.txt : !ok && !res.complete && !res.errs.length ? 'הקטע לא הושלם' : '' }; show('retry') }
@@ -435,7 +435,7 @@ $('setBig').onchange = e => { store.d.big = e.target.checked; store.save(); appl
 $('help').onclick = () => { if (!state.drive || !$('howto').hidden || !$('pause').hidden) return; state.drive.pause(true); openHow(resumeDrive) };
 $('btnHow2').onclick = () => openHow();
 $('btnReset').onclick = () => { $('resetAsk').hidden = false; $('resetAsk').scrollIntoView({ block: 'center' }); $('btnResetNo').focus({ preventScroll: true }) }; $('btnResetNo').onclick = () => { $('resetAsk').hidden = true };
-$('btnResetYes').onclick = () => { const keep = { onboarded: 1 }; try { for (const k of [KEY, 'testi_cities', 'testi-real-lv']) localStorage.removeItem(k) } catch (e) { } store.load(); Object.assign(store.d, keep); store.save(); show('home') };
+$('btnResetYes').onclick = () => { const keep = { onboarded: 1 }; try { for (const k of Object.keys(localStorage)) if (k.startsWith('testi') && !k.startsWith('testi_pass')) localStorage.removeItem(k) } catch (e) { } store.load(); Object.assign(store.d, keep); store.save(); show('home') };
 $('btnStart').onclick = () => { store.d.onboarded = 1; store.d.testDate = $('obDate').value || null; store.save(); show('home') };
 
 addEventListener('pointerdown', V.unlock, true); addEventListener('keydown', V.unlock, true); V.init(); Pay.init();
