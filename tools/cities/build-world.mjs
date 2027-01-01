@@ -5,6 +5,7 @@ import { AREAS } from './areas.mjs';
 import { signName, FUEL } from './names.mjs';
 import { pack } from '../../app/cities/js/pack.js';
 import { plan } from './plan.mjs';
+import { AVOID } from './avoid.mjs';
 const AID = process.argv[2], AR = AREAS[AID]; if (!AR) throw new Error('unknown area ' + AID);
 const load = s => { const m = new Map(); for (const f of s.split(',')) if (f) for (const e of JSON.parse(readFileSync(f)).elements) m.set(e.type + e.id, e); return [...m.values()] };
 // קובץ אחד מ-tools/extract.py מכיל הכול. בפורמט הישן יש שלושה סוגי קבצים
@@ -105,6 +106,7 @@ for (const R of ROUTES) {
   const px = gauss(q => q.px, 2.2), pz = gauss(q => q.pz, 2.2), py = gauss(q => q.y, 8);
   // פינה חדה מדי לרכב (רדיוס קטן מ-4.5 מטר) מתעגלת, כדי שאפשר יהיה לעבור בה בסיבוב הגה
   for (let it = 0; it < 120; it++) { const hd = i => Math.atan2(px[i + 2] - px[i - 2], pz[i - 2] - pz[i + 2]), bad = []; for (let i = 8; i < px.length - 8; i++) if (Math.abs(ad(hd(i + 4), hd(i - 4))) / 8 > .22) bad.push(i); if (!bad.length) break; const z = new Set(bad.flatMap(i => Array.from({ length: 19 }, (_, k) => i + k - 9))), X = [...px], Z = [...pz]; for (const i of z) if (i > 1 && i < px.length - 2) { px[i] = (X[i - 1] + 2 * X[i] + X[i + 1]) / 4; pz[i] = (Z[i - 1] + 2 * Z[i] + Z[i + 1]) / 4 } }
+  if (R.test && (AVOID[AID] || []).some(q => S.some((_, i) => dist([px[i], pz[i]], q) < 9))) { console.log('avoided', R.id); continue } // מקום שבו clear-check מצא משהו בתוך הנתיב
   const segs = []; S.forEach((q, i) => { const w = q.e.w, l = segs[segs.length - 1], nm = w.ring ? 'כיכר' : w.name, lim = w.lim || 50; if (l && l.n === q.n && l.name === nm && l.lim === lim && l.one === w.one) return; segs.push({ s: i, n: q.n, name: nm, lim, kn: w.lim > 0, one: w.one, r: RANK[w.cls] }) });
   routes.push({ id: R.id, name: R.name, sub: R.sub, len: Math.round(total), p: S.flatMap((_, i) => [r2(px[i]), r2(pz[i]), r2(py[i])]), segs, man, ev, ...(R.hide ? { hide: 1 } : {}), ...(R.test ? { test: 1 } : {}) });
   if (!R.test && R === AR.routes.at(-1)) pool();
