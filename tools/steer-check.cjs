@@ -5,7 +5,7 @@ const { chromium } = require('playwright');
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const p = await b.newPage({ viewport: { width: 640, height: 360 } }); p.on('pageerror', e => console.log('PAGEERR', e.message));
-  await p.addInitScript(() => localStorage.setItem('testi2', JSON.stringify({ onboarded: 1, seenHow: 1, voice: false, gyro: false, assist: true })));
+  await p.addInitScript(() => localStorage.setItem('testi2', JSON.stringify({ onboarded: 1, seenHow: 2, voice: false, gyro: false, assist: true })));
   await p.goto('http://localhost:8765/app/index.html?bot=1'); await p.waitForFunction(() => window.__app);
   const rows = await p.evaluate(async () => {
     const A = __app, out = []; window.__manual = 2;

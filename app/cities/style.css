@@ -87,3 +87,10 @@
 #osm{position:absolute;top:calc(max(10px,var(--st)) + 62px);right:max(14px,var(--sr));font-size:10px;line-height:1;padding:3px 5px;border-radius:5px;background:rgba(255,255,255,.85);color:#1A2030;direction:ltr}
 
 #sgn{position:absolute;top:calc(var(--t) + 84px);right:var(--pr);width:min(206px,27vw);display:flex;align-items:center;gap:9px;background:rgba(26,32,48,.94);border-radius:14px;padding:7px 10px 7px 8px}#sgn[hidden]{display:none}#sgi{width:46px;height:46px;flex:none}#sgn b{display:block;font-size:15px;font-weight:800;line-height:1.2}#sgn span{display:block;font-size:13px;font-weight:600;line-height:1.25;color:#DDE2EC}#sgn span:empty{display:none}
+
+/* ההגה: מסובבים באצבע. המשולש הצהוב מסביב הוא הסימון של המורה, ומוריק כשההגה במקום */
+.wh{right:calc(var(--pr) + 4px);bottom:calc(var(--b) - 4px);width:calc(2*var(--sw) + 2px);height:calc(2*var(--sw) + 2px);border-radius:50%;cursor:grab;touch-action:none}.wh svg{width:100%;height:100%;overflow:visible;pointer-events:none;filter:drop-shadow(0 3px 6px rgba(0,0,0,.45))}
+.wh .rim{fill:rgba(26,32,48,.28);stroke:#1A2030;stroke-width:17}.wh.on .rim{stroke:#2B3347}.wh .spoke{fill:#1A2030}.wh .hub{fill:#39435C}.wh .top{fill:none;stroke:#FFC917;stroke-width:17}#whm{fill:#FFC917;stroke:#1A2030;stroke-width:2.5;transform-box:view-box}#whm.ok{fill:#3DDC84}
+#hud:has(#wh:not([hidden])) .sig{bottom:calc(var(--b) + 2*var(--sw) + 2px)}#hud .wh.iv{transform:none;filter:none}
+#chk{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}#chk span{background:rgba(26,32,48,.86);border-radius:14px;padding:3px 11px;font-size:14px;font-weight:700;line-height:1.35}#chk .y{background:var(--greenD)}#ex{pointer-events:auto}#where.nomap #mini{display:none}
+#mode{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}#mode button{text-align:start;background:#fff;border:2px solid var(--line);border-radius:14px;padding:12px 14px}#mode button[aria-pressed=true]{border-color:var(--blue);background:#EAF1FC}#mode b,#mode span{display:block}#mode b{font-size:20px}#mode span{color:var(--mute);font-size:15px;line-height:1.35}

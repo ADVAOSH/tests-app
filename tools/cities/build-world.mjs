@@ -3,6 +3,7 @@
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { AREAS } from './areas.mjs';
 import { signName, FUEL } from './names.mjs';
+import { pack } from '../../app/cities/js/pack.js';
 import { plan } from './plan.mjs';
 const AID = process.argv[2], AR = AREAS[AID]; if (!AR) throw new Error('unknown area ' + AID);
 const load = s => { const m = new Map(); for (const f of s.split(',')) if (f) for (const e of JSON.parse(readFileSync(f)).elements) m.set(e.type + e.id, e); return [...m.values()] };
@@ -63,11 +64,17 @@ function path(from, to) { const D = new Map([[from.k, 0]]), prev = new Map(), op
 // לאיזה כיוון פונה תמרור עצור או זכות קדימה: לפי המפה, ואחרת אל הצומת הקרוב
 const toJ = (e, max = 45) => { let d = 0, q = e; for (let k = 0; k < 12 && d < max; k++) { const n = N.get(q.b); if (n.deg >= 3) return d; const f = (out.get(q.b) || []).find(f => f.b !== q.a); if (!f) return 1e9; d += f.L; q = f } return 1e9 };
 const facing = (n, e) => { const d = n.tag.direction, i = e.w.ids.indexOf(e.a), j = e.w.ids.indexOf(e.b); if (e.w.one) return true; if (d === 'forward') return j > i; if (d === 'backward') return j < i; const o = (out.get(e.b) || []).find(f => f.b !== e.a && f.w === e.w), rev = o && (out.get(o.b) || []).find(f => f.b === e.b); return !rev || toJ(e) <= toJ(rev) };
-const ROUTES = AR.routes;
+const ROUTES = [...AR.routes], NT = +(process.env.TESTS ?? 16), usedT = new Map();
+// מאגר מסלולי הטסט: כמה מסלולים קצרים לכל עיר, והאפליקציה מגרילה אחד בכל פעם. הם יוצאים מאותה נקודה, ועוברים ברחובות שהמסלולים הארוכים כבר עוברים לידם
+function pool() { const r0 = routes[0], q0 = [r0.p[0], r0.p[1]], from = AR.from || [AR.lat - (q0[1]) / 110900, AR.lon + q0[0] / AR.kx], C = []; for (const r of routes) for (let i = 0; i < r.p.length; i += 120) { const q = [r.p[i], r.p[i + 1]], d = dist(q, q0); if (d > 260 && d < 1700 && !C.some(c => dist(c, q) < 170)) C.push(q) } if (C.length < 2) return;
+  let sd = 7; for (const c of AID) sd = (sd * 31 + c.charCodeAt(0)) >>> 0; const rnd = () => (sd = (sd * 1103515245 + 12345) >>> 0) / 4294967296, was = [];
+  for (let k = 0; k < NT; k++) { let best = null, bs = -1e9; for (let j = 0; j < 60; j++) { const a = C[Math.floor(rnd() * C.length)], b = C[Math.floor(rnd() * C.length)], d = dist(a, b); if (d < 350) continue; const loop = dist(a, q0) + d + dist(b, q0), sc = -Math.abs(loop - 2000) / 500 - was.reduce((s, w) => s + Math.max(0, 1 - dist(w, a) / 500) + Math.max(0, 1 - dist(w, b) / 500), 0) + rnd() * .3; if (sc > bs) { bs = sc; best = [a, b] } } if (!best) return; was.push(...best);
+    ROUTES.push({ id: AID + '-t' + (k + 1), name: 'מסלול טסט ' + (k + 1), sub: '', test: 1, from, km: 4, tries: 160, seed: k * 13 + 1, used: usedT, zones: best.map(q => [AR.lat - q[1] / 110900, AR.lon + q[0] / AR.kx, 260]) }) } }
 const RANK = { residential: 1, living_street: 0, unclassified: 1, tertiary: 2, secondary: 3, primary: 4, trunk: 5, motorway: 6 };
 const LW = 3.3, routes = [];
 for (const R of ROUTES) {
-  let es; if (!R.via) es = plan({ N, edges, out, allowed, ad, P, RANK, dist }, R, AR); else { const V = R.via.map(v => nearEdge(...v)); es = [V[0]]; for (let i = 1; i < V.length; i++) { const p = path(V[i - 1], V[i]); es.push(...p.slice(1)) } }
+  if (R.test && routes.filter(r => r.test).length >= 5) continue;
+  let es; if (R.test) { try { es = plan({ N, edges, out, allowed, ad, P, RANK, dist }, R, AR) } catch (e) { console.log('no test route', R.id, e.message) } if (es) for (const e of es) usedT.set(e.k, (usedT.get(e.k) || 0) + 1); else continue } else if (!R.via) es = plan({ N, edges, out, allowed, ad, P, RANK, dist }, R, AR); else { const V = R.via.map(v => nearEdge(...v)); es = [V[0]]; for (let i = 1; i < V.length; i++) { const p = path(V[i - 1], V[i]); es.push(...p.slice(1)) } }
   // דגימה כל מטר, עם ההיסט לנתיב הימני
   if (R.trim) { let t = 0; const k = es.findIndex(e => (t += e.L) > R.trim); if (k > 0) es.length = k }
   const S = [], at = []; let s = 0; for (const e of es) { const a = N.get(e.a), b = N.get(e.b); at.push(s); for (let q = Math.ceil(s) - s; q < e.L; q++) { const u = q / e.L; S.push({ x: a.p[0] + (b.p[0] - a.p[0]) * u, z: a.p[1] + (b.p[1] - a.p[1]) * u, y: a.y + (b.y - a.y) * u, hd: e.hd, e }) } s += e.L }
@@ -96,8 +103,11 @@ for (const R of ROUTES) {
   for (let i = 0; i < es.length - 1; i++) { const n = N.get(es[i].b), sn = at[i + 1]; if (n.tag?.highway === 'stop' && facing(n, es[i])) ev.push({ t: 'stop', s: r1(sn - (n.deg >= 3 ? 7 : 1)) }) }
   ev.sort((a, b) => a.s - b.s);
   const px = gauss(q => q.px, 2.2), pz = gauss(q => q.pz, 2.2), py = gauss(q => q.y, 8);
+  // פינה חדה מדי לרכב (רדיוס קטן מ-4.5 מטר) מתעגלת, כדי שאפשר יהיה לעבור בה בסיבוב הגה
+  for (let it = 0; it < 120; it++) { const hd = i => Math.atan2(px[i + 2] - px[i - 2], pz[i - 2] - pz[i + 2]), bad = []; for (let i = 8; i < px.length - 8; i++) if (Math.abs(ad(hd(i + 4), hd(i - 4))) / 8 > .22) bad.push(i); if (!bad.length) break; const z = new Set(bad.flatMap(i => Array.from({ length: 19 }, (_, k) => i + k - 9))), X = [...px], Z = [...pz]; for (const i of z) if (i > 1 && i < px.length - 2) { px[i] = (X[i - 1] + 2 * X[i] + X[i + 1]) / 4; pz[i] = (Z[i - 1] + 2 * Z[i] + Z[i + 1]) / 4 } }
   const segs = []; S.forEach((q, i) => { const w = q.e.w, l = segs[segs.length - 1], nm = w.ring ? 'כיכר' : w.name, lim = w.lim || 50; if (l && l.n === q.n && l.name === nm && l.lim === lim && l.one === w.one) return; segs.push({ s: i, n: q.n, name: nm, lim, kn: w.lim > 0, one: w.one, r: RANK[w.cls] }) });
-  routes.push({ id: R.id, name: R.name, sub: R.sub, len: Math.round(total), p: S.flatMap((_, i) => [r2(px[i]), r2(pz[i]), r2(py[i])]), segs, man, ev, ...(R.hide ? { hide: 1 } : {}) });
+  routes.push({ id: R.id, name: R.name, sub: R.sub, len: Math.round(total), p: S.flatMap((_, i) => [r2(px[i]), r2(pz[i]), r2(py[i])]), segs, man, ev, ...(R.hide ? { hide: 1 } : {}), ...(R.test ? { test: 1 } : {}) });
+  if (!R.test && R === AR.routes.at(-1)) pool();
 }
 
 // ---------- מה נכנס לעולם: רק מה שקרוב למסלולים
@@ -173,8 +183,8 @@ const lm = (AR.lm || []).map(([k, id, s, off, o]) => [k, ...at(id, s, off), o ||
 console.log('dirs', dirs.length, dirs.map(d => [d[4], d[5], d[6]].join('/')).join(' ; '), 'brt', brt.length, 'lm', lm.length);
 const world = { id: AID, name: AR.name, city: AR.city, start: AR.start, look: AR.look || {}, nodes, ways: W, sv, cw, b: B, g: G, t: Tn, rail, routes, x: { med, park, fuel, tank: TK, cool, chim, lu: lus, pyl, ads, nm, bus, bar, rows, apron, elec, sg, r2: ring2, bans, faces, dirs, brt, lm, arrows, trees, wood, gate: AR.gate || null, hill, ...(process.env.DEM && existsSync(process.env.DEM) ? { dem: JSON.parse(readFileSync(process.env.DEM)) } : {}) } };
 console.log('med', med.length, 'park', park.length, 'fuel', JSON.stringify(fuel), 'tank', TK.length, 'cool', cool, 'chim', chim.length, 'lu', lus.length, 'types', [0, 1, 2, 3].map(k => B.filter(b => b[0] === k).length)); console.log(JSON.stringify(nm));
-const js = JSON.stringify(world);
-writeFileSync(new URL('../../app/cities/js/world-' + AID + '.js', import.meta.url), '// נתוני הרחובות והבניינים: © OpenStreetMap contributors, רישיון ODbL 1.0 (openstreetmap.org/copyright).' + (hill ? ' גובהי הכרמל: Terrain Tiles (Mapzen, SRTM).' : '') + '\n// נוצר על ידי tools/build-world.mjs\nexport default ' + js + ';\n');
+const js = JSON.stringify({ ...world, routes: routes.map(r => ({ ...r, p: pack(r.p, r.id) })) });
+writeFileSync(new URL('../../app/cities/js/world-' + AID + '.js', import.meta.url), '// נתוני הרחובות והבניינים: © OpenStreetMap contributors, רישיון ODbL 1.0 (openstreetmap.org/copyright).' + (hill ? ' גובהי הכרמל: Terrain Tiles (Mapzen, SRTM).' : '') + '\n// נוצר על ידי tools/build-world.mjs\nimport { unpack } from "./pack.js";\nexport default unpack(' + js + ');\n');
 console.log('KB', js.length >> 10, 'nodes', nodes.length, 'ways', W.length, 'bld', B.length, 'cw', cw.length, 'clusters', CL.length);
 if (process.env.IDS) console.log('IDS ' + process.env.IDS.split(',').map(i => i + '=' + BE[i].e.id).join(' '));
 for (const r of routes) { console.log(r.id, r.len, 'm'); console.log(r.segs.map(s => s.s + ':' + s.name + ' n' + s.n + (s.one ? 'o' : '') + (s.kn ? ' ' + s.lim : '')).join(' | ')); console.log(r.man.map(m => m.s0 + '-' + m.s1 + m.t + (m.ex || '') + (m.slip ? 'slip' : '')).join('  ')); console.log(r.ev.map(e => e.t + '@' + e.s + (e.cl ?? (e.sig ? 's' : ''))).join(' ')) }

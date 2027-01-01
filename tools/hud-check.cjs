@@ -13,7 +13,7 @@ const CASES = [['start', 'start', { belt: 1 }], ['ped', 'ped', { feat: 'cw', m: 
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }); let fail = 0;
   for (const [w, h] of sizes) {
     const p = await b.newPage({ viewport: { width: w, height: h } }); p.on('pageerror', e => { fail++; console.log('PAGEERR', e.message) });
-    await p.addInitScript(big => { localStorage.setItem('testi2', JSON.stringify({ onboarded: 1, seenHow: 1, voice: false, gyro: false, assist: true, big })) }, !!opt('big'));
+    await p.addInitScript(big => { localStorage.setItem('testi2', JSON.stringify({ onboarded: 1, seenHow: 2, voice: false, gyro: false, assist: true, big })) }, !!opt('big'));
     await p.goto(URL_ + '?bot=1'); await p.waitForFunction(() => window.__app);
     // שוליים בטוחים של טלפון עם מגרעת, לרוחב
     if (opt('safe')) await p.addStyleTag({ content: ':root{--sl:47px!important;--sr:47px!important;--sb:21px!important}' });
