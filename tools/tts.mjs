@@ -39,6 +39,8 @@ for (const { index: i } of sim.matchAll(/(?:err|act)\(/g)) {
   const tpl = call.includes('`'), texts = lits(tpl ? call.replace(/`[^`]*`/g, '') : call), stop = /,\s*'x'\s*,/.test(call) || IVK.has((call.match(/^(?:err|act)\('(\w\w)/) || [])[1]);
   for (const t of texts) { add(coach, t); if (stop) add(tester, t) }
 }
+// הוראה שנאמרת רק בערים האמיתיות (app/cities/js/drive.js)
+for (const set of [coach, tester]) add(set, 'בצומת הבא בצע פניית פרסה');
 for (const l of LESSONS) add(coach, lessonIntro(l));
 const jobs = [...[...coach].map(s => ['c', s]), ...[...tester].map(s => ['t', s])].map(([who, text]) => ({ who, text, id: clipId(who, text) }));
 if (args.has('--list')) { for (const j of jobs) console.log(j.who, j.id, j.text); console.log(`\n${coach.size} משפטים למורה, ${tester.size} לבוחן, ${jobs.reduce((n, j) => n + j.text.length, 0)} תווים בסך הכול`); process.exit(0) }

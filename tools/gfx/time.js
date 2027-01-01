@@ -1,0 +1,1 @@
+const gl=d.R.getContext(),px=new Uint8Array(4),T=[];for(let i=0;i<4;i++)d.render();gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);for(let i=0;i<9;i++){const t=performance.now();d.render();gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);T.push(Math.round(performance.now()-t))}let c=0;return [T.sort((a,b)=>a-b)[4],d.R.info.render.calls,d.R.info.render.triangles]

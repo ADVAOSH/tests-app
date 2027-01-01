@@ -8,7 +8,7 @@ const mode = process.argv[2] || 'lessons', ids = process.argv.slice(3), N = +(pr
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const p = await b.newPage({ viewport: { width: 844, height: 390 } });
   const errs = []; p.on('pageerror', e => errs.push('PAGEERR ' + e.message + '\n' + (e.stack || '').split('\n').slice(0, 4).join('\n'))); p.on('console', m => { if (m.type() === 'error') errs.push('CONSOLE ' + m.text()) });
-  await p.addInitScript(() => { try { localStorage.setItem('testi2', JSON.stringify({ onboarded: 1, seenHow: 1, voice: false, gyro: false, assist: true })) } catch (e) { } });
+  await p.addInitScript(easy => { try { localStorage.setItem("testi2", JSON.stringify({ onboarded: 1, seenHow: 2, voice: false, gyro: false, easy })) } catch (e) { } }, !!process.env.EASY);
   await p.goto('http://localhost:8765/app/index.html?bot=1'); await p.waitForFunction(() => window.__app); if (process.env.NOVICE) await p.evaluate(() => { window.__novice = 1 });
   const list = await p.evaluate(m => m === 'lessons' ? __app.LESSONS.map(l => l.id) : __app.TESTS.map(t => t.id), mode);
   const todo = ids.length ? ids : list; let bad = 0;

@@ -71,11 +71,14 @@ export function roadRules(WD) {
   for (let i = sg.length - 1; i >= 0; i--) { const [k, x, z, y, hd] = sg[i]; if (!near(x, z)) continue; const o = aside(WD, x, z, y, hd, k === 'keepR' ? 0 : 6); if (o === null || k === 'keepR' && o) sg.splice(i, 1); else if (o) sg[i] = [k, x + Math.cos(hd) * o, z + Math.sin(hd) * o, y, hd] }
   // ---------- קווי עצירה כמלבנים: [x, z, y, hd, רוחב]
   const stopL = lines.filter(([e]) => near(N[e.b][0], N[e.b][1])).map(([e, back, ring]) => { const n = N[e.b], s = Math.sin(e.hd), c = Math.cos(e.hd), W = e.w.o ? e.w.n * LW : e.w.n * LW, o = e.w.o ? 0 : wayW(e.w) / 4, u = Math.min(back, e.L); return [n[0] - s * u + c * o, n[1] + c * u + s * o, n[2] + (N[e.a][2] - n[2]) * u / e.L, e.hd, Math.min(W, wayW(e.w)), ring, e.b] });
-  const out = { sg, stopL, give }; memo.set(WD, out); return out;
+  const out = { sg, stopL, give, IN }; memo.set(WD, out); return out;
 }
 
 // מה מחכה לנהג לאורך המסלול: התמרורים שפונים אליו, לפי הסדר, ומי מהם דורש ממנו לתת זכות קדימה
-export function along(WD, route) { const { sg, stopL, give } = roadRules(WD), P = route.p, n = P.length / 3 - 2, L = [], Y = [];
+export function along(WD, route) { const { sg, stopL, give, IN } = roadRules(WD), P = route.p, n = P.length / 3 - 2, L = [], Y = [];
   const hit = (x, z, hd, wide) => { let b = -1, bd = wide; for (let i = 2; i < n - 2; i += 2) { const dx = x - P[i * 3], dz = z - P[i * 3 + 1], d = dx * dx + dz * dz; if (d > 150) { i += 4; continue } const h = Math.atan2(P[i * 3 + 6] - P[i * 3 - 6], P[i * 3 - 5] - P[i * 3 + 7]); if (Math.abs(ad(h, hd)) > .5) continue; const f = Math.abs(dx * Math.sin(h) - dz * Math.cos(h)), r = Math.abs(dx * Math.cos(h) + dz * Math.sin(h)); if (f < 1.6 && r < bd) { bd = r; b = i } } return b };
   for (const q of sg) if (MEAN[q[0]] || +q[0]) { const s = hit(q[1], q[2], q[4], 11); if (s > 0) L.push({ s, k: q[0] }) } for (const q of stopL) if (!q[5]) { const s = hit(q[0], q[1], q[3], 4); if (s > 0) Y.push({ s, x: WD.nodes[q[6]][0], z: WD.nodes[q[6]][1], i: q[6] }) }
+  // צומת בלי תמרור ובלי רמזור: זכות הקדימה למי שבא מימין (תקנה 64(א)(1))
+  const no = new Set([...give, ...Y.map(q => q.i), ...stopL.map(q => q[6])]); for (const [i, l] of IN) { const q = WD.nodes[i]; if (q[4] < 3 || q[3] >= 0 || no.has(i) || Math.abs(q[2]) > .5) continue; let b = -1, bd = 30; for (let k = 12; k < n - 12; k += 3) { const d = (P[k * 3] - q[0]) ** 2 + (P[k * 3 + 1] - q[1]) ** 2; if (d > 900) { k += 12; continue } if (d < bd) { bd = d; b = k } } if (b < 0) continue;
+    const k = b - 9, h = Math.atan2(P[k * 3 + 6] - P[k * 3 - 6], P[k * 3 - 5] - P[k * 3 + 7]), me = l.find(e => !e.w.g && Math.abs(ad(e.hd, h)) < .4), rt = l.find(e => !e.w.g && e.L > 10 && ad(e.hd, h) < -.8 && ad(e.hd, h) > -2.3 && me && e.w.r >= me.w.r && e.w.r < 5); if (!me || !rt || l.some(e => e.w.g)) continue; const w = wayW(rt.w) / 2 + 2; if (!Y.some(q => Math.abs(q.s - b) < 14) && !route.ev.some(e => e.t === 'light' && Math.abs(e.s - b) < 25) && !route.man.some(m => m.t === 'rb' && b > m.s0 - 12 && b < m.s1 + 12)) Y.push({ s: b - w, x: q[0], z: q[1], i, right: 1 }) }
   L.sort((a, b) => a.s - b.s); return { signs: L.filter((q, i) => !L.slice(0, i).some(o => o.k === q.k && q.s - o.s < 22)), yields: Y.sort((a, b) => a.s - b.s), give } }

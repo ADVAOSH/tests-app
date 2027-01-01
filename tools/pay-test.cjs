@@ -25,7 +25,7 @@ const fake = ({ platform, owned, fail }) => {
 (async () => {
   const b = await chromium.launch({ args: ['--host-resolver-rules=MAP site.test 127.0.0.1'] }), errs = [];
   const open = async (o = {}, q = '?bot=1', state = {}, vp = { width: 390, height: 844 }) => { const c = await b.newContext({ viewport: vp, deviceScaleFactor: 2, hasTouch: true, isMobile: true }), p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()) });
-    await p.addInitScript(d => { if (!localStorage.getItem('testi2')) localStorage.setItem('testi2', JSON.stringify(d)) }, { onboarded: 1, seenHow: 1, voice: false, ...state }); if (o.platform) await p.addInitScript(fake, o); await p.goto(URL0 + q); await p.waitForFunction(() => window.__app && __app.state.screen); await p.waitForTimeout(250); return p };
+    await p.addInitScript(d => { if (!localStorage.getItem('testi2')) localStorage.setItem('testi2', JSON.stringify(d)) }, { onboarded: 1, seenHow: 2, voice: false, ...state }); if (o.platform) await p.addInitScript(fake, o); await p.goto(URL0 + q); await p.waitForFunction(() => window.__app && __app.state.screen); await p.waitForTimeout(250); return p };
   const shot = async (p, name) => { if (shots) await p.screenshot({ path: `${shots}/${name}.png` }) };
   const vis = (p, s) => p.locator(s).isVisible(), scr = p => p.evaluate(() => __app.state.screen), act = p => p.evaluate(() => __app.Pay.active());
   const lesson = (p, i) => p.evaluate(i => __app.openLesson(__app.LESSONS[i].id), i).then(() => p.waitForTimeout(150));
