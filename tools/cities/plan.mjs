@@ -5,7 +5,7 @@ export function plan({ N, edges, out, allowed, ad, P, RANK, dist }, R, AR) {
   const pt = q => P({ lat: q[0], lon: q[1] }), mid = e => { const a = N.get(e.a).p, b = N.get(e.b).p; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] };
   const anon = AR.anon, good = e => (e.w.name || anon) && !e.w.ring && !e.w.link && !e.w.br && !e.w.tun && !e.w.priv && RANK[e.w.cls] >= 1 && RANK[e.w.cls] <= 4;
   // רק מה שאפשר להגיע אליו ולחזור ממנו
-  const start0 = pt(AR.from), S0 = edges.filter(e => good(e) && e.L > 14).sort((a, b) => dist(mid(a), start0) - dist(mid(b), start0)).slice(0, 14);
+  const start0 = pt(R.from || AR.from), S0 = edges.filter(e => good(e) && e.L > 14).sort((a, b) => dist(mid(a), start0) - dist(mid(b), start0)).slice(0, 14);
   const cost = (e, f, used) => f.L * (/motorway/.test(f.w.cls) ? 9 : /trunk/.test(f.w.cls) ? (R.fast ? 1.1 : 2.2) : 1) * (f.w.name || f.w.ring || f.w.link ? 1 : 1.8) * (f.w.priv ? 40 : 1) * (used.has(f.k) ? 5 : used.has(-f.w.id) ? 1.6 : 1) + (Math.abs(ad(f.hd, e.hd)) > .7 ? 25 : 0) + (Math.abs(ad(f.hd, e.hd)) > 2.2 ? 4000 : 0) + (f.w.name && f.w.name.includes('גישה') ? 500 : 0);
   function path(from, to, used) { const D = new Map([[from.k, 0]]), prev = new Map(), done = new Set(), H = [[0, from]];
     const push = x => { H.push(x); let i = H.length - 1; while (i) { const p = i - 1 >> 1; if (H[p][0] <= H[i][0]) break;[H[p], H[i]] = [H[i], H[p]]; i = p } }, pop = () => { const t = H[0], l = H.pop(); if (H.length) { H[0] = l; let i = 0; for (;;) { let c = i * 2 + 1; if (c >= H.length) break; if (c + 1 < H.length && H[c + 1][0] < H[c][0]) c++; if (H[i][0] <= H[c][0]) break;[H[c], H[i]] = [H[i], H[c]]; i = c } } return t };
