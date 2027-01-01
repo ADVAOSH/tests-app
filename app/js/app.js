@@ -257,10 +257,12 @@ document.addEventListener('click', askMotion);
 function exitFull() { keepAwake(false); if (nat('ScreenOrientation', 'unlock')) return; try { screen.orientation && screen.orientation.unlock && screen.orientation.unlock() } catch (e) { } try { if (document.fullscreenElement) document.exitFullscreen().catch(() => { }) } catch (e) { } }
 const portraitMq = matchMedia('(orientation:portrait) and (pointer:coarse)');
 async function startDrive(cfg, ctx) {
+  // הנסיעה הקודמת נסגרת לפני הטעינה, כדי שסיום מושהה שלה לא יסגור את החדשה
+  if (state.drive) { const old = state.drive; state.drive = null; old.dispose() }
   state.cfg = cfg; state.ctx = { ...ctx, mode: cfg.mode, when: Date.now() }; stack = stack.filter(x => x !== 'stopped' && x !== 'report'); show('drive'); $('loading').hidden = false; $('howto').hidden = true;
   await new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)));
   // אם התלת מימד לא נפתח במכשיר (אין WebGL, נגמר הזיכרון), חוזרים למפה עם הסבר במקום להיתקע על מסך הטעינה
-  try { const { createDrive, prepare } = await import('./sim.js'); await prepare(cfg); if (state.drive) { const old = state.drive; state.drive = null; old.dispose() }
+  try { const { createDrive, prepare } = await import('./sim.js'); await prepare(cfg);
     if (state.screen !== 'drive') { $('loading').hidden = true; return }
     const drv = state.drive = createDrive({ ...cfg, assist: store.d.assist, voice: store.d.voice, gyro: store.d.gyro, bot: DEBUG }, { onFinish: finishDrive, onQuit: () => pauseDrive(true) }); if (DEBUG) window.__drive = drv;
     const cv = $('simRoot').querySelector('canvas'); if (cv) cv.addEventListener('webglcontextlost', e => { if (state.drive !== drv) return; e.preventDefault(); quitDrive(); toast('התצוגה התלת ממדית נסגרה על ידי המכשיר. אפשר להתחיל את הנסיעה מחדש.') });
