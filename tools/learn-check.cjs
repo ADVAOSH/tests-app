@@ -1,0 +1,39 @@
+// בודק את השיעורים בשלבים, את הניקוד ואת התיקון החוזר. קודם: python3 -m http.server 8765 משורש הריפו.
+// node tools/learn-check.cjs [תיקיית צילומים]      KEYS="pj rl" = רק תיקון של הטעויות האלה
+const { chromium } = require('playwright'); const dir = process.argv[2];
+(async () => {
+  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), errs = []; let bad = 0, n = 0;
+  const p = await b.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true }); p.on('pageerror', e => errs.push(e.message + (e.stack || '').split('\n')[1])); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
+  const ok = (v, t, x = '') => { n++; if (!v) bad++; console.log((v ? 'ok   ' : 'FAIL ') + t + (v ? '' : ' ' + JSON.stringify(x))) }, shot = async f => { if (dir) { await p.waitForTimeout(350); await p.screenshot({ path: `${dir}/${f}.png` }) } };
+  await p.addInitScript(() => { if (!localStorage.getItem('testi2')) localStorage.setItem('testi2', JSON.stringify({ onboarded: 1, seenHow: 2, voice: false, gyro: false, lessons: { start: { n: 2, pass: 1 } } })) });
+  await p.goto('http://localhost:8765/app/index.html?bot=1'); await p.waitForFunction(() => window.__app && __app.state.screen);
+  // מריץ את הנסיעה הפתוחה עד הסוף, מהר
+  const run = () => p.evaluate(async () => { const t0 = Date.now(); while (!window.__drive && Date.now() - t0 < 40000) await new Promise(r => setTimeout(r, 50)); const d = __drive.debug, st = d.st; st.run = false; let k = 0; const say = new Set(); while (!st.done && k++ < 20000) { st.t += .05; d.step(.05); if (k % 10 === 0) say.add(document.getElementById('instr').textContent) }
+    const out = { done: st.done, t: Math.round(st.t), errs: st.errs.map(e => e.k), say: [...say] }; while (window.__drive) await new Promise(r => setTimeout(r, 50)); await new Promise(r => setTimeout(r, 300)); out.screen = __app.state.screen; out.complete = (__app.state.res || {}).complete; return out });
+  const txt = s => p.textContent(s);
+  if (!process.env.KEYS) {
+    ok(await p.evaluate(() => __app.store.d.lessons.start.lv) === 1, 'התקדמות ישנה נשמרת כשלב ראשון');
+    await p.evaluate(() => __app.openLesson('stop')); await p.waitForTimeout(300); ok(await p.locator('#lStages [aria-checked=true]').getAttribute('data-s') === '1', 'שיעור חדש נפתח בשלב 1'); await shot('lesson');
+    const want = ['עצירה מלאה', null, null];
+    for (let s = 1; s <= 3; s++) { let r; for (let k = 0; k < 4; k++) { await p.evaluate(s => { __app.openLesson('stop', s) }, s); await p.waitForTimeout(200); await p.evaluate(() => document.getElementById('btnDrive').click()); r = await run(); if (await p.evaluate(() => __app.state.res.pass)) break }
+      ok(r.done && await p.evaluate(() => __app.store.d.lessons.stop.lv) >= s, 'שלב ' + s + ' עבר ונשמר', r); ok(want[s - 1] ? r.say.some(t => t.includes(want[s - 1])) : !r.say.some(t => /עצירה מלאה|לפניך|אותת והבט|זכות קדימה/.test(t)), s === 1 ? 'בשלב 1 המורה מסביר מראש' : `בשלב ${s} אין רמזים`, r.say); await shot('report-stage' + s) }
+    await p.evaluate(() => { const A = __app, E = ['yd', 'ts', 'ts', 'um', 'pd', 'wr'], R = A.LESSONS.find(l => l.id === 'city').route; const { edges } = { edges: R.slice(0, -1).map((x, i) => [x, R[i + 1]]) };
+      A.state.run = null; A.state.cfg = { mode: 'test', route: R, park: 'none', events: [] }; A.state.ctx = { title: 'טסט קצר', mode: 'test', when: Date.now() }; window.__mk = (k, i, sev = 'l', iv) => A.Sc && { k, sev, iv, t: 40 + i * 50, x: 0, z: 0, street: 'רחוב הרימון', txt: { yd: 'לא נתת זכות קדימה בצומת', ts: 'פנייה בלי איתות', um: 'מעבר נתיב בלי מבט במראה', pd: 'לא נתת זכות קדימה להולך רגל במעבר חצייה', wr: 'לא פנית לפי ההוראה' }[k], edge: null } });
+    await p.evaluate(async () => { const A = __app, M = await import('./js/map.js'), R = A.state.cfg.route, ee = M.routeEdges(R), at = i => { const a = M.NODES[R[i]], b = M.NODES[R[i + 1]]; return [(a.x + b.x) / 2, (a.y + b.y) / 2] };
+      const e = [['ts', 1], ['ts', 2], ['um', 3], ['pd', 4, 'x', 'b'], ['wr', 5]].map(([k, i, s, iv]) => { const o = __mk(k, i, s, iv); o.edge = ee[i].id;[o.x, o.z] = at(i); if (!iv) delete o.iv; return o }); A.finishDrive({ pass: false, complete: true, time: 430, n: { l: 4, h: 0, x: 1 }, path: R.map(n => [M.NODES[n].x, M.NODES[n].y]), edges: [], errs: e, good: { ts: 4, tm: 5 } }) });
+    await p.waitForTimeout(300); ok((await txt('#rVerdict')) === 'לא עברת.' && (await txt('#rGoal')).includes('סיכון הולכי רגל') && (await txt('#rStats')).includes('8/8'), 'דוח טסט: טעות מכשילה, ונקודות עם תוספת על חזרה', [await txt('#rGoal'), await txt('#rStats')]);
+    ok(await p.locator('.fix').count() === 4 && (await txt('#rList')).includes('לא נחשב טעות'), 'פנייה לא נכונה לא נספרת ואין לה תיקון'); await shot('report-test'); await p.evaluate(() => { document.getElementById('rForm').open = true; document.getElementById('reportSheet').scrollTop = 9999 }); await shot('report-form');
+    await p.evaluate(() => { __app.openRetry(3) }); await p.waitForTimeout(300); ok((await txt('#qTitle')) === 'חוזרים לקטע.', 'מסך התיקון לפני הנסיעה'); await shot('retry-brief');
+    for (let k = 0; k < 4; k++) { await p.evaluate(() => __app.driveRetry()); await p.waitForTimeout(100); const r = await run(); if (k === 0) console.log('     תיקון:', JSON.stringify(r)); if (await p.evaluate(() => __app.state.rt.mode) === 'ok') break }
+    ok(await p.evaluate(() => __app.state.rt.mode === 'ok' && __app.store.d.last.res.errs[3].fixed === 1 && !__app.store.d.weak.pd), 'תיקון שהצליח נשמר ויורד מהחולשות'); await shot('retry-ok');
+    await p.evaluate(() => { __app.state.rt.mode = 'bad'; __app.show('retry') }); await shot('retry-bad');
+    await p.reload(); await p.waitForFunction(() => window.__app && __app.state.screen); await p.evaluate(() => { __app.show('progress'); document.getElementById('btnLast').click() }); await p.waitForTimeout(300); ok(await p.locator('.fix').count() === 3, 'גם אחרי סגירת האפליקציה אפשר לתקן', await p.locator('.fix').count());
+    await p.evaluate(() => { __app.openLesson('stop'); __app.show('lessons') }); await shot('lessons'); await p.evaluate(() => { document.getElementById('btnRules0').click() }); await shot('rules');
+  }
+  // כל סוג טעות: הקטע נבנה, נוסעים אותו עד הסוף, והמצב קורה
+  const keys = process.env.KEYS ? process.env.KEYS.split(' ') : await p.evaluate(() => Object.keys(__app.Sc.KEYS).filter(k => k !== 'wr' && k !== 'sB'));
+  for (const k of keys) { await p.evaluate(async k => { const A = __app, M = await import('./js/map.js'); let c = null; for (let q = 0; q < 30 && !c; q++) { A.store.d.ttype = 'full'; const t = A.testCfg().cfg, ed = M.routeEdges(t.route), W = { rl: 'light', yl: 'light', lo: 'lightL', ry: 'rb', rx: 'rb', rv: 'rb', pd: 'cw', pw: 'cw', st: 'stop', bp: 'bump' }[k]; let i = 1 + Math.floor(Math.random() * (ed.length - 2)); if (W) { i = ed.findIndex((e, j) => j > 0 && j < ed.length - 1 && ({ cw: () => e.feats.some(f => (f.t || f) === 'cw'), bump: () => e.feats.some(f => (f.t || f) === 'bump') }[W] || (() => { const d = M.describeRoute(t.route.slice(j - 1, j + 3)); return d[W] > 0 }))()); if (i < 0) continue }
+        if (Sc0(k)) t.park = 'par'; c = A.Sc.retryCfg(t, { k, edge: ed[i].id }, j => ed[j].id) } function Sc0(k) { return ['ps', 'pc', 'pn', 'pg', 'np', 'pr', 'rf'].includes(k) }
+      window.__c = c; A.state.res = { errs: [{ k, txt: k, edge: 'x', street: '', t: 0 }] }; A.startDrive(c, { retry: 1, i: 0, title: 'x' }) }, k); await p.waitForTimeout(60); const r = await run(); const m = await p.evaluate(() => [__app.state.rt.mode, __c && __c.route.length]); ok(r.done && m[1] >= 3 && r.t < 200, `תיקון ${k}: ${r.t} שניות, ${m[0]}, טעויות: ${r.errs.join(',') || 'אין'}`, r) }
+  ok(!errs.length, 'בלי תקלות בדף', [...new Set(errs)]); console.log(n - bad + '/' + n); await b.close(); process.exit(bad ? 1 : 0);
+})();

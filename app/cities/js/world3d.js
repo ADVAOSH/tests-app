@@ -5,9 +5,11 @@ import * as K from './look.js';
 import { faceBuilding, landmarks, dirSigns } from './landmarks.js';
 import { signSet } from './signs.js';
 import { roadAt, roadRules } from './rules.js';
+import { Swarm } from '../../js/swarm.js';
+import { pbr } from '../../js/gfx.js';
 import { setStone, wallMat, STY, GF, gfUV, heater } from './facade.js';
 export const LW = 3.3;
-const COL = { asph: 0x74767b, bay: 0x9a9895, walk: 0xd8cfc3, ground: 0xb7ad92, grass: 0x8fa262, white: 0xffffff, curb: 0xb3ada0 };
+const COL = { asph: 0x6b6b6a, bay: 0x9a9895, walk: 0xd8cfc3, ground: 0xb7ad92, grass: 0x8fa262, white: 0xffffff, curb: 0xb3ada0 };
 const CH = 220, rnd = K.rng;
 export const wayW = w => w.o ? Math.max(4.4, w.n * LW + (w.g ? 1.6 : .6)) : Math.max(w.n * LW, 3.5) * 2;
 
@@ -15,6 +17,7 @@ export const wayW = w => w.o ? Math.max(4.4, w.n * LW + (w.g ? 1.6 : .6)) : Math
 // uv: true = קואורדינטות מרקם שמועברות עם כל משטח, מספר = מרקם קרקע שחוזר כל כך וכך מטרים
 // גובה פני הקרקע: רשת של 50 מטר עם החלקה ביניהם. 0 בעיר בלי נתוני גובה. HT.fix = גובה אחד לבניין שלם, כדי שהרצפות יישארו ישרות
 export const HT = { on: false, fix: null, f: () => 0 };
+Swarm.ground = (x, z) => HT.f(x, z);
 export function setTerrain(D, routes = []) { HT.on = !!D; HT.fix = null; if (!D) { HT.f = () => 0; return } const { x0, z0, s, n, h } = D, m = h.length / n, W = [0, 0, 0, 0], V = [0, 0, 0, 0], B = (t, o) => { const u = 1 - t; o[0] = u * u * u / 6; o[1] = (3 * t * t * t - 6 * t * t + 4) / 6; o[2] = (-3 * t * t * t + 3 * t * t + 3 * t + 1) / 6; o[3] = t * t * t / 6 };
   const at = (G, X, Z, w) => { const i = Math.floor(X), j = Math.floor(Z); B(X - i, W); B(Z - j, V); let r = 0; for (let a = 0; a < 4; a++) { const k = (j + a - 1) * w + i - 1; r += V[a] * (W[0] * G[k] + W[1] * G[k + 1] + W[2] * G[k + 2] + W[3] * G[k + 3]) } return r };
   const raw = (x, z) => at(h, Math.max(1, Math.min(n - 2.001, (x - x0) / s)), Math.max(1, Math.min(m - 2.001, (z - z0) / s)), n) / 10;
@@ -33,17 +36,6 @@ class Bag {
   done(S, far, cut = 820) { for (const [k, b] of this.c) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(b.p, 3)); const V = b.p.length / 3, nn = new Int8Array(V * 4), cc = new Uint16Array(V * 4); for (let i = 0; i < V; i++) for (let k = 0; k < 4; k++) { nn[i * 4 + k] = k < 3 ? Math.round(b.n[i * 3 + k] * 127) : 0; cc[i * 4 + k] = k < 3 ? Math.round(Math.min(1, b.c[i * 3 + k]) * 65535) : 65535 } g.setAttribute('normal', new T.BufferAttribute(nn, 4, true)); g.setAttribute('color', new T.BufferAttribute(cc, 4, true)); // נורמל וצבע דחוסים: פחות זיכרון ופחות זמן העלאה לטלפון
     if (this.uv) g.setAttribute('uv', new T.Float32BufferAttribute(b.u, 2)); const m = new T.Mesh(g, this.m); m.matrixAutoUpdate = false; m.renderOrder = this.ro; m.receiveShadow = true; m.castShadow = this.cast; S.add(m); if (far) { const [a, c] = k.split(',').map(Number); far.push({ m, sh: true, x: (a + .5) * CH, z: (c + .5) * CH, cut: cut + CH * .6 }) } } this.c.clear() }
 }
-// הרבה עותקים של אותו דבר (עצים, רכבים חונים, פנסים): קריאת ציור אחת לקרובים ואחת לרחוקים, במקום אחת לכל גוש.
-// הרשימות מתמלאות מחדש כשהנהג מתקדם, ונכנס אליהן רק מה שלפניו או קרוב אליו
-export class Swarm {
-  constructor(S, list, near, far, mat, set, { hi = 48, mid = 78, cut = 380, cast = true, back = 70 } = {}) { const n = list.length, M = new T.Matrix4(), Q = new T.Quaternion(), V = new T.Vector3(), Y = new T.Vector3(0, 1, 0), O = { scale: new T.Vector3(), rot: 0, y: 0, color: null }; Object.assign(this, { hi, cut, mid, back, m: new Float32Array(n * 16), c: null, cell: new Map(), list });
-    list.forEach((p, i) => { O.scale.set(1, 1, 1); O.rot = O.y = 0; O.color = null; set(p, O); M.compose(V.set(p[0], O.y + HT.f(p[0], p[1]), p[1]), Q.setFromAxisAngle(Y, O.rot), O.scale).toArray(this.m, i * 16); if (O.color) (this.c ||= new Float32Array(n * 3)).set([O.color.r, O.color.g, O.color.b], i * 3); const k = Math.floor(p[0] / 40) * 4096 + Math.floor(p[1] / 40); (this.cell.get(k) || this.cell.set(k, []).get(k)).push(i) });
-    const mk = (g, cap, sh) => { const q = new T.InstancedMesh(g, mat, Math.max(1, cap)); q.count = 0; q.frustumCulled = false; q.castShadow = sh; q.receiveShadow = sh; q.renderOrder = mat.alphaTest ? 1 : 0; q.matrixAutoUpdate = false; q.instanceMatrix.setUsage(T.DynamicDrawUsage); if (this.c) { q.instanceColor = new T.InstancedBufferAttribute(new Float32Array(Math.max(1, cap) * 3), 3); q.instanceColor.setUsage(T.DynamicDrawUsage) } S.add(q); return q };
-    // קרובים, אמצע (עדיין מטילים צל) ורחוקים
-    this.L = far ? [mk(near, n, cast), mk(far, n, cast, 1), mk(far, n, false)] : [mk(near, n, cast), null, mk(near, n, false)] }
-  update(x, z, dx, dz) { const L = this.L, N = [0, 0, 0], r = Math.ceil(this.cut / 40), cx = Math.floor(x / 40), cz = Math.floor(z / 40), h2 = this.hi ** 2, m2 = this.mid ** 2, c2 = this.cut ** 2; for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) { const q = this.cell.get((cx + a) * 4096 + cz + b); if (q) for (const i of q) { const p = this.list[i], X = p[0] - x, Z = p[1] - z, d = X * X + Z * Z; if (d > c2 || X * dx + Z * dz < -this.back) continue; const k = L[1] ? d < h2 ? 0 : d < m2 ? 1 : 2 : d < m2 ? 0 : 2, t = L[k], o = N[k]++; for (let v = 0, A = t.instanceMatrix.array, s = i * 16, e = o * 16; v < 16; v++) A[e + v] = this.m[s + v]; if (this.c) for (let v = 0, A = t.instanceColor.array; v < 3; v++) A[o * 3 + v] = this.c[i * 3 + v] } }
-    L.forEach((t, k) => { if (!t) return; t.count = N[k]; t.visible = N[k] > 0; for (const [A, w] of [[t.instanceMatrix, 16], [t.instanceColor, 3]]) if (A && N[k]) { A.clearUpdateRanges(); A.addUpdateRange(0, N[k] * w); A.needsUpdate = true } }) }
-}
 // הקרקע והשמיים מצוירים אחרונים, כדי לא לצבוע פיקסלים שממילא מוסתרים. ההיסט מונע הבהוב מול הכביש מרחוק
 const LAST = { polygonOffset: true, polygonOffsetFactor: 3, polygonOffsetUnits: 60 };
 const UP = [0, 1, 0], tint = (c, k) => new T.Color(c).multiplyScalar(k).getHex();
@@ -51,7 +43,7 @@ export function textBoard(txt, w, h, bg = '#1c6b3a', fg = '#fff') { const c = do
 
 const inQ = (x, z, q) => { let c = false; for (let i = 0, j = q.length - 2; i < q.length; j = i, i += 2) if ((q[i + 1] > z) !== (q[j + 1] > z) && x < (q[j] - q[i]) * (z - q[i + 1]) / (q[j + 1] - q[i + 1]) + q[i]) c = !c; return c };
 export function buildWorld(S, WD) {
-  setTerrain(WD.x.dem, WD.routes); FAR.nr = null; const N = WD.nodes, R = rnd(7), LK = WD.look || {}, mat = (map, o = {}) => new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, map, ...o }), aT = K.asphalt(), dT = K.dirt(), flat = new Bag(mat(null), false, 0, true), roadB = new Bag(K.macro(mat(aT), .13, .2), 6), paintB = new Bag(mat(null, { emissive: 0xffffff, emissiveIntensity: .16 }), false, 0, true), walkB = new Bag(K.macro(mat(K.paving()), .17, .4), 3.4), wallB = new Bag(mat(K.stone()), true, 0, true), hedB = new Bag(mat(K.hedgeTex()), true, 0, true), fenB = new Bag(mat(K.fenceTex(), { alphaTest: .4 }), true, 0, true), tileB = new Bag(mat(K.roofTile()), true, 0, true), gT = K.lawn(), lawnB = new Bag(K.macro(mat(gT), .11, .6), 3), soilB = new Bag(K.macro(mat(dT), .11, .6), 7);
+  setTerrain(WD.x.dem, WD.routes); FAR.nr = null; const N = WD.nodes, R = rnd(7), LK = WD.look || {}, mat = (map, o = {}) => new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, map, ...o }), aT = K.asphalt(), dT = K.dirt(), rich = (map, n, ns) => pbr({ map, n, ns, vertexColors: true, side: T.DoubleSide }), flat = new Bag(mat(null), false, 0, true), roadB = new Bag(K.macro(rich(aT, 'asphalt-n', .8), .13, .3), 4), paintB = new Bag(mat(null, { emissive: 0xffffff, emissiveIntensity: .16 }), false, 0, true), walkB = new Bag(K.macro(rich(K.paving(), 'paving-n'), .17, .4), 2.8), wallB = new Bag(rich(K.stone(), 'stone-n'), true, 0, true), hedB = new Bag(mat(K.hedgeTex()), true, 0, true), fenB = new Bag(mat(K.fenceTex(), { alphaTest: .4 }), true, 0, true), tileB = new Bag(rich(K.roofTile()), true, 0, true), gT = K.lawn(), lawnB = new Bag(K.macro(mat(gT), .11, .6), 3), soilB = new Bag(K.macro(mat(dT), .11, .6), 7);
   // כמה רחוק כל מקום מהמסלולים. פרטים עדינים נבנים רק איפה שנוסעים
   const prox = new Map(); for (const r of WD.routes) for (let i = 0; i < r.p.length; i += 30) { const X = r.p[i], Z = r.p[i + 1], cx = Math.floor(X / 20), cz = Math.floor(Z / 20); for (let a = -9; a <= 9; a++) for (let b = -9; b <= 9; b++) { const k = (cx + a) + ',' + (cz + b), d = Math.hypot((cx + a + .5) * 20 - X, (cz + b + .5) * 20 - Z); if (d < (prox.get(k) ?? 190)) prox.set(k, d) } } const nr = (x, z) => prox.get(Math.floor(x / 20) + ',' + Math.floor(z / 20)) ?? 999; FAR.nr = nr;
   // חלוקת הכביש לקטעים: רצועה עם פינות מחוברות

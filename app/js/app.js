@@ -1,7 +1,8 @@
 // מעטפת האפליקציה: מפת הבית, שיעורים, טסט, דוח, התקדמות והגדרות.
-import { NODES, EDGES, BOUNDS, XS, YS, mapSvg, pin, stroke, ptsD, boundsOf, nodePt, describeRoute, genRoute, nearNodes, zoneNodes, rng, MAPC } from './map.js';
+import { NODES, EDGES, BOUNDS, XS, YS, mapSvg, pin, stroke, ptsD, boundsOf, nodePt, describeRoute, genRoute, nearNodes, zoneNodes, rng, MAPC, edgeBetween } from './map.js';
 import { LESSONS, TESTS, WEAK2F, RULES, CATS, FACTS, BOOK, UNITS, LEVELS, simOpts, shake, lessonMinutes, testMinutes, lessonOpt, lessonIntro } from './content.js';
 import { SIGNS, GROUPS, signImg } from './signs.js';
+import * as Sc from './score.js';
 import * as V from './voice.js';
 import * as Pay from './pay.js';
 import { SELLER } from './paycfg.js';
@@ -19,7 +20,10 @@ const str = (x, n = 200) => typeof x === 'string' ? x.slice(0, n) : '';
 function cleanRes(r) { if (!isObj(r) || !Array.isArray(r.path) || !Array.isArray(r.errs)) return null;
   const path = r.path.filter(Array.isArray).slice(0, 5000).map(p => [num(p[0]), num(p[1])]); if (!path.length) return null; const n = isObj(r.n) ? r.n : {};
   return { pass: !!r.pass, stopped: !!r.stopped, complete: !!r.complete, time: num(r.time), n: { l: num(n.l), h: num(n.h), x: num(n.x) }, path, edges: [],
-    errs: r.errs.filter(isObj).slice(0, 200).map(e => ({ k: str(e.k, 8), sev: ['l', 'h', 'x'].includes(e.sev) ? e.sev : 'l', txt: str(e.txt), ...(e.iv === 'b' || e.iv === 'w' ? { iv: e.iv } : {}), street: str(e.street, 80), t: num(e.t), x: num(e.x), z: num(e.z) })) } }
+    errs: r.errs.filter(isObj).slice(0, 200).map(e => ({ k: str(e.k, 8), sev: ['l', 'h', 'x'].includes(e.sev) ? e.sev : 'l', txt: str(e.txt), ...(e.iv === 'b' || e.iv === 'w' ? { iv: e.iv } : {}), street: str(e.street, 80), edge: str(e.edge, 16), ...(e.fixed ? { fixed: 1 } : {}), t: num(e.t), x: num(e.x), z: num(e.z) })) } }
+// המסלול של הנסיעה האחרונה נשמר כדי שאפשר יהיה לחזור לקטע של טעות גם מחר
+function cleanCfg(c) { if (!isObj(c) || !Array.isArray(c.route) || c.route.length < 3 || c.route.length > 60 || !c.route.every((n, i) => typeof n === 'string' && Object.hasOwn(NODES, n) && (!i || edgeBetween(c.route[i - 1], n)))) return null;
+  return { route: c.route, park: ['par', 'perp', 'back'].includes(c.park) ? c.park : 'none', ...(c.rain ? { rain: 1 } : {}), ...(['cloud', 'morn', 'low'].includes(c.sky) ? { sky: c.sky } : {}) } }
 function clean(d) {
   for (const k of ['lessons', 'edges', 'weak']) if (!isObj(d[k])) d[k] = {};
   for (const k of ['assist', 'voice', 'gyro']) d[k] = d[k] !== false;
@@ -27,12 +31,12 @@ function clean(d) {
   if (typeof d.freeDay !== 'string') d.freeDay = null;
   d.recent = (Array.isArray(d.recent) ? d.recent : []).filter(x => typeof x === 'string').slice(0, 60);
   if (typeof d.testDate !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(d.testDate)) d.testDate = null;
-  d.tests = (Array.isArray(d.tests) ? d.tests : []).filter(isObj).slice(-20).map(t => ({ t: num(t.t), pass: !!t.pass, n: t.n, time: num(t.time) }));
-  for (const [k, v] of Object.entries(d.lessons)) d.lessons[k] = isObj(v) ? { n: num(v.n), pass: num(v.pass) } : { n: 0, pass: 0 };
+  d.tests = (Array.isArray(d.tests) ? d.tests : []).filter(isObj).slice(-20).map(t => ({ t: num(t.t), pass: !!t.pass, n: t.n, time: num(t.time), ...(num(t.limit) ? { pts: num(t.pts), limit: num(t.limit) } : {}) }));
+  for (const [k, v] of Object.entries(d.lessons)) d.lessons[k] = isObj(v) ? { n: num(v.n), pass: num(v.pass), lv: Math.max(0, Math.min(3, Math.floor(num(v.lv)) || (num(v.pass) > 0 ? 1 : 0))) } : { n: 0, pass: 0, lv: 0 };
   for (const [k, v] of Object.entries(d.edges)) if (v !== 1 && v !== 0) delete d.edges[k];
   for (const [k, w] of Object.entries(d.weak)) { if (!isObj(w) || !(num(w.n) > 0)) delete d.weak[k]; else d.weak[k] = { n: num(w.n), txt: str(w.txt), x: num(w.x), z: num(w.z), street: str(w.street, 80) } }
   const res = isObj(d.last) ? cleanRes(d.last.res) : null;
-  d.last = res ? { res, mode: d.last.mode === 'test' ? 'test' : 'lesson', title: str(d.last.title, 80), lessonId: str(d.last.lessonId, 20) || null, when: num(d.last.when) || Date.now() } : null;
+  d.last = res ? { res, mode: d.last.mode === 'test' ? 'test' : 'lesson', title: str(d.last.title, 80), lessonId: str(d.last.lessonId, 20) || null, stage: Math.max(0, Math.min(3, Math.floor(num(d.last.stage)))), cfg: cleanCfg(d.last.cfg), when: num(d.last.when) || Date.now() } : null;
   return d }
 const store = {
   d: null,
@@ -49,7 +53,8 @@ const lessonPin = l => midPt(l.route[0], l.route[1]);
 const TEST_PIN = (() => { const cx = XS[18] / 2, cy = YS[18] / 2; let b = null, bd = 1e9; for (const n of Object.values(NODES)) { const d = Math.hypot(n.x - cx, n.y - cy); if (d < bd) { bd = d; b = n } } return [b.x, b.y] })();
 function lessonPath(route, park) { const n = route.length, pts = route.slice(0, n - 1).map(nodePt), a = NODES[route[n - 2]], b = NODES[route[n - 1]], k = park ? .55 : .5; pts.push([a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k]);
   const f = NODES[route[0]], s = NODES[route[1]], u = 22 / Math.hypot(s.x - f.x, s.y - f.y); pts[0] = [f.x + (s.x - f.x) * u, f.y + (s.y - f.y) * u]; return pts }
-const nextLesson = () => LESSONS.find(l => !(store.d.lessons[l.id] && store.d.lessons[l.id].pass)) || null;
+// כל שיעור עובר שלושה שלבים: עם המורה, בלי רמזים, ומול הבוחן. הושלם = עבר את השלישי
+const lvOf = l => (store.d.lessons[l.id] || {}).lv || 0, isDone = l => lvOf(l) >= 3, nextLesson = () => LESSONS.find(l => !isDone(l)) || null;
 const drivable = Object.values(EDGES).filter(e => !e.oneway);
 const pctGreen = () => Math.round(100 * drivable.filter(e => store.d.edges[e.id] === 1).length / drivable.length);
 function daysTxt() { const s = store.d.testDate; if (!s) return ''; const d = Math.ceil((new Date(s + 'T00:00:00') - new Date(new Date().toDateString())) / 864e5); return d > 1 ? d + ' ימים לטסט' : d === 1 ? 'הטסט מחר' : d === 0 ? 'הטסט היום' : '' }
@@ -85,7 +90,7 @@ class MapView {
 function visRect(mapEl, sheetEl, top = 70) { const m = mapEl.getBoundingClientRect(), s = sheetEl.getBoundingClientRect(); return s.width < m.width * .9 ? { x: 70, y: 20, w: Math.max(80, s.left - m.left - 90), h: m.height - 40 } : { x: 24, y: top, w: m.width - 48, h: Math.max(80, s.top - m.top - top - 24) } }
 const puck = (x, y, u, mood = 'happy') => { const r = 29 * u; return `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" stroke="${MAPC.ink}" stroke-width="${3 * u}"/><image href="img/testi-mascot-${mood}.svg" x="${x - r * .94}" y="${y - r * 1.0}" width="${r * 1.88}" height="${r * 1.88}"/>` };
 const signSvg = (kind, label) => `<svg viewBox="-34 -34 68 68" aria-hidden="true">${pin(kind, 0, 0, label)}</svg>`;
-function pinKind(l, i) { const done = store.d.lessons[l.id] && store.d.lessons[l.id].pass, nx = nextLesson(); return done ? ['done', ''] : nx && nx.id === l.id ? ['now', i + 1] : l.park && l.n <= 2 ? ['park', ''] : ['open', i + 1] }
+function pinKind(l, i) { const done = isDone(l), nx = nextLesson(); return done ? ['done', ''] : nx && nx.id === l.id ? ['now', i + 1] : l.park && l.n <= 2 ? ['park', ''] : ['open', i + 1] }
 
 // ---------- ניווט בין מסכים
 const state = { screen: null, lesson: null, cfg: null, ctx: null, res: null, drive: null };
@@ -106,7 +111,7 @@ function show(id) {
   if (bar) { $('tabs').style.setProperty('--i', root); $('tabs').querySelectorAll('button').forEach((b, i) => i === root ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')) }
   const scr = $(id), h = prev !== id && id !== 'drive' && scr.querySelector('h1'); if (h) { h.tabIndex = -1; try { h.focus({ preventScroll: true }) } catch (e) { } }
   hist(id);
-  requestAnimationFrame(() => { try { ({ home: drawHome, lessons: drawLessons, test: drawTest, account: drawAccount, settings: drawSettings, lesson: drawLesson, report: drawReport, pass: drawPass, progress: drawProgress, stopped: drawStopped }[id] || (() => { }))() } catch (e) { console.error(e); if (id !== 'home') show('home') } }) }
+  requestAnimationFrame(() => { try { ({ home: drawHome, lessons: drawLessons, test: drawTest, account: drawAccount, settings: drawSettings, lesson: drawLesson, report: drawReport, retry: drawRetry, pass: drawPass, progress: drawProgress, stopped: drawStopped }[id] || (() => { }))() } catch (e) { console.error(e); if (id !== 'home') show('home') } }) }
 // לחיצה על העמוד שכבר נמצאים בו גוללת לראש העמוד
 $('tabs').querySelectorAll('button').forEach(b => b.onclick = () => { const id = b.dataset.tab, p = scroller(id); if (state.screen === id) { if (p) p.scrollTo({ top: 0, behavior: 'smooth' }) } else show(id) });
 // צעד אחד אחורה: מהחידון לרשימה, ממסמך למסמך הקודם, ממסך למסך שפתח אותו, ומעמוד ראשי לבית
@@ -152,7 +157,7 @@ addEventListener('popstate', () => { if (skipPop) { skipPop--; return } deep = f
 function drawHome() {
   const nx = nextLesson(), d = store.d; maps.home = maps.home || new MapView($('homeMap'), id => id === 'test' ? openTest() : openLesson(id));
   $('hDays').textContent = daysTxt() || 'מתי הטסט?';
-  if (nx) { const m = lessonMeta(nx), i = LESSONS.indexOf(nx); $('hKick').textContent = d.drives ? 'היעד הבא' : 'מתחילים כאן'; $('hTitle').textContent = nx.title; $('hMeta').textContent = `${m.min} דקות · ${m.what} · שיעור ${i + 1} מתוך ${LESSONS.length}` }
+  if (nx) { const m = lessonMeta(nx), i = LESSONS.indexOf(nx); $('hKick').textContent = d.drives ? 'היעד הבא' : 'מתחילים כאן'; $('hTitle').textContent = nx.title; $('hMeta').textContent = `${m.min} דקות · ${Sc.STAGES[lvOf(nx)].name} · שיעור ${i + 1} מתוך ${LESSONS.length}` }
   else { $('hKick').textContent = 'סיימת את כל השיעורים'; $('hTitle').textContent = 'טסט מלא'; $('hMeta').textContent = 'מסלול אקראי בכל העיר, עם חניה בסוף' }
   const sheet = $('homeSheet'), vis = visRect($('homeMap'), sheet), c = nx ? lessonPin(nx) : TEST_PIN, start = nx ? nodePt(nx.route[0]) : TEST_PIN;
   const w = Math.max(430, Math.min(640, vis.w * 1.25)); maps.home.fit([c[0] - w / 2, c[1] - w * vis.h / vis.w / 2, w, w * vis.h / vis.w], vis);
@@ -169,11 +174,11 @@ function drawHome() {
 $('btnGo').onclick = () => { const nx = nextLesson(); nx ? openLesson(nx.id) : openTest() };
 $('hDays').onclick = () => { show('account'); $('setDate').focus() };
 // כל השיעורים: רשימה אנכית, כל שורה עם מצב כתוב במילים
-function drawLessons() { const d = store.d, nx = nextLesson(), done = LESSONS.filter(l => d.lessons[l.id] && d.lessons[l.id].pass).length;
+function drawLessons() { const d = store.d, nx = nextLesson(), done = LESSONS.filter(isDone).length;
   $('btnPassL').hidden = Pay.unlocked();
   $('lesKick').textContent = `${done} מתוך ${LESSONS.length} הושלמו`;
-  $('lesList').innerHTML = UNITS.map((u, ui) => { const ls = LESSONS.filter(l => l.unit === u.id), dn = ls.filter(l => d.lessons[l.id] && d.lessons[l.id].pass).length;
-    return `<li class="unit"><h2>${ui + 1}. ${u.title}</h2><small>${u.sub} · ${dn} מתוך ${ls.length}</small><ul class="lessons">` + ls.map(l => { const i = LESSONS.indexOf(l), [k, lab] = pinKind(l, i), m = lessonMeta(l), shut = !lessonOpen(l), stt = shut ? 'בפס' : k === 'done' ? 'הושלם' : nx && nx.id === l.id ? 'הבא בתור' : ''; return `<li><button data-l="${l.id}">${signSvg(k, lab)}<span><b>${l.title}</b><small>${m.min} דקות · ${m.what}</small></span>${stt ? `<em class="${shut ? 'shut' : k}">${stt}</em>` : ''}</button></li>` }).join('') + '</ul></li>' }).join('');
+  $('lesList').innerHTML = UNITS.map((u, ui) => { const ls = LESSONS.filter(l => l.unit === u.id), dn = ls.filter(isDone).length;
+    return `<li class="unit"><h2>${ui + 1}. ${u.title}</h2><small>${u.sub} · ${dn} מתוך ${ls.length}</small><ul class="lessons">` + ls.map(l => { const i = LESSONS.indexOf(l), [k, lab] = pinKind(l, i), m = lessonMeta(l), shut = !lessonOpen(l), stt = shut ? 'בפס' : k === 'done' ? 'הושלם' : nx && nx.id === l.id ? 'הבא בתור' : ''; return `<li><button data-l="${l.id}">${signSvg(k, lab)}<span><b>${l.title}</b><small>${m.min} דקות · ${m.what}</small>${lvOf(l) && !isDone(l) ? `<small class="stg">${stageDots(lvOf(l))} שלב ${lvOf(l)} מתוך 3 עבר</small>` : ''}</span>${stt ? `<em class="${shut ? 'shut' : k}">${stt}</em>` : ''}</button></li>` }).join('') + '</ul></li>' }).join('');
   $('lesList').querySelectorAll('button').forEach(b => b.onclick = () => openLesson(b.dataset.l)) }
 // תמרורים: ספר עם ציור והסבר, ותרגול קצר של זיהוי. כל התמרורים כאן מופיעים בנסיעות
 const signFig = k => `<img src="${signImg(k)}" alt="">`;
@@ -189,22 +194,26 @@ function drawQuiz() { const el = $('quiz'), k = quiz.q[quiz.i];
 $('btnQuiz').onclick = startQuiz; $('btnSigns').onclick = () => { drawSigns(); show('signs') };
 $('btnRules0').onclick = () => { drawRules(); show('rules') }; $('btnFacts').onclick = () => show('facts');
 $('btnSettings').onclick = () => show('settings');
-function drawSettings() { $('setAssist').checked = store.d.assist; $('setVoice').checked = store.d.voice; $('setGyro').checked = store.d.gyro; $('setBig').checked = !!store.d.big; $('resetAsk').hidden = true }
+function drawSettings() { $('setAssist').checked = store.d.easy; $('setVoice').checked = store.d.voice; $('setGyro').checked = store.d.gyro; $('setBig').checked = !!store.d.big; $('resetAsk').hidden = true }
 
 // ---------- שיעור
 // בכל פתיחה של שיעור מוגרל מסלול חדש באותו אזור, עם אותן דרישות. אם אין כזה, נשארים עם מסלול ברירת המחדל
 function freshRoute(l) { const r = genRoute(l.n, { ...lessonOpt(l), starts: nearNodes(l.route[0], 2), tries: 260 }); return r && !r.miss ? [...r] : l.route }
-function openLesson(id) { state.lesson = L(id); state.lroute = freshRoute(state.lesson); $('lAssist').checked = store.d.assist; show('lesson') }
+const stageDots = n => `<i class="dots" aria-hidden="true">${[1, 2, 3].map(k => `<b class="${k <= n ? 'on' : ''}"></b>`).join('')}</i>`;
+function openLesson(id, stage) { state.lesson = L(id); state.stage = stage || Math.min(3, lvOf(state.lesson) + 1); state.lroute = freshRoute(state.lesson); $('lAssist').checked = store.d.easy; show('lesson') }
 function drawLesson() {
   const l = state.lesson, route = state.lroute || l.route, i = LESSONS.indexOf(l), m = lessonMeta(l), pts = lessonPath(route, l.park);
   { const b = $('btnDrive'), open = lessonOpen(l); b.firstChild.textContent = open ? 'יוצאים' : 'פתיחה עם פס הכנה'; b.classList.toggle('green', open); b.classList.toggle('yel', !open) }
+  drawStages();
   $('lKick').textContent = `שיעור ${i + 1} · ${m.min} דקות`; $('lTitle').textContent = l.title; $('lWhy').textContent = l.why; $('lSigns').innerHTML = l.signs.map(k => `<li>${signFig(k)}<span>${SIGNS[k][0]}</span></li>`).join(''); $('lRules').innerHTML = l.rules.map(r => `<li>${r}</li>`).join('');
   maps.lesson = maps.lesson || new MapView($('lessonMap')); maps.lesson.fit(boundsOf(pts, 110), visRect($('lessonMap'), $('lessonSheet')));
   maps.lesson.overlay(u => { let s = stroke(ptsD(pts), MAPC.blue, 9 * u); route.slice(1, -1).forEach(n => { s += `<circle cx="${NODES[n].x}" cy="${NODES[n].y}" r="${5.5 * u}" fill="#fff" stroke="${MAPC.ink}" stroke-width="${2.5 * u}"/>` });
     const e = pts[pts.length - 1]; return s + pin(l.park ? 'park' : 'end', e[0], e[1], '', u * (l.park ? .62 : .8)) + puck(pts[0][0], pts[0][1], u * .9, 'look') });
 }
-$('lAssist').onchange = e => { store.d.assist = e.target.checked; store.save() };
-$('btnDrive').onclick = () => { const l = state.lesson; if (!lessonOpen(l)) return openPass(); goFull(); startDrive({ mode: 'lesson', route: state.lroute || l.route, sky: ['', '', 'cloud', 'morn'][Math.floor(Math.random() * 4)], ...simOpts(l), demo: l.teach && !(store.d.lessons[l.id] && store.d.lessons[l.id].pass), intro: lessonIntro(l) }, { lesson: l, title: l.title }) };
+function drawStages() { const lv = lvOf(state.lesson); $('lStages').innerHTML = Sc.STAGES.map(s => `<button role="radio" aria-checked="${s.n === state.stage}" data-s="${s.n}"><b>${s.n}. ${s.name}</b><small>${s.n <= lv ? 'עבר' : s.n === lv + 1 ? 'הבא' : 'אפשר לדלג לכאן'}</small></button>`).join(''); $('lStageSub').textContent = Sc.STAGES[state.stage - 1].sub + '.';
+  $('lStages').querySelectorAll('button').forEach(b => b.onclick = () => { state.stage = +b.dataset.s; drawStages(); $('lStages').querySelector('[aria-checked=true]').focus({ preventScroll: true }) }) }
+$('lAssist').onchange = e => { store.d.easy = e.target.checked; store.save() };
+$('btnDrive').onclick = () => { const l = state.lesson; if (!lessonOpen(l)) return openPass(); goFull(); const sg = state.stage; startDrive({ mode: sg === 3 ? 'test' : 'lesson', hints: sg === 1, route: state.lroute || l.route, sky: ['', '', 'cloud', 'morn'][Math.floor(Math.random() * 4)], ...simOpts(l), ...(sg > 1 ? { teach: false } : {}), demo: sg === 1 && l.teach && !lvOf(l), intro: lessonIntro(l) }, { lesson: l, stage: sg, title: l.title }) };
 
 // ---------- טסט
 // סוג הטסט נבחר בשורת הכפתורים. "הגרלה" בוחרת סוג אקראי בכל התנעה
@@ -221,9 +230,9 @@ $('tTypes').querySelectorAll('button').forEach(b => b.onclick = () => { store.d.
 $('btnTType').onclick = () => { $('ttModal').hidden = false; const on = $('tTypes').querySelector('.on') || $('tTypes').firstElementChild; on.scrollIntoView({ block: 'center' }); try { on.focus({ preventScroll: true }) } catch (e) { } };
 $('btnTTClose').onclick = closeTT;
 const openTest = () => show('test');
-function drawTest() { $('tAssist').checked = store.d.assist; const t = store.d.tests[store.d.tests.length - 1], b = $('tLast'); b.hidden = !(t && store.d.last && store.d.last.mode === 'test'); if (t) b.textContent = 'הטסט האחרון: ' + (t.pass ? 'עברת' : 'לא עברת'); drawTestType() }
-$('tAssist').onchange = e => { store.d.assist = e.target.checked; store.save() };
-function openLast() { const l = store.d.last; if (!l) return; state.res = l.res; state.ctx = { title: l.title || 'טסט מלא', mode: l.mode, lesson: l.lessonId ? L(l.lessonId) : null, when: l.when }; show('report') }
+function drawTest() { $('tAssist').checked = store.d.easy; const t = store.d.tests[store.d.tests.length - 1], b = $('tLast'); b.hidden = !(t && store.d.last && store.d.last.mode === 'test'); if (t) b.textContent = 'הטסט האחרון: ' + (t.pass ? 'עברת' : 'לא עברת'); drawTestType() }
+$('tAssist').onchange = e => { store.d.easy = e.target.checked; store.save() };
+function openLast() { const l = store.d.last; if (!l) return; state.res = l.res; state.ctx = { title: l.title || 'טסט מלא', mode: l.mode, lesson: l.lessonId ? L(l.lessonId) : null, stage: l.stage || 1, when: l.when }; state.cfg = l.cfg; show('report') }
 $('tLast').onclick = $('btnLast').onclick = openLast;
 function testCfg() { let t = ttype(); if (t.id === 'rand') { const c = TESTS.filter(x => x.id !== 'weak' && x.id !== 'long' && x.id !== 'cross' && x.id !== 'daily'); t = c[Math.floor(Math.random() * c.length)] }
   const opt = { need: t.need, max: t.max, w: t.w };
@@ -257,18 +266,22 @@ document.addEventListener('click', askMotion);
 function exitFull() { keepAwake(false); if (nat('ScreenOrientation', 'unlock')) return; try { screen.orientation && screen.orientation.unlock && screen.orientation.unlock() } catch (e) { } try { if (document.fullscreenElement) document.exitFullscreen().catch(() => { }) } catch (e) { } }
 const portraitMq = matchMedia('(orientation:portrait) and (pointer:coarse)');
 async function startDrive(cfg, ctx) {
-  state.cfg = cfg; state.ctx = { ...ctx, mode: cfg.mode, when: Date.now() }; stack = stack.filter(x => x !== 'stopped' && x !== 'report'); show('drive'); $('loading').hidden = false; $('howto').hidden = true;
+  // הנסיעה הקודמת נסגרת לפני הטעינה, כדי שסיום מושהה שלה לא יסגור את החדשה
+  if (state.drive) { const old = state.drive; state.drive = null; old.dispose() }
+  state.run = { ...ctx, mode: cfg.mode, when: Date.now() }; if (!ctx.retry) { state.cfg = cfg; state.ctx = state.run; stack = stack.filter(x => x !== 'stopped' && x !== 'report' && x !== 'retry') } show('drive'); $('loading').hidden = false; $('howto').hidden = true;
   await new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)));
   // אם התלת מימד לא נפתח במכשיר (אין WebGL, נגמר הזיכרון), חוזרים למפה עם הסבר במקום להיתקע על מסך הטעינה
-  try { const { createDrive } = await import('./sim.js'); if (state.drive) { const old = state.drive; state.drive = null; old.dispose() }
+  try { const { createDrive, prepare } = await import('./sim.js'); await prepare(cfg);
     if (state.screen !== 'drive') { $('loading').hidden = true; return }
-    const drv = state.drive = createDrive({ ...cfg, assist: store.d.assist, voice: store.d.voice, gyro: store.d.gyro, bot: DEBUG }, { onFinish: finishDrive, onQuit: () => pauseDrive(true) }); if (DEBUG) window.__drive = drv;
+    const make = () => createDrive({ ...cfg, assist: !!store.d.easy, voice: store.d.voice, gyro: store.d.gyro, bot: DEBUG }, { onFinish: finishDrive, onQuit: () => pauseDrive(true) });
+    let drv = state.drive = make(); if (drv.heavy()) { state.drive = null; drv.dispose(); await prepare(cfg); if (state.screen !== 'drive') { $('loading').hidden = true; return } drv = state.drive = make() } // טלפון חלש: העולם נבנה שוב בגרפיקה קלה, לפני שיוצאים
+    if (DEBUG) window.__drive = drv;
     const cv = $('simRoot').querySelector('canvas'); if (cv) cv.addEventListener('webglcontextlost', e => { if (state.drive !== drv) return; e.preventDefault(); quitDrive(); toast('התצוגה התלת ממדית נסגרה על ידי המכשיר. אפשר להתחיל את הנסיעה מחדש.') });
   } catch (e) { console.error(e); $('loading').hidden = true; quitDrive(); toast('לא הצלחנו לפתוח את הנסיעה במכשיר הזה. כדאי לסגור אפליקציות אחרות ולנסות שוב.'); return }
   $('loading').hidden = true;
   const begin = () => { if (!state.drive) return; if (portraitMq.matches) { const h = () => { if (!portraitMq.matches) { portraitMq.removeEventListener('change', h); setTimeout(begin, 500) } }; portraitMq.addEventListener('change', h); return } state.drive.start() };
   $('pause').hidden = true;
-  if (!store.d.seenHow) openHow(() => { store.d.seenHow = 1; store.save(); begin() }); else begin();
+  if (store.d.seenHow !== 2) openHow(() => { store.d.seenHow = 2; /* ההגה השתנה, אז ההסבר מופיע שוב פעם אחת */ store.save(); begin() }); else begin();
 }
 // "איך נוהגים" נפתח מכל מקום: בתחילת נסיעה, מכפתור העזרה, מההפסקה ומההגדרות
 function openHow(then) { const h = $('howto'); h.hidden = false; h.querySelector('ol').scrollTop = 0; $('btnHowGo').textContent = state.screen === 'drive' ? 'הבנתי, נוסעים' : 'הבנתי'; $('btnHowGo').onclick = () => { h.hidden = true; then && then() }; $('btnHowGo').focus({ preventScroll: true }) }
@@ -285,51 +298,77 @@ function endDrive() { const drv = state.drive; state.drive = null; window.__driv
 // הודעה קצרה שנעלמת לבד, נקראת גם על ידי קורא מסך
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(state.toastT); state.toastT = setTimeout(() => { t.hidden = true }, 7000) }
 $('toast').onclick = () => { $('toast').hidden = true };
-function quitDrive() { $('pause').hidden = true; $('howto').hidden = true; endDrive(); show(stack[stack.length - 1]) }
+function quitDrive() { $('pause').hidden = true; $('howto').hidden = true; endDrive(); state.run = null; show(stack[stack.length - 1]) }
 $('rotQuit').onclick = quitDrive;
 function finishDrive(res) {
-  endDrive(); const d = store.d, ctx = state.ctx; d.drives++;
+  endDrive(); const d = store.d, ctx = state.run || state.ctx; state.run = null; if (ctx.retry) return finishRetry(res, ctx); d.drives++;
+  const g = Sc.grade({ errs: res.errs, sec: res.time, complete: res.complete, good: res.good }); res.pass = ctx.lesson ? Sc.stagePass(ctx.lesson.id, ctx.stage || 1, res.errs, g, res.complete) : g.pass;
   if (ctx.tid === FREE_TEST && !Pay.unlocked()) d.freeDay = today();
-  if (ctx.lesson) { const r = d.lessons[ctx.lesson.id] || { n: 0, pass: 0 }; r.n++; if (res.pass) r.pass++; d.lessons[ctx.lesson.id] = r }
-  else { d.tests.push({ t: Date.now(), pass: res.pass, n: res.n, time: Math.round(res.time) }); d.tests = d.tests.slice(-20) }
+  if (ctx.lesson) { const r = d.lessons[ctx.lesson.id] || { n: 0, pass: 0, lv: 0 }; r.n++; if (res.pass) { r.pass++; r.lv = Math.max(r.lv || 0, ctx.stage || 1) } d.lessons[ctx.lesson.id] = r }
+  else { d.tests.push({ t: Date.now(), pass: res.pass, n: res.n, time: Math.round(res.time), pts: g.pts, limit: g.limit }); d.tests = d.tests.slice(-20) }
   for (const e of res.edges) if (e.clean) d.edges[e.id] = 1; else if (d.edges[e.id] !== 1) d.edges[e.id] = 0;
-  for (const e of res.errs) { const w = d.weak[e.k] || { n: 0 }; w.n++; w.txt = e.txt.replace(/\d+/g, m => m); w.x = Math.round(e.x); w.z = Math.round(e.z); w.street = e.street; d.weak[e.k] = w }
+  for (const e of res.errs) { if (e.k === 'wr') continue; const w = d.weak[e.k] || { n: 0 }; w.n++; w.txt = e.txt.replace(/\d+/g, m => m); w.x = Math.round(e.x); w.z = Math.round(e.z); w.street = e.street; d.weak[e.k] = w }
   res.path = res.path.map(p => [Math.round(p[0]), Math.round(p[1])]); res.errs.forEach(e => { e.x = Math.round(e.x); e.z = Math.round(e.z); e.t = Math.round(e.t) });
-  d.last = { res, mode: ctx.mode, title: ctx.title, lessonId: ctx.lesson ? ctx.lesson.id : null, when: ctx.when }; store.save(); state.res = res;
+  d.last = { res, mode: ctx.mode, title: ctx.title, lessonId: ctx.lesson ? ctx.lesson.id : null, stage: ctx.stage || 0, cfg: cleanCfg(state.cfg), when: ctx.when }; store.save(); state.res = res;
   stack.length = 1; show(res.stopped ? 'stopped' : 'report');
 }
 
 const ivTxt = (e, mode) => !e.iv ? '' : (mode === 'test' ? 'הבוחן ' : 'המורה ') + (e.iv === 'b' ? 'בלם במקומך' : 'תפס את ההגה');
 // ---------- עצירת טסט
 function drawStopped() {
-  const res = state.res, e = res.errs.find(x => x.sev === 'x') || res.errs[res.errs.length - 1], rule = RULES[e.k];
+  const res = state.res, e = res.errs.find(x => x.sev === 'x') || res.errs[res.errs.length - 1], rule = RULES[e.k], f = Sc.fatalOf(e), rt = retryOf(e);
+  $('btnRetry').textContent = rt ? 'לתקן את הקטע הזה' : 'ניסיון נוסף'; $('btnRetry').onclick = () => rt ? openRetry(res.errs.indexOf(e)) : againDrive();
+  $('sForm').hidden = !f; $('sForm').textContent = f ? 'בטופס הבוחן זה מכשיל תמיד: ' + Sc.FATAL[f] : '';
   $('sHead').innerHTML = (state.ctx.mode === 'test' ? 'הטסט' : 'השיעור') + '<br>נעצר.'; $('sWhen').textContent = `דקה ${mmss(e.t)} · ${e.street}`; $('sTxt').textContent = (e.iv ? ivTxt(e, state.ctx.mode) + ': ' : '') + e.txt; $('sTip').textContent = rule ? rule[1] : '';
   const r = $('sMap').getBoundingClientRect(), w = 320, h = w * (r.height || 118) / (r.width || 342); $('sMap').innerHTML = mapSvg(pin('stop', e.x, e.z, '', .8), [e.x - w / 2, e.z - h / 2, w, h]);
 }
-$('btnRetry').onclick = () => { const l = state.ctx.lesson; if (!l) return startTest(); if (!lessonOpen(l)) return openPass(); goFull(); startDrive(state.cfg, state.ctx) };
+const againDrive = () => { const l = state.ctx.lesson; if (!l) return startTest(); if (!lessonOpen(l)) return openPass(); goFull(); startDrive(state.cfg, state.ctx) };
 $('btnFull').onclick = () => { stack.length = 1; show('report') };
 
 // ---------- דוח
 function drawReport() {
-  const res = state.res, ctx = state.ctx, dt = new Date(ctx.when || Date.now());
-  const v = $('rVerdict'); v.textContent = res.pass ? 'עברת.' : 'לא עברת.'; v.className = 'verdict ' + (res.pass ? 'ok' : 'no');
+  const res = state.res, ctx = state.ctx, dt = new Date(ctx.when || Date.now()), l = ctx.lesson, sg = ctx.stage || 1, scored = !l || sg === 3;
+  const g = Sc.grade({ errs: res.errs, sec: res.time, complete: res.complete, good: res.good }), full = Pay.unlocked(), seen = full ? res.errs : res.errs.slice(0, 1), more = res.errs.length - seen.length;
+  const v = $('rVerdict'); v.textContent = res.pass ? 'עברת.' : l ? 'עוד לא.' : 'לא עברת.'; v.className = 'verdict ' + (res.pass ? 'ok' : 'no');
   $('rKind').textContent = `${ctx.title} · ${dt.getDate()}.${dt.getMonth() + 1}`;
-  $('rStats').innerHTML = `<div><b>${mmss(res.time)}</b><span>דקות נסיעה</span></div><div><b>${num(res.n.l)}</b><span>טעויות קלות</span></div><div><b>${num(res.n.h) + num(res.n.x)}</b><span>חמורות</span></div>`;
-  // בשיעור: האם מה שהשיעור בא ללמד הצליח, גם אם הייתה טעות בנושא אחר
-  { const g = $('rGoal'), l = ctx.lesson; g.hidden = !l; if (l) { const miss = res.errs.find(e => K2L[e.k] === l.id), ok = res.complete && !miss; g.className = 'goal ' + (ok ? 'ok' : 'no'); g.textContent = ok ? `מטרת השיעור הושגה: ${l.title}` : miss ? 'מה לתרגל שוב: ' + miss.txt : 'מטרת השיעור עוד מחכה: הנסיעה לא הושלמה' } }
-  const full = Pay.unlocked(), more = full ? 0 : Math.max(0, res.errs.length - 1);
-  $('rList').innerHTML = res.errs.length ? (full ? res.errs : res.errs.slice(0, 1)).map((e, i) => { const r = RULES[e.k]; return `<li><span class="n ${e.sev === 'l' ? '' : 'h'}">${i + 1}</span><div><b>${esc(e.txt)}</b><small>דקה ${mmss(e.t)} · ${esc(e.street)}${r ? ' · ' + CATS[r[0]] : ''}${e.iv ? ' · <b class="ivt">' + ivTxt(e, ctx.mode) + '</b>' : ''}</small>${r ? `<span>${r[1]}</span>` : ''}</div></li>` }).join('')
+  const st = (b, t) => `<div><b>${b}</b><span>${t}</span></div>`;
+  $('rStats').innerHTML = st(mmss(res.time), 'דקות נסיעה') + (scored ? st(`${g.pts}/${g.limit}`, 'נקודות מהמותר') + st(g.fatal.length, 'מכשילות') : st(res.errs.length, 'טעויות') + st(`${sg}/3`, 'שלב'));
+  { const el = $('rGoal'); let t; if (!l) t = Sc.verdictWhy(g, res.complete); else { const G = Sc.goalsOf(l.id), miss = res.errs.find(e => G.includes(e.k)), nm = Sc.STAGES[sg - 1].name;
+      t = res.pass ? (sg === 3 ? `"${l.title}" הושלם, גם מול הבוחן.` : `השלב "${nm}" עבר. עכשיו אותו נושא עם פחות עזרה.`) : !res.complete && !res.stopped ? 'הנסיעה לא הושלמה, אז השלב עוד מחכה.' : miss ? 'מה לתרגל שוב: ' + miss.txt + '.' : Sc.verdictWhy(g, res.complete) }
+    el.hidden = false; el.className = 'goal ' + (res.pass ? 'ok' : 'no'); el.textContent = t }
+  $('rForm').hidden = !scored || !g.topics.length; $('rTopics').innerHTML = g.topics.map(t => `<li><span>${t.name}</span><small class="${t.fatal ? 'x' : t.bad ? 'l' : 'ok'}">${[t.ok ? `נכון: ${t.ok}` : '', t.bad ? (t.bad === 1 ? 'טעות אחת' : t.bad + ' טעויות') : '', t.fatal ? 'מכשיל' : t.pts ? t.pts + ' נק׳' : ''].filter(Boolean).join(' · ')}</small></li>`).join('');
+  const nth = {}; $('rList').innerHTML = seen.length ? seen.map((e, i) => { const r = RULES[e.k], it = g.items[i], n = nth[e.k] = (nth[e.k] || 0) + 1, can = !e.fixed && retryOf(e);
+    const cost = e.k === 'wr' ? 'לא נחשב טעות בטסט' : it.fatal ? 'מכשיל תמיד' : it.pts + ' נק׳' + (n > 1 ? ', כי זה חזר' : '');
+    return `<li><span class="n ${e.fixed ? 'g' : it.fatal ? 'h' : ''}">${e.fixed ? '✓' : i + 1}</span><div><b>${esc(e.txt)}</b><small>דקה ${mmss(e.t)} · ${esc(e.street)} · ${Sc.TOPICS[Sc.info(e.k)[0]]}${scored ? ' · ' + cost : ''}${e.iv ? ' · <b class="ivt">' + ivTxt(e, ctx.mode) + '</b>' : ''}</small>${r ? `<span>${r[1]}</span>` : ''}${e.fixed ? '<small class="okk">תיקנת את זה בתרגול חוזר</small>' : can ? `<button class="fix" data-i="${i}">לנסות שוב את הקטע</button>` : ''}</div></li>` }).join('')
     : `<li class="clean">נסיעה נקייה. אף טעות לא נרשמה.</li>`;
+  $('rList').querySelectorAll('.fix').forEach(b => b.onclick = () => openRetry(+b.dataset.i));
   $('rMore').hidden = !more; $('rMoreTxt').textContent = more === 1 ? 'עוד טעות אחת בדוח המלא' : `עוד ${more} טעויות בדוח המלא`;
-  $('rNote').textContent = (!res.complete && !res.stopped ? 'הנסיעה לא הושלמה. ' : '') + 'עוברים עם עד 2 טעויות קלות, בלי טעות חמורה ובלי עצירת טסט.';
-  const first = res.errs.find(e => K2L[e.k]), target = first ? L(K2L[first.k]) : nextLesson(), bp = $('btnPractice');
-  bp.textContent = first ? 'תרגול: ' + target.title : target ? 'השיעור הבא: ' + target.title : 'טסט מלא'; bp.onclick = () => target ? openLesson(target.id) : openTest();
-  $('btnAgain').textContent = ctx.mode === 'test' ? 'טסט נוסף' : 'נסיעה נוספת'; $('btnAgain').onclick = () => { if (ctx.mode === 'test') openTest(); else { const l = ctx.lesson || (store.d.last && L(store.d.last.lessonId)) || nextLesson(); l ? openLesson(l.id) : openTest() } };
+  $('rNote').hidden = !scored; $('rNote').textContent = 'הסעיפים ומה שמכשיל תמיד: מטופס הבוחן של משרד התחבורה (נוסח 2016). הנקודות והגבול הם של טסטי, כי המשקלים האמיתיים סודיים.';
+  const fix = seen.findIndex(e => !e.fixed && retryOf(e)), nF = seen.filter(e => !e.fixed && retryOf(e)).length, first = res.errs.find(e => K2L[e.k]), bp = $('btnPractice'), ba = $('btnAgain');
+  const go = (b, t, fn) => { b.textContent = t; b.onclick = fn }, again = () => { if (!l) openTest(); else openLesson(l.id, sg) };
+  if (l && res.pass) { const nx = sg < 3 ? null : nextLesson(); go(bp, sg < 3 ? `שלב ${sg + 1}: ${Sc.STAGES[sg].name}` : nx ? 'השיעור הבא: ' + nx.title : 'טסט מלא', () => sg < 3 ? openLesson(l.id, sg + 1) : nx ? openLesson(nx.id) : openTest()); if (fix >= 0) go(ba, 'לתקן טעות', () => openRetry(fix)); else go(ba, 'נסיעה נוספת', again) }
+  else if (fix >= 0) { go(bp, nF > 1 ? `לתקן את ${nF} הטעויות` : 'לתקן את הטעות', () => openRetry(fix)); go(ba, l ? 'נסיעה נוספת' : 'טסט נוסף', again) }
+  else { const t = first ? L(K2L[first.k]) : nextLesson(); go(bp, first ? 'תרגול: ' + t.title : t ? 'השיעור הבא: ' + t.title : 'טסט מלא', () => t ? openLesson(t.id) : openTest()); go(ba, l ? 'נסיעה נוספת' : 'טסט נוסף', again) }
   maps.report = maps.report || new MapView($('reportMap')); const pts = res.path.length > 1 ? res.path : [res.path[0], [res.path[0][0] + 1, res.path[0][1] + 1]];
   maps.report.fit(boundsOf(pts, 120), visRect($('reportMap'), $('reportSheet')));
   maps.report.overlay(u => { let s = stroke(ptsD(pts), MAPC.blue, 8 * u); const a = pts[0], b = pts[pts.length - 1]; s += pin('start', a[0], a[1], '', u * .8) + pin('end', b[0], b[1], '', u * .8);
-    res.errs.forEach((e, i) => { s += pin(e.sev === 'l' ? 'err' : 'errh', e.x, e.z, i + 1, u * .72) }); return s });
+    res.errs.forEach((e, i) => { s += pin(Sc.fatalOf(e) ? 'errh' : 'err', e.x, e.z, i + 1, u * .72) }); return s });
 }
+
+// ---------- תיקון: חוזרים לקטע של הטעות, עם אותו מצב, עד שזה מצליח
+const retryOf = e => state.cfg && state.cfg.route && e.edge && e.k !== 'wr' ? Sc.retryCfg(state.cfg, e, i => edgeBetween(state.cfg.route[i], state.cfg.route[i + 1]).id) : null;
+function openRetry(i) { state.rt = { i, mode: 'brief' }; show('retry') }
+function drawRetry() { const { i, mode, why } = state.rt, e = state.res.errs[i], left = (Pay.unlocked() ? state.res.errs : state.res.errs.slice(0, 1)).map((x, k) => [x, k]).filter(([x]) => !x.fixed && retryOf(x)), nx = left.find(([, k]) => k > i) || left[0];
+  $('retry').classList.toggle('won', mode === 'ok'); $('qKick').textContent = mode === 'brief' ? `${e.street} · דקה ${mmss(e.t)}` : mode === 'ok' ? 'אותו קטע, בלי הטעות' : why || 'אותו קטע, ושוב אותה טעות';
+  $('qTitle').textContent = mode === 'brief' ? 'חוזרים לקטע.' : mode === 'ok' ? 'תיקנת.' : 'עוד לא.'; $('qTxt').textContent = e.txt; $('qHow').innerHTML = Sc.info(e.k)[3].map(t => `<li>${t}</li>`).join('');
+  $('qImg').src = `img/testi-mascot-${mode === 'ok' ? 'happy' : mode === 'bad' ? 'oops' : 'look'}.svg`; $('qHowH').textContent = mode === 'ok' ? 'זה מה שעבד' : 'מה עושים הפעם';
+  const b = $('btnFix'), o = $('btnFixBack'); if (mode === 'ok') { b.textContent = nx ? 'לטעות הבאה' : 'לדוח'; b.onclick = () => nx ? openRetry(nx[1]) : toReport() } else { b.textContent = mode === 'brief' ? 'נוסעים' : 'עוד ניסיון'; b.onclick = driveRetry }
+  o.textContent = 'לדוח'; o.hidden = mode === 'ok' && !nx; o.onclick = toReport }
+function toReport() { stack = stack.filter(x => x !== 'retry' && x !== 'stopped' && x !== 'report'); show('report') }
+function driveRetry() { const i = state.rt.i, c = retryOf(state.res.errs[i]); if (!c) return toReport(); goFull(); startDrive(c, { retry: 1, i, title: 'תיקון' }) }
+function finishRetry(res, ctx) { const e = state.res.errs[ctx.i], ok = Sc.retryOk(e.k, res.errs, res.complete), other = !ok && !res.errs.some(x => x.k === e.k) && res.errs.find(x => Sc.fatalOf(x));
+  if (ok) { e.fixed = 1; const d = store.d, w = d.weak[e.k]; if (w && --w.n <= 0) delete d.weak[e.k]; if (d.last) d.last.res = state.res; store.save() }
+  state.rt = { i: ctx.i, mode: ok ? 'ok' : 'bad', why: other ? 'הפעם קרה משהו אחר: ' + other.txt : !ok && !res.complete && !res.errs.length ? 'הקטע לא הושלם' : '' }; show('retry') }
 
 // ---------- פס הכנה: מסך הרכישה
 const heDate = d => d.toLocaleDateString('he-IL', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -363,7 +402,7 @@ $('btnMore').onclick = () => openPass(); $('btnPassL').onclick = () => openPass(
 Pay.onChange(() => { if (state.screen === 'pass') { if (!pay.busy && Pay.active()) passDone() } else if (state.screen === 'lessons') drawLessons(); else if (state.screen === 'test') drawTestType(); else if (state.screen === 'account') drawAccount(); else if (['lesson', 'report'].includes(state.screen)) show(state.screen) });
 
 // ---------- החשבון שלי: מה שנשמר במכשיר
-function drawAccount() { const d = store.d, done = LESSONS.filter(l => d.lessons[l.id] && d.lessons[l.id].pass).length, on = Pay.active();
+function drawAccount() { const d = store.d, done = LESSONS.filter(isDone).length, on = Pay.active();
   $('acSum').innerHTML = d.drives ? [`נסיעות: ${d.drives}`, `שיעורים: ${done} מתוך ${LESSONS.length}`, `טסטים: ${d.tests.length}`].map(t => `<span>${t}</span>`).join('') : 'עוד לא יצאנו לנסיעה. השיעור הראשון מחכה בבית.';
   $('setDate').value = d.testDate || ''; $('btnPassS').hidden = !Pay.gated; $('acOpen').hidden = Pay.gated; $('btnRestore2').hidden = !Pay.sells || on;
   $('acPassH').textContent = on ? 'הפס פעיל' : 'הגרסה החינמית'; $('acPassT').textContent = on ? `הכול פתוח עד ${heDate(Pay.endDate())}. פרטי העסקה כאן.` : `${FREE_LESSONS.size} שיעורים וטסט קצר אחד ביום. עם פס הכנה הכול נפתח.` }
@@ -371,25 +410,25 @@ $('btnRestore2').onclick = () => { openPass(); $('btnRestore').click() };
 
 // ---------- המפה שלי
 function drawProgress() {
-  const d = store.d, weak = Object.entries(d.weak).sort((a, b) => b[1].n - a[1].n).slice(0, 3), ok = l => d.lessons[l.id] && d.lessons[l.id].pass;
+  const d = store.d, weak = Object.entries(d.weak).sort((a, b) => b[1].n - a[1].n).slice(0, 3);
   $('pPct').textContent = pctGreen() + '%';
   $('pWeak').innerHTML = weak.length ? weak.map(([, w]) => `<li><span>${esc(w.txt)}</span><small>${times(w.n)}</small></li>`).join('') : '<li><span>עוד אין נקודות חלשות. צא לנסיעה ראשונה.</span></li>';
-  $('pUnits').innerHTML = UNITS.map(u => { const ls = LESSONS.filter(l => l.unit === u.id), n = ls.filter(ok).length; return `<li><span>${u.title}</span><small>${n} מתוך ${ls.length}</small><i style="--p:${n / ls.length}"></i></li>` }).join('');
+  $('pUnits').innerHTML = UNITS.map(u => { const ls = LESSONS.filter(l => l.unit === u.id), n = ls.filter(isDone).length; return `<li><span>${u.title}</span><small>${n} מתוך ${ls.length}</small><i style="--p:${ls.reduce((a, l) => a + lvOf(l), 0) / ls.length / 3}"></i></li>` }).join('');
   const T = d.tests, won = T.filter(t => t.pass).length; $('pTestSum').textContent = T.length ? `עברת ${won} מתוך ${T.length}${T.length === 20 ? ' האחרונים' : ''}.` : 'עוד לא עשית טסט. אפשר להתחיל בטסט קצר.';
-  $('pTests').innerHTML = T.slice(-5).reverse().map(t => { const x = new Date(t.t); return `<li><b class="${t.pass ? 'ok' : 'no'}">${t.pass ? 'עברת' : 'לא עברת'}</b><small>${x.getDate()}.${x.getMonth() + 1} · ${mmss(t.time)} דקות</small></li>` }).join(''); $('btnLast').hidden = !d.last;
+  $('pTests').innerHTML = T.slice(-5).reverse().map(t => { const x = new Date(t.t); return `<li><b class="${t.pass ? 'ok' : 'no'}">${t.pass ? 'עברת' : 'לא עברת'}</b><small>${x.getDate()}.${x.getMonth() + 1} · ${mmss(t.time)} דקות${t.limit ? ` · ${t.pts}/${t.limit} נק׳` : ''}</small></li>` }).join(''); $('btnLast').hidden = !d.last;
   const target = weak.length && K2L[weak[0][0]] ? L(K2L[weak[0][0]]) : nextLesson(), b = $('btnWeak'); b.textContent = weak.length && target ? 'תרגול: ' + target.title : target ? 'לשיעור הבא' : 'טסט מלא'; b.onclick = () => target ? openLesson(target.id) : openTest();
   maps.prog = maps.prog || new MapView($('progMap')); maps.prog.fit([BOUNDS.x0 + 60, BOUNDS.y0 + 60, BOUNDS.x1 - BOUNDS.x0 - 120, BOUNDS.y1 - BOUNDS.y0 - 120], visRect($('progMap'), $('progSheet')));
   maps.prog.overlay(u => { let s = ''; for (const e of drivable) if (d.edges[e.id] === 1) { const A = NODES[e.a], B = NODES[e.b]; s += `<path d="M${A.x} ${A.y}L${B.x} ${B.y}" stroke="${MAPC.green}" stroke-width="${e.wide ? 20 : 14}" stroke-linecap="round" fill="none"/>` }
     for (const [, w] of weak) s += pin('weak', w.x, w.z, '', u * .8); return s });
 }
 function drawRules() { const w = store.d.weak || {}, by = {}; for (const r of BOOK) (by[RULES[r[0][0]][0]] ||= []).push(r);
-  $('ruleSum').textContent = `${BOOK.length} חוקים שהבוחן של טסטי בודק בכל נסיעה, לפי הסעיפים של טופס הבוחן. עוברים עם עד 2 טעויות קלות, בלי חמורה ובלי עצירת טסט.`;
-  $('ruleList').innerHTML = Object.keys(CATS).filter(c => by[c]).map(c => `<h2>${CATS[c]}</h2><ul>` + by[c].map(([ks, t, sv]) => { const n = ks.reduce((a, k) => a + ((w[k] && w[k].n) || 0), 0); return `<li><i class="sv ${sv}"></i><div><b>${t}</b><em class="tag ${sv}">${{ l: 'קלה', h: 'חמורה', x: 'עצירת טסט' }[sv] || ''}</em><span class="t">${RULES[ks[0]][1]}</span>${n ? `<small>קרה לך ${n === 1 ? 'פעם אחת' : n + ' פעמים'}</small>` : ''}</div></li>` }).join('') + '</ul>').join('') }
+  $('ruleSum').textContent = `${BOOK.length} חוקים שהבוחן של טסטי בודק בכל נסיעה. מה שמסומן "מכשיל" מופיע בטופס הבוחן ברשימה של מה שמכשיל תמיד. הנקודות הן של טסטי, כי המשקלים האמיתיים סודיים.`;
+  $('ruleList').innerHTML = Object.keys(CATS).filter(c => by[c]).map(c => `<h2>${CATS[c]}</h2><ul>` + by[c].map(([ks, t]) => { const inf = Sc.info(ks[0]), sv = inf[2] ? 'x' : inf[1] >= 4 ? 'h' : 'l'; const n = ks.reduce((a, k) => a + ((w[k] && w[k].n) || 0), 0); return `<li><i class="sv ${sv}"></i><div><b>${t}</b><em class="tag ${sv}">${inf[2] ? 'מכשיל' : inf[1] ? inf[1] === 1 ? 'נקודה אחת' : inf[1] + ' נקודות' : 'לא נחשב טעות'}</em><span class="t">${RULES[ks[0]][1]}</span>${n ? `<small>קרה לך ${n === 1 ? 'פעם אחת' : n + ' פעמים'}</small>` : ''}</div></li>` }).join('') + '</ul>').join('') }
 $('factList').innerHTML = FACTS.map(([t, x]) => `<li><b>${t}</b><span>${x}</span></li>`).join('');
 
 // ---------- הגדרות ופתיחה
 $('setDate').onchange = e => { store.d.testDate = e.target.value || null; store.save() };
-for (const [id, k] of [['setAssist', 'assist'], ['setVoice', 'voice'], ['setGyro', 'gyro']]) $(id).onchange = e => { store.d[k] = e.target.checked; store.save(); if (k === 'gyro') motion = '' };
+for (const [id, k] of [['setAssist', 'easy'], ['setVoice', 'voice'], ['setGyro', 'gyro']]) $(id).onchange = e => { store.d[k] = e.target.checked; store.save(); if (k === 'gyro') motion = '' };
 const applyBig = () => document.body.classList.toggle('bigtxt', !!store.d.big); applyBig();
 $('setBig').onchange = e => { store.d.big = e.target.checked; store.save(); applyBig() };
 // עזרה תוך כדי נסיעה: עוצר את הסימולציה ומציג שוב את "איך נוהגים"
@@ -401,4 +440,4 @@ $('btnStart').onclick = () => { store.d.onboarded = 1; store.d.testDate = $('obD
 
 addEventListener('pointerdown', V.unlock, true); addEventListener('keydown', V.unlock, true); V.init(); Pay.init();
 (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(() => { show(store.d.onboarded ? 'home' : 'onboard'); if (store.d.onboarded && new URLSearchParams(location.search).get('go') === 'pass') { history.replaceState(history.state, '', location.pathname); openPass() } }); // ?go=pass: מגיעים מעמוד הערים, כשהמסלול שנבחר נעול
-if (DEBUG) window.__app = { store, show, openLesson, openTest, startDrive, startTest, testCfg, freshRoute, state, genRoute, LESSONS, TESTS, simOpts, drawLessons, drawSigns, Pay, openPass, finishDrive, openDoc, stack: () => [...stack] };
+if (DEBUG) window.__app = { store, show, openLesson, openTest, startDrive, startTest, testCfg, freshRoute, state, retryOf, openRetry, driveRetry, Sc, genRoute, LESSONS, TESTS, simOpts, drawLessons, drawSigns, Pay, openPass, finishDrive, openDoc, stack: () => [...stack] };
