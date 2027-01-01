@@ -42,6 +42,8 @@
     <span class="kick" id="lKick"></span>
     <h1 class="big" id="lTitle"></h1>
     <p class="why" id="lWhy"></p>
+    <div class="stages" id="lStages" role="radiogroup" aria-label="שלב השיעור"></div>
+    <p class="muted small" id="lStageSub" aria-live="polite"></p>
     <ul class="lsigns" id="lSigns" aria-label="תמרורים שיופיעו בדרך"></ul>
     <ol class="rules" id="lRules"></ol>
     <label class="toggle"><span><b>עזרה בהגה</b> · הרכב נשאר לבד בנתיב ולא עובר את המהירות, ופונים בלחיצה. מתאים להתחלה, פחות דומה לטסט</span><input type="checkbox" id="lAssist"><i></i></label>
@@ -118,6 +120,7 @@
     <div class="in scr">
     <span class="kick ink dotred" id="sWhen"></span>
     <h2 id="sTxt"></h2>
+    <p class="form8" id="sForm"></p>
     <div class="mini" id="sMap"></div>
     <p class="muted" id="sTip"></p>
     <div class="flex1"></div>
@@ -136,6 +139,7 @@
     <div class="stats" id="rStats"></div>
     <p class="goal" id="rGoal" hidden></p>
     <ul class="moments" id="rList"></ul>
+    <details class="form" id="rForm"><summary>לפי סעיפי הטופס של הבוחן</summary><ul id="rTopics"></ul></details>
     <div class="rmore" id="rMore" hidden><b id="rMoreTxt"></b><button class="pill yel sm" id="btnMore">לפס הכנה</button></div>
     <p class="muted small" id="rNote"></p>
     <div class="flex1"></div>
@@ -144,6 +148,17 @@
 </section>
 
 <!-- המפה שלי -->
+<section role="main" class="screen" id="retry">
+  <button class="circ tr back" data-back aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg></button>
+  <div class="page scr">
+    <div class="qtop"><div><span class="kick ink" id="qKick"></span><h1 class="big" id="qTitle"></h1></div><img id="qImg" alt=""></div>
+    <p class="qtxt" id="qTxt"></p>
+    <h2 class="sub" id="qHowH"></h2>
+    <ol class="rules" id="qHow"></ol>
+    <div class="flex1"></div>
+    <div class="row gap mid"><button class="pill green grow" id="btnFix"></button><button class="lnk" id="btnFixBack"></button></div>
+  </div>
+</section>
 <section role="main" class="screen" id="progress">
   <div class="mapwrap" id="progMap"></div>
   <div class="sheet scr" id="progSheet">

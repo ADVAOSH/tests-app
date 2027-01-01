@@ -2,36 +2,24 @@
 import * as T from 'three';
 import { gaze, TURN } from '../../js/feel.js';
 import { createWheel } from '../../js/wheel.js';
-const DEG = Math.PI / 180, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), $ = id => document.getElementById(id), M = c => new T.MeshLambertMaterial({ color: c });
-const box = (w, h, d, c, x, y, z, p) => { const m = new T.Mesh(new T.BoxGeometry(w, h, d), M(c)); m.position.set(x, y, z); p.add(m); return m };
+import { createCabin } from '../../js/cabin.js';
+import { mirrorType } from '../../js/gfx.js';
+const DEG = Math.PI / 180, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), $ = id => document.getElementById(id);
 const SEE = { L: 30, C: 24, R: 34 };
 
 export function createCockpit({ S, R, st, ego, on, act }) {
   const cab = new T.Group(); cab.rotation.order = 'YXZ'; S.add(cab); const sus = { p: 0, vp: 0 };
-  box(1.9, .3, .7, 0x1a1b1e, 0, .74, -1.0, cab); box(1.9, .06, 1, 0x1a1b1e, 0, 1.9, -.5, cab);
-  for (const px of [-.95, .95]) { const p = box(.08, .9, .08, 0x1a1b1e, px, 1.42, -1, cab); p.rotation.x = -.5 }
-  box(.06, .45, 1.6, 0x26272b, -.98, .85, .1, cab); box(.06, .45, 1.6, 0x26272b, .98, .85, .1, cab); box(1.8, .1, 1.6, 0x23a55a, 0, .68, -2.1, cab);
-  const wheel = new T.Mesh(new T.TorusGeometry(.17, .022, 8, 24), M(0x0d0e10)); wheel.position.set(-.4, .98, -.62); wheel.rotation.x = -.35; cab.add(wheel); box(.31, .035, .02, 0x23262d, 0, 0, 0, wheel); box(.035, .16, .02, 0x23262d, 0, -.08, 0, wheel); box(.09, .07, .03, 0x23262d, 0, 0, .005, wheel);
-  { const m = new T.Mesh(new T.TorusGeometry(.17, .0235, 8, 6, .22), M(0xffc917)); m.rotation.z = Math.PI / 2 - .11; wheel.add(m) } // סימון צהוב למעלה, כדי שרואים לאן ההגה מסובב
-  // היד של הבוחן מגיעה מהמושב הימני, נסגרת על ההגה ונשארת צמודה אליו כשהוא מסתובב
-  const hand = new T.Group(), fist = new T.Group(), arm = new T.Group(), SKIN = 0xc98f68; hand.visible = false; cab.add(hand); hand.add(fist, arm);
-  { const cap = (r, l, c, x, y, z, rz, rx, p) => { const m = new T.Mesh(new T.CapsuleGeometry(r, l, 4, 10), M(c)); m.position.set(x, y, z); m.rotation.set(rx, 0, rz); p.add(m) }, palm = new T.Mesh(new T.SphereGeometry(.05, 14, 10), M(SKIN)); palm.scale.set(1.05, 1.1, .62); palm.position.set(.05, 0, .022); fist.add(palm);
-    for (let i = 0; i < 4; i++) cap(.0125, .046, SKIN, -.006, .036 - i * .025, .02, Math.PI / 2 + .1 * (1.5 - i), 0, fist); cap(.0135, .04, SKIN, .012, .05, .034, .75, 0, fist);
-    cap(.034, .2, SKIN, 0, .12, 0, 0, 0, arm); cap(.056, .62, 0x5a6170, 0, .55, 0, 0, 0, arm); cap(.06, .012, 0x474d5a, 0, .235, 0, 0, 0, arm) }
-  const UP = new T.Vector3(0, 1, 0), hA = new T.Vector3(), hB = new T.Vector3(.72, 1.2, .12), hR = new T.Vector3(.5, 1.02, -.3), hD = new T.Vector3(), hE = new T.Euler();
-  function drawHand() { const k = st.hk || 0; hand.visible = k > .01; if (!hand.visible) return; const e = k * k * (3 - 2 * k), a = (st.hd > 0 ? 1.6 : 1) + wheel.rotation.z;
-    hA.set(.17 * Math.cos(a), .17 * Math.sin(a), .012).applyEuler(hE.set(-.35, 0, 0)).add(wheel.position); hA.lerpVectors(hR, hA, e); hA.y += .07 * Math.sin(Math.PI * e); fist.position.copy(hA); fist.rotation.set(-.35, 0, (a - .35) * e);
-    hD.copy(hB).sub(hA).normalize(); arm.position.copy(hA).addScaledVector(hD, .035); arm.quaternion.setFromUnitVectors(UP, hD) }
+  const CAB = createCabin(cab), { wheel, drawHand } = CAB;
   // מראות
-  const mirrors = []; function mirror(name, w, h, pos, cpos, yaw, fov, ry) { const rt = new T.WebGLRenderTarget(224, Math.round(224 * h / w)), cam = new T.PerspectiveCamera(fov, w / h, .3, 260);
+  const mirrors = []; function mirror(name, w, h, pos, cpos, yaw, fov, ry) { const rt = new T.WebGLRenderTarget(CAB.mirrorPx, Math.round(CAB.mirrorPx * h / w), { type: mirrorType(R) }), cam = new T.PerspectiveCamera(fov, w / h, .3, 16000);
     rt.texture.wrapS = T.RepeatWrapping; rt.texture.repeat.x = -1; const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: rt.texture, fog: false })); m.position.copy(pos); m.rotation.y = ry; cab.add(m);
-    const fr = new T.Mesh(new T.PlaneGeometry(w + .05, h + .05), new T.MeshBasicMaterial({ color: 0x111111 })); fr.position.copy(pos); fr.rotation.y = ry; fr.translateZ(-.005); cab.add(fr); mirrors.push({ name, rt, cam, m, fr, pos, cpos, yaw, last: -99 }) }
+    const fr = new T.Mesh(new T.PlaneGeometry(w + .02, h + .02), new T.MeshBasicMaterial({ color: 0x111111 })); fr.position.copy(pos); fr.rotation.y = ry; fr.translateZ(-.005); cab.add(fr); mirrors.push({ name, rt, cam, m, fr, pos, cpos, yaw, last: -99 }) }
   mirror('L', .28, .18, new T.Vector3(-1.12, 1.24, -.72), new T.Vector3(-1.15, 1.2, -.7), Math.PI - .14, 38, .5);
   mirror('R', .28, .18, new T.Vector3(1.12, 1.24, -.72), new T.Vector3(1.15, 1.2, -.7), Math.PI + .14, 38, -.5);
   mirror('C', .34, .1, new T.Vector3(0, 1.6, -.74), new T.Vector3(0, 1.45, -.3), Math.PI, 42, 0);
   const cam = new T.PerspectiveCamera(72, 1, .2, 16000), HEAD = new T.Vector3(-.4, 1.35, .05); S.add(cam);
   // מצלמת רוורס
-  const rcamT = new T.WebGLRenderTarget(320, 180), rcamC = new T.PerspectiveCamera(110, 16 / 9, .3, 80), hud = new T.Scene(), oc = new T.OrthographicCamera(0, 1, 1, 0, -1, 1); rcamT.texture.wrapS = T.RepeatWrapping; rcamT.texture.repeat.x = -1; const rq = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: rcamT.texture })); hud.add(rq);
+  const rcamT = new T.WebGLRenderTarget(320, 180, { type: mirrorType(R) }), rcamC = new T.PerspectiveCamera(110, 16 / 9, .3, 80), hud = new T.Scene(), oc = new T.OrthographicCamera(0, 1, 1, 0, -1, 1); rcamT.texture.wrapS = T.RepeatWrapping; rcamT.texture.repeat.x = -1; const rq = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: rcamT.texture })); hud.add(rq);
 
   // ---------- קלט
   const inp = { gas: 0, brake: 0, stL: 0, stR: 0, lookYaw: 0, lookPitch: 0, dragYaw: 0, dragPitch: 0, gyroYaw: 0, gyroPitch: 0, sig: 0 }, keys = {}, tap = { stL: 0, stR: 0 };
@@ -71,7 +59,7 @@ export function createCockpit({ S, R, st, ego, on, act }) {
   function susStep(dt, acc) { const t = clamp(acc * .0032, -.03, .012); sus.vp += ((t - sus.p) * 120 - sus.vp * 14) * dt; sus.p += sus.vp * dt }
 
   let fr = 0, rcBox = null;
-  function render(dt) { cab.position.set(ego.x, ego.y, ego.z); cab.rotation.set(sus.p + (st.tilt || 0), -ego.hd, 0, 'YXZ'); cab.updateMatrixWorld(true); if (st.real) { const a = st.a || 0; wheel.rotation.z = -a * TURN; WH.draw(a, act.need ? act.need() : null) } else wheel.rotation.z = -clamp(st.steer * (4 + Math.abs(st.v) * .5) + .75 * (st.press || 0), -2.5, 2.5) - (st.wv || 0); drawHand();
+  function render(dt) { cab.position.set(ego.x, ego.y, ego.z); cab.rotation.set(sus.p + (st.tilt || 0), -ego.hd, 0, 'YXZ'); cab.updateMatrixWorld(true); if (st.real) { const a = st.a || 0; wheel.rotation.z = -a * TURN; WH.draw(a, act.need ? act.need() : null) } else wheel.rotation.z = -clamp(st.steer * (4 + Math.abs(st.v) * .5) + .75 * (st.press || 0), -2.5, 2.5) - (st.wv || 0); drawHand(st.hk, st.hd); CAB.gauges(Math.abs(st.v) * 3.6);
     cam.position.copy(HEAD).applyMatrix4(cab.matrixWorld); if (act.eye) { const n = act.eye(cam.position) ? .01 : .2; if (n !== cam.near) { cam.near = n; cam.updateProjectionMatrix() } } cam.rotation.set((-2 + inp.lookPitch) * DEG + (sus.p + (st.tilt || 0)) * Math.cos(inp.lookYaw * DEG), -ego.hd + inp.lookYaw * DEG, 0, 'YXZ');
     // בפריים שבו הצללים מצוירים מחדש המראות מחכות לפריים הבא, כדי שלא תהיה קפיצה
     if (!R.shadowMap.needsUpdate) { const m = mirrors[fr++ % 3]; m.cam.position.copy(m.cpos).applyMatrix4(cab.matrixWorld); m.cam.rotation.set(-(st.tilt || 0), -ego.hd + m.yaw, 0, 'YXZ'); for (const o of mirrors) o.m.visible = o.fr.visible = false; R.setRenderTarget(m.rt); R.render(S, m.cam); for (const o of mirrors) o.m.visible = o.fr.visible = true; } R.setRenderTarget(null); R.render(S, cam);

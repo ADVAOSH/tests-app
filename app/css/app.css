@@ -422,6 +422,21 @@ body.bigtxt #tabs b{font-size:13.5px;letter-spacing:-.02em}
 .citylnk{display:flex;align-items:center;justify-content:center;min-height:48px;margin:6px 0 -8px;font-size:16px;font-weight:700;color:var(--ink);text-decoration:underline;text-underline-offset:4px}.ttbtn.city{text-decoration:none}
 @media (min-aspect-ratio:1/1){.ttrow{display:flex;gap:8px}.ttrow .ttbtn{flex:1 1 0;min-width:0;padding:6px 14px}.ttrow small,.ttrow .city span{display:none}.ttrow .ttbtn b{font-size:16px}}
 @media (min-aspect-ratio:1/1) and (max-height:370px){body.bigtxt .ttrow .city{display:none}}
+
+/* שלבי השיעור, הניקוד והתיקון */
+.stages{display:flex;gap:8px;margin:14px 0 6px}.stages button{flex:1;min-height:62px;padding:8px 6px;border-radius:18px;background:var(--paper);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center;border:2.5px solid transparent}
+.stages b{font-size:15px;font-weight:800;line-height:1.15}.stages small{font-size:12px;font-weight:700;color:var(--mute)}.stages [aria-checked=true]{background:#fff;border-color:var(--ink)}
+.dots{display:inline-flex;gap:3px;vertical-align:middle;margin-inline-end:4px}.dots b{width:9px;height:9px;border-radius:50%;border:2px solid var(--ink);background:#fff}.dots b.on{background:var(--green)}
+.moments .n.g{background:var(--green)}.moments .okk{color:var(--greenD)}
+.fix{align-self:flex-start;min-height:44px;margin-top:6px;padding:0 18px;border-radius:22px;background:var(--yel);font-size:15px;font-weight:800}
+.form{margin:6px 0 0;padding:0 16px;border-radius:18px;background:var(--paper)}.form summary{min-height:48px;display:flex;align-items:center;font-size:16px;font-weight:800;cursor:pointer}.form summary::after{content:"+";margin-inline-start:auto;font-size:24px}.form[open] summary::after{content:"\2212"}
+.form ul{list-style:none;margin:0;padding:0 0 10px}.form li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1.5px solid var(--line);font-size:15px;font-weight:700}.form small{font-size:14px;font-weight:700;color:var(--mute);text-align:end}.form small.x{color:#B3261A}.form small.ok{color:var(--greenD)}
+.form8{margin:8px 0 10px;font-size:15px;font-weight:700;color:#B3261A}.form8[hidden]{display:none}
+#retry{background:var(--yel)}#retry.won{background:#8FDCAB}.qtop{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}.qtop img{width:clamp(84px,24vw,120px);flex:none}
+.qtxt{margin:14px 0 4px;font-size:19px;font-weight:700;line-height:1.35}#retry .rules li{border-color:rgba(26,32,48,.18)}#retry .rules li::before{color:var(--ink)}#retry .pill.green{background:var(--ink);color:#fff}#retry .lnk{color:var(--ink)}
+#retry .page::after{display:none}
+#retry .page>.flex1{flex:1 0 10px}#retry .page .lnk{align-self:center}
+@media (min-aspect-ratio:1/1) and (max-height:440px){#retry .rules li{padding:7px 0;font-size:16px}#retry .qtop img{width:72px}#retry .qtxt{margin-top:6px}}
 /* ההגה: מסובבים באצבע. המשולש הצהוב מסביב הוא הסימון של המורה, ומוריק כשההגה במקום */
 .wh{right:calc(var(--pr) + 4px);bottom:calc(var(--b) - 4px);width:calc(2*var(--sw) + 2px);height:calc(2*var(--sw) + 2px);border-radius:50%;cursor:grab;touch-action:none}.wh svg{width:100%;height:100%;overflow:visible;pointer-events:none;filter:drop-shadow(0 3px 6px rgba(0,0,0,.45))}
 .wh .rim{fill:rgba(26,32,48,.28);stroke:#1A2030;stroke-width:17}.wh.on .rim{stroke:#2B3347}.wh .spoke{fill:#1A2030}.wh .hub{fill:#39435C}.wh .top{fill:none;stroke:#FFC917;stroke-width:17}#whm{fill:#FFC917;stroke:#1A2030;stroke-width:2.5;transform-box:view-box}#whm.ok{fill:#3DDC84}
