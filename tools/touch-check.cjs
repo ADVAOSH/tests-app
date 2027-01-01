@@ -5,7 +5,7 @@ const { chromium } = require('playwright'), modes = process.argv[2] ? [process.a
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }); let bad = 0;
   const c = await b.newContext({ viewport: { width: 640, height: 300 }, hasTouch: true, isMobile: true }), p = await c.newPage(), cdp = await c.newCDPSession(p); p.on('pageerror', e => { bad++; console.log('PAGEERR', e.message) });
-  await p.addInitScript(() => localStorage.setItem('testi2', JSON.stringify({ onboarded: 1, seenHow: 2, voice: false, gyro: false, assist: true })));
+  await p.addInitScript(() => localStorage.setItem('testi2', JSON.stringify({ onboarded: 1, seenHow: 2, voice: false, gyro: false, easy: true })));
   await p.goto('http://localhost:8765/app/index.html?bot=1'); await p.waitForFunction(() => window.__app);
   for (const mode of modes) for (const [name, kmh, ms, id, key] of [['עומד', 0, 200, 'stR'], ['נגיעה מהירה', 40, 0, 'stL'], ['נגיעה קצרה', 40, 120, 'stR'], ['נגיעה קצרה', 70, 120, 'stL'], ['ארוכה', 40, 1100, 'stL'], ['ארוכה', 15, 1100, 'stL'], ['לפני צומת', 20, 150, 'turn']]) {
     const btn = await p.evaluate(async ([mode, kmh, id]) => { window.__manual = 2; const A = __app; let d, g;

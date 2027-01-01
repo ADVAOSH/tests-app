@@ -3,7 +3,7 @@
 // הזרע קובע את המסלול ואת התנועה, כך שאפשר לצלם שוב את אותה סצנה אחרי שינוי באפליקציה.
 const { chromium } = require('playwright');
 const [out, mode, id, seed, times] = process.argv.slice(2), URL0 = 'http://localhost:8765/app/index.html?bot=1';
-const saved = { onboarded: 1, seenHow: 2, voice: false, gyro: false, assist: true };
+const saved = { onboarded: 1, seenHow: 2, voice: false, gyro: false };
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const land = mode === 'drive', p = await b.newPage({ viewport: land ? { width: 874, height: 402 } : { width: 402, height: 874 }, deviceScaleFactor: 3 });
