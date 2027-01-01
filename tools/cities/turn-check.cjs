@@ -6,7 +6,7 @@ const styles={early:'press right after the instruction',late:'signal, stop at re
 const only=ONLY;for(const k in styles){if(only&&!only.includes(k))continue;let ok=0,res=0,n=0,stuck=0,ends=0,maxr=0;for(const m0 of R.man){if(m0.t!=='L'&&m0.t!=='R')continue;n++;const dir=m0.t==='L'?-1:1;
  // place
  st.done=false;st.ending=0;st.run=true;st.miss=null;st.iv=null;st.ref=null;st.flags={};st.errs.length=0;st.off=st.offW=0;st.opp=false;st.v=8;st.steer=0;st.ik='';if(D.man)for(const m of D.man)m.arm=m.j=m.shown=m.nt=m.auto=0;
- const s=Math.max(6,m0.s0-120);st.s=s;const w=D.world(s,0),nl=()=>{let g=R.segs[0];for(const q of R.segs){if(q.s>st.s)break;g=q}return g.n};st.li=m0.t==='L'?nl()-1:0;const w2=D.world(s,st.li*3.2);[D.ego.x,D.ego.y,D.ego.z,D.ego.hd]=w2;st.lat=st.li*3.2;for(const c of D.cars)c.on=false,c.m.visible=false;
+ const pv=R.man.findLast(q=>q.t!=='S'&&q.s0<m0.s0-1),vn=D.cars.filter(c=>c.fix).map(c=>c.fix);let s=Math.max(6,m0.s0-120,pv?pv.s1+3:0);/* לא מתחילים באמצע פנייה קודמת או צמוד לרכב שעומד */const va=vn.find(v=>v>s-9&&v<m0.s0);if(va)s=Math.min(va+12,m0.s0-22);const lt=L.find(l=>l.s>s-6&&l.s<s+9&&l.s<m0.s0-25);if(lt)s=lt.s+10;st.s=s;const w=D.world(s,0),nl=()=>{let g=R.segs[0];for(const q of R.segs){if(q.s>st.s)break;g=q}return g.n};st.li=m0.t==='L'?nl()-1:0;const w2=D.world(s,st.li*3.2);[D.ego.x,D.ego.y,D.ego.z,D.ego.hd]=w2;st.lat=st.li*3.2;for(const c of D.cars)c.on=false,c.m.visible=false;
  let t=0,rs=0,ps=st.s,pr=0,pressed=0,li=L.find(l=>l.s>m0.s0-30&&l.s<m0.s1+12),stopped=false,done=false;while(t<150&&!st.done){D.drv();I.stL=I.stR=0;const d=m0.s0-st.s,go=()=>{I[dir<0?'stL':'stR']=1};if(k!=='never'&&k!=='nosig'){if(d<45&&d>-3&&I.sig!==dir)D.C.signal(dir)}else if(I.sig)D.C.signal(I.sig);
   const ld=li?li.s-st.s:d;if(st.v<.3&&ld<12)stopped=true;
   if(k==='early'||k==='twice'){if(d<100&&pressed<.35){go();pressed+=1/30}}
@@ -15,6 +15,6 @@ const only=ONLY;for(const k in styles){if(only&&!only.includes(k))continue;let o
   if(k==='standing'&&(st.v<.3&&ld<12||!li&&d<15)&&pressed<.4){go();pressed+=1/30}
   if(k==='nosig'&&d<10&&pressed<.4){go();pressed+=1/30}
   if(k==='hold'&&d<20&&st.s<m0.s1)go();
-  D.step(1/30);t+=1/30;if(st.s<ps-15){rs++;pressed=pr=0}ps=st.s;if(st.s>m0.s1+8&&!st.miss){done=true;break}}
+  if(st.lock&&st.lock.gas&&st.lock.t>1.5)I.gas=0;/* עוזב את הגז אחרי שהמורה בלם */D.step(1/30);t+=1/30;if(st.s<ps-15){rs++;pressed=pr=0}ps=st.s;if(st.s>m0.s1+8&&!st.miss){done=true;break}}
  if(st.done)ends++;if(done)ok++;res+=rs;maxr=Math.max(maxr,rs);if(rs||!done)bad.push(k+' '+m0.t+Math.round(m0.s0)+(li?' light':'')+' resets '+rs+(done?'':' NOT DONE')+(st.done?' ended '+st.errs.filter(e=>e.sev==='x').map(e=>e.txt):''))}
  out[k]=ok+'/'+n+' resets '+res+' ended '+ends}return{out,bad}},process.env.STYLES||'');console.log(rid,JSON.stringify(r.out,null,0),'\n  '+r.bad.filter(x=>/light/.test(x)||process.env.ALL).join('\n  '));await p.close()}await b.close();srv.close()})
