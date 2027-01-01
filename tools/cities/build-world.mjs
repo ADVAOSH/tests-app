@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { AREAS } from './areas.mjs';
 import { signName, FUEL } from './names.mjs';
 import { pack } from '../../app/cities/js/pack.js';
+import { match } from './gps.mjs';
 import { plan } from './plan.mjs';
 import { AVOID } from './avoid.mjs';
 const AID = process.argv[2], AR = AREAS[AID]; if (!AR) throw new Error('unknown area ' + AID);
@@ -80,7 +81,7 @@ function uturn(A, B, r) { const arc = (q, k, t, o) => { const n = Math.max(1, Ma
   return best && best.L < 90 ? best.o : null }
 for (const R of ROUTES) {
   if (R.test && routes.filter(r => r.test).length >= 5) continue;
-  let es; if (R.test) { try { es = plan({ N, edges, out, allowed, ad, P, RANK, dist }, R, AR) } catch (e) { console.log('no test route', R.id, e.message) } if (es) for (const e of es) usedT.set(e.k, (usedT.get(e.k) || 0) + 1); else continue } else if (!R.via) es = plan({ N, edges, out, allowed, ad, P, RANK, dist }, R, AR); else { const V = R.via.map(v => nearEdge(...v)); es = [V[0]]; for (let i = 1; i < V.length; i++) { const p = path(V[i - 1], V[i]); es.push(...p.slice(1)) } }
+  let es; if (R.test) { try { es = plan({ N, edges, out, allowed, ad, P, RANK, dist }, R, AR) } catch (e) { console.log('no test route', R.id, e.message) } if (es) for (const e of es) usedT.set(e.k, (usedT.get(e.k) || 0) + 1); else continue } else if (R.gps) es = match({ N, edges, out, allowed, ad, P, dist }, R.gps); else if (!R.via) es = plan({ N, edges, out, allowed, ad, P, RANK, dist }, R, AR); else { const V = R.via.map(v => nearEdge(...v)); es = [V[0]]; for (let i = 1; i < V.length; i++) { const p = path(V[i - 1], V[i]); es.push(...p.slice(1)) } }
   // דגימה כל מטר, עם ההיסט לנתיב הימני
   if (R.trim) { let t = 0; const k = es.findIndex(e => (t += e.L) > R.trim); if (k > 0) es.length = k }
   const S = [], at = []; let s = 0; for (const e of es) { const a = N.get(e.a), b = N.get(e.b); at.push(s); for (let q = Math.ceil(s) - s; q < e.L; q++) { const u = q / e.L; S.push({ x: a.p[0] + (b.p[0] - a.p[0]) * u, z: a.p[1] + (b.p[1] - a.p[1]) * u, y: a.y + (b.y - a.y) * u, hd: e.hd, e }) } s += e.L }
@@ -123,7 +124,9 @@ for (const R of ROUTES) {
   if (R.test) { let us = 0, long = 0; for (const m of man) { if (m.t !== 'L' && m.t !== 'R') continue; let g = 0; for (let i = Math.max(2, Math.floor(m.s0 - 12)); i < Math.min(px.length - 3, m.s1 + 12); i++) g += ad(Math.atan2(px[i + 2] - px[i], pz[i] - pz[i + 2]), Math.atan2(px[i + 1] - px[i - 1], pz[i - 1] - pz[i + 1])); if (g < -2.6) us++; if (m.s1 - m.s0 > 120) long++ } if (us > 1 || long) { console.log('avoided', R.id, 'u', us, 'long', long); continue } }
   if (R.test && (AVOID[AID] || []).map(q => P({ lat: q[0], lon: q[1] })).some(q => S.some((_, i) => dist([px[i], pz[i]], q) < 9))) { console.log('avoided', R.id); continue } // מקום שבו clear-check מצא משהו בתוך הנתיב
   const segs = []; S.forEach((q, i) => { const w = q.e.w, l = segs[segs.length - 1], nm = w.ring ? 'כיכר' : w.name, lim = w.lim || 50; if (l && l.n === q.n && l.name === nm && l.lim === lim && l.one === w.one) return; segs.push({ s: i, n: q.n, name: nm, lim, kn: w.lim > 0, one: w.one, r: RANK[w.cls] }) });
-  routes.push({ id: R.id, name: R.name, sub: R.sub, len: Math.round(total), p: S.flatMap((_, i) => [r2(px[i]), r2(pz[i]), r2(py[i])]), segs, man, ev, ...(R.hide ? { hide: 1 } : {}), ...(R.test ? { test: 1 } : {}) });
+  // בתוך הפנייה עצמה: אם הרחוב שנכנסים אליו צר יותר מיד אחרי הצומת, כבר פונים אל הנתיב שנשאר
+  for (let k = segs.length - 2; k >= 0; k--) { const a = segs[k], b = segs[k + 1]; if (b.n < a.n && b.s - a.s < 30 && man.some(m => /^[LR]$/.test(m.t) && a.s > m.s0 - 2 && a.s < m.s1 + 12)) a.n = b.n }
+  routes.push({ id: R.id, name: R.name, sub: R.sub, len: Math.round(total), p: S.flatMap((_, i) => [r2(px[i]), r2(pz[i]), r2(py[i])]), segs, man, ev, ...(R.hide ? { hide: 1 } : {}), ...(R.test ? { test: 1 } : {}), ...(R.real ? { real: 1 } : {}) });
   if (!R.test && R === AR.routes.at(-1)) pool();
 }
 
