@@ -9,7 +9,7 @@ adb shell settings put secure immersive_mode_confirmations confirmed
 adb logcat -c
 "$ADB" logcat > shots/live.txt 2>/dev/null & LIVE=$!; trap 'kill $LIVE $HOST 2>/dev/null; grep -E "SMOKE|FATAL|ANR in|GL_|chromium" shots/live.txt | cut -c1-300 | tail -40' EXIT
 (while sleep 3; do echo "$(date +%T) $(free -m | awk 'NR==2{print "host free", $7}') $(ps -C qemu-system-x86_64-headless,qemu-system-x86_64 -o rss=,pcpu= | head -1)"; done > shots/host.txt) & HOST=$!
-frozen() { timeout 30 "$ADB" shell true || { echo "the simulated phone froze"; "$ADB" devices; pgrep -af "qemu-system" | cut -c1-120; sudo dmesg 2>/dev/null | tail -8; free -m; tail -5 shots/host.txt; exit 1; }; }
+frozen() { timeout 30 "$ADB" shell true || { echo "the simulated phone froze"; "$ADB" devices; pgrep -af "qemu-system" | cut -c1-120; sudo dmesg 2>/dev/null | grep -i "segfault\|killed process" | tail -4; free -m; tail -5 shots/host.txt; exit 1; }; }
 adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null
 for i in 1 2 3 4; do adb exec-out screencap -p > shots/1-start-$i.png; sleep 1; done
 sleep 6; adb exec-out screencap -p > shots/2-home.png

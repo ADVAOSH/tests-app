@@ -16,7 +16,7 @@ jobs:
     timeout-minutes: 25
     strategy:
       fail-fast: false
-      matrix: { v: [base, mem, light] } # temporary
+      matrix: { v: [mem1, mem2, mem3, angle1, angle2, angle3] } # temporary
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
@@ -26,8 +26,6 @@ jobs:
         with: { distribution: temurin, java-version: 21 }
       - run: bash tools/gradle-mirror.sh
       - run: npm ci
-      - if: matrix.v == 'light' # temporary
-        run: printf "%s\n" "localStorage.setItem('testi-gfx3', '0'); localStorage.setItem('testi-real-lv4', '0');" >> tools/native-smoke.js
       - run: |
           command -v convert >/dev/null || (sudo apt-get update && sudo apt-get install -y imagemagick)
           npx cap add android && bash tools/android-prepare.sh && npx cap sync android
@@ -45,7 +43,7 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_7
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim ${{ matrix.v == 'mem' && '-memory 6144' || '' }}
+          emulator-options: -no-window -gpu ${{ startsWith(matrix.v, 'angle') && 'swangle_indirect' || 'swiftshader_indirect' }} -no-snapshot -noaudio -no-boot-anim ${{ startsWith(matrix.v, 'mem') && '-memory 6144' || '' }}
           script: bash tools/android-smoke.sh
       - uses: actions/upload-artifact@v4
         if: always()
