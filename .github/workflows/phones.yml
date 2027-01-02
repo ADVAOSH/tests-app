@@ -14,9 +14,6 @@ jobs:
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix: { v: [nomd, mem, old] }
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
@@ -26,12 +23,6 @@ jobs:
         with: { distribution: temurin, java-version: 21 }
       - run: bash tools/gradle-mirror.sh
       - run: npm ci
-      - name: Diagnosis variant (temporary)
-        run: |
-          case ${{ matrix.v }} in
-            nomd) echo "const gx = WebGL2RenderingContext.prototype.getExtension; WebGL2RenderingContext.prototype.getExtension = function (n) { return n === 'WEBGL_multi_draw' ? null : gx.call(this, n) };" >> tools/native-smoke.js ;;
-            old) git fetch -q --depth=1 origin a70ef0731446862b80b9279d518c5791a5528995 && git checkout FETCH_HEAD -- app ;;
-          esac; git diff --stat HEAD | tail -2
       - run: |
           command -v convert >/dev/null || (sudo apt-get update && sudo apt-get install -y imagemagick)
           npx cap add android && bash tools/android-prepare.sh && npx cap sync android
@@ -49,13 +40,12 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_7
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim ${{ matrix.v == 'mem' && '-memory 6144' || '' }}
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: bash tools/android-smoke.sh
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: 'android-smoke-${{ matrix.v }}', path: shots }
+        with: { name: android-smoke, path: shots }
   ios:
-    if: false # temporary
     runs-on: macos-26
     timeout-minutes: 60
     steps:
