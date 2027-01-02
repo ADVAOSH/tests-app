@@ -8,6 +8,7 @@ import { createWheel } from './wheel.js';
 import { createPark, measure, PCAP, STALL } from './park.js';
 import { loadGfx, bake, Mat, setupSky, setupShadows, createReflection, mirrorType, surf, tier, setTier, probe, resetSun } from './gfx.js';
 import * as GW from './gfx-world.js';
+import { lightHead, led } from '../cities/js/look.js';
 import { createCabin } from './cabin.js';
 
 const DEG = Math.PI / 180, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)];
@@ -121,7 +122,7 @@ export function createDrive(cfg, hooks = {}) {
   const feats = segs.flatMap(g => g.feats);
 
   // ---------- רנדרר וסצנה
-  const R = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); R.setPixelRatio(Math.min(devicePixelRatio, tier() > 1 ? 2 : tier() ? 1.5 : 1.1)); R.domElement.id = 'simCanvas';
+  const R = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); R.setPixelRatio(Math.min(devicePixelRatio, tier() > 1 ? 2 : 1.5)); R.domElement.id = 'simCanvas';
   $('simRoot').prepend(R.domElement);
   const S = new T.Scene(), TR = tier(), FAR = TR ? 440 : 300;
   // שעה ביום ומזג אוויר: שמיים מצולמים, ומהם גם האור וההשתקפויות. "low" = שמש נמוכה מולך, רואים פחות טוב
@@ -286,8 +287,8 @@ export function createDrive(cfg, hooks = {}) {
       for (let k = -2; k <= 2; k++) { let [x, z] = W(g, g.len + JW + .6, k * 2.1); box(1.6, .9, .25, k % 2 ? 0xf2f2f2 : COL.red, x, .6, z, S, -g.hd);[x, z] = W(g, g.len + k * 2.1, -t * (JW + .6)); box(.25, .9, 1.6, k % 2 ? 0xf2f2f2 : COL.red, x, .6, z, S, -g.hd) } return }
     if (g.jt === 'stop') { sign('stop', g, g.line, 6.2); stopLine() } else if (g.jt === 'yield') { sign('yield', g, g.line, 6.2); for (let d = .4; d < 3.4; d += .8) { const [x, z] = W(g, g.line, d); box(.5, .03, .5, COL.white, x, .012, z, S, -g.hd) } }
     else if (g.jt === 'open') sign('xing', g, g.len - 42, 6.2);
-    else if (g.jt === 'light') { stopLine(); const [x, z] = W(g, g.line, 6.2); const m = new T.Group(); box(.14, 3.2, .14, 0x333333, 0, 1.6, 0, m); box(.42, 1.25, .32, 0x1b1b1b, 0, 3.6, 0, m);
-      g.lamps = [0xff2a2a, 0xffb000, 0x2aff5a].map((c, k) => { const l = new T.Mesh(new T.CircleGeometry(.14, 16), new T.MeshBasicMaterial({ color: 0x222222 })); l.position.set(0, 4 - .4 * k, .17); l.userData.c = c; m.add(l); return l }); m.position.set(x, 0, z); m.rotation.y = -g.hd; S.add(m); g.ph = rnd(0, LC) }
+    else if (g.jt === 'light') { stopLine(); const [x, z] = W(g, g.line, 6.2); const m = new T.Group(); box(.14, 3.2, .14, 0x333333, 0, 1.6, 0, m); { const h = new T.Mesh(lightHead(.4, .14), Mat({ color: 0x24272b, roughness: .7, side: T.DoubleSide })); h.position.y = 3.6; h.castShadow = true; m.add(h) }
+      g.lamps = [0xff2a2a, 0xffb000, 0x2aff5a].map((c, k) => { const l = new T.Mesh(new T.CircleGeometry(.14, 16), new T.MeshBasicMaterial({ color: 0x222222, map: led(), toneMapped: false })); l.position.set(0, 4 - .4 * k, .17); l.userData.c = c; m.add(l); return l }); m.position.set(x, 0, z); m.rotation.y = -g.hd; S.add(m); g.ph = rnd(0, LC) }
     // תנועה חוצה: dir=+1 בא משמאל, dir=-1 בא מימין
     const lat = g.arms.L && g.arms.R && !g.arms.L.edge.oneway && !g.arms.R.edge.oneway;
     if (lat) { const dir = g.jt === 'open' ? (cfg.quiet ? 1 : cfg.sure ? -1 : pick([1, -1, -1])) : pick([1, -1]); const c = addV(carMesh(pick(pal)), g, g.len - dir * 1.8, -dir * rnd(25, 45), dir * Math.PI / 2, rnd(8, 10), 'cross'); c.dir = dir; crosses.push(c) }
@@ -336,12 +337,12 @@ export function createDrive(cfg, hooks = {}) {
   function mirror(name, w, h, pos, cpos, yaw, fov, ry) { const rt = new T.WebGLRenderTarget(CAB.mirrorPx, Math.round(CAB.mirrorPx * h / w), { type: mirrorType(R) }); const cam = new T.PerspectiveCamera(fov, w / h, .1, FAR);
     rt.texture.wrapS = T.RepeatWrapping; rt.texture.repeat.x = -1; const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: rt.texture })); m.position.copy(pos); m.rotation.y = ry; cab.add(m);
     const fr = new T.Mesh(new T.PlaneGeometry(w + .02, h + .02), new T.MeshBasicMaterial({ color: 0x111111 })); fr.position.copy(pos); fr.rotation.y = ry; fr.translateZ(-.005); cab.add(fr); mirrors.push({ name, rt, cam, m, fr, pos, cpos, yaw, last: -99 }) }
-  mirror('L', .28, .18, new T.Vector3(-1.12, 1.24, -.72), new T.Vector3(-1.15, 1.2, -.7), Math.PI - .14, 38, .5);
-  mirror('R', .28, .18, new T.Vector3(1.12, 1.24, -.72), new T.Vector3(1.15, 1.2, -.7), Math.PI + .14, 38, -.5);
-  mirror('C', .34, .1, new T.Vector3(0, 1.6, -.74), new T.Vector3(0, 1.45, -.3), Math.PI, 42, 0);
+  mirror('L', .33, .21, new T.Vector3(-1.12, 1.27, -.72), new T.Vector3(-1.15, 1.2, -.7), Math.PI - .14, 38, .5);
+  mirror('R', .33, .21, new T.Vector3(1.12, 1.27, -.72), new T.Vector3(1.15, 1.2, -.7), Math.PI + .14, 38, -.5);
+  mirror('C', .43, .125, new T.Vector3(0, 1.75, -.74), new T.Vector3(0, 1.45, -.3), Math.PI, 42, 0);
   const rcamT = new T.WebGLRenderTarget(320, 180, { type: mirrorType(R) }), rcamC = new T.PerspectiveCamera(110, 16 / 9, .1, 80); rcamT.texture.wrapS = T.RepeatWrapping; rcamT.texture.repeat.x = -1;
   const hud = new T.Scene(), ocam = new T.OrthographicCamera(0, 1, 1, 0, -1, 1), rq = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: rcamT.texture })); hud.add(rq);
-  const cam = new T.PerspectiveCamera(72, innerWidth / innerHeight, .08, FAR); const HEAD = new T.Vector3(-.4, 1.35, .05);
+  const cam = new T.PerspectiveCamera(72, innerWidth / innerHeight, .08, FAR); const HEAD = new T.Vector3(-.4, 1.42, .3);
 
   // ---------- קלט
   const egoM = PARK ? carMesh(COL.green) : null; if (egoM) egoM.visible = false;
@@ -358,7 +359,7 @@ export function createDrive(cfg, hooks = {}) {
   function gear() { if (Math.abs(ego.v) > .4) { flash('עצור לגמרי לפני החלפת הילוך'); return } ego.gear *= -1; if (park.zone) { park.gears++; park.revChk = false } $('gD').classList.toggle('on', ego.gear > 0); $('gR').classList.toggle('on', ego.gear < 0); $('gear').setAttribute('aria-label', 'הילוך: ' + (ego.gear > 0 ? 'קדימה' : 'רוורס') + '. לחיצה מחליפה'); buzz(12) }
   on($('gear'), 'pointerdown', e => { e.preventDefault(); gear() });
   function toggleSig(d) { inp.sig = inp.sig === d ? 0 : d; $('sigL').setAttribute('aria-pressed', inp.sig < 0); $('sigR').setAttribute('aria-pressed', inp.sig > 0); buzz(12) }
-  let glance = null; for (const [id, y, p] of [['mirL', 43, 0], ['mirC', -27, 20], ['mirR', -63, 0]]) { const el = $(id); if (el) { el.classList.remove('on'); on(el, 'pointerdown', e => { e.preventDefault(); glance = { y, p, until: performance.now() + 1200, id }; el.classList.add('on'); buzz(8) }); on(el, 'contextmenu', e => e.preventDefault()) } }
+  let glance = null; for (const [id, y, p] of [['mirL', 35, 0], ['mirC', -21, 18], ['mirR', -56, 0]]) { const el = $(id); if (el) { el.classList.remove('on'); on(el, 'pointerdown', e => { e.preventDefault(); glance = { y, p, until: performance.now() + 1200, id }; el.classList.add('on'); buzz(8) }); on(el, 'contextmenu', e => e.preventDefault()) } }
   on($('sigL'), 'pointerdown', e => { e.preventDefault(); toggleSig(-1) }); on($('sigR'), 'pointerdown', e => { e.preventDefault(); toggleSig(1) });
   on($('rc'), 'pointerdown', e => { e.preventDefault(); gy0 = null; inp.dragYaw = inp.dragPitch = 0 });
   on($('pdone'), 'click', () => parkDone());
@@ -518,7 +519,7 @@ export function createDrive(cfg, hooks = {}) {
     { const p = st.path[st.path.length - 1]; if (Math.hypot(ego.x - p[0], ego.z - p[1]) > 10) st.path.push([ego.x, ego.z]) }
     // מבט: ג'ירו, גרירה או מקלדת
     gyroCheck(); if (glance && performance.now() > glance.until) glance = null;
-    const ky = keys.KeyZ ? 43 : keys.KeyC ? -63 : keys.KeyX ? -27 : glance ? glance.y : 0, kp = keys.KeyX ? 20 : glance ? glance.p : 0;
+    const ky = keys.KeyZ ? 35 : keys.KeyC ? -56 : keys.KeyX ? -21 : glance ? glance.y : 0, kp = keys.KeyX ? 18 : glance ? glance.p : 0;
     if (lId == null) { inp.dragYaw *= Math.pow(.15, dt); inp.dragPitch *= Math.pow(.15, dt); if (Math.abs(inp.dragYaw) < .5) inp.dragYaw = 0; if (Math.abs(inp.dragPitch) < .5) inp.dragPitch = 0 }
     const ty = ky || clamp(inp.gyroYaw - inp.dragYaw, -100, 100), tp = ky ? kp : clamp(inp.gyroPitch - inp.dragPitch, -25, 25);
     inp.lookYaw += (ty - inp.lookYaw) * Math.min(1, dt * 10); inp.lookPitch += (tp - inp.lookPitch) * Math.min(1, dt * 10);
@@ -850,8 +851,10 @@ if (!HINT) { instr(PT === 'par' ? SAYT.parkPar : SAYT.parkPerp); return }
   }
   let prev = performance.now(), redraw = true, rcBox = null; // בהפסקה לא מציירים שוב ושוב את אותה תמונה: חוסך סוללה וחום
   // איכות מסתגלת: אם הפריימים איטיים מורידים רזולוציה ואת קצב המראות, עד שהנסיעה חלקה
-  const q = { pr: Math.min(devicePixelRatio || 1, TR > 1 ? 2 : TR ? 1.5 : 1.1), mir: 1, ft: 16, n: 0, refl: true };
-  function tune(ms) { q.ft += (Math.min(ms, 100) - q.ft) * .06; if (++q.n < 75) return; q.n = 0; if (q.ft < 21) return; if (q.ft > 45 && !q.end) { if (refl && q.refl) { q.refl = false; refl.off() } q.mir = 4; q.pr = .8; R.setPixelRatio(q.pr); fit(); q.end = true; setTier(TR - 1) } /* לאט מאוד: כל ההורדות בבת אחת */ else if (q.mir < 2) q.mir = 2; else if (refl && q.refl) { q.refl = false; refl.off() } else if (q.pr > 1.01) { q.pr = Math.max(1, q.pr * .85); R.setPixelRatio(q.pr); fit() } else if (q.mir < 4) q.mir = 4; else if (q.pr > .8) { q.pr = .8; R.setPixelRatio(q.pr); fit() } else if (!q.end) { q.end = true; setTier(TR - 1) } q.ft = 16 }
+  const q = { pr: Math.min(devicePixelRatio || 1, TR > 1 ? 2 : 1.5), lo: devicePixelRatio >= 1.9 ? 1.4 : .8, mir: 1, ft: 16, n: 0, refl: true };
+  // ירידה עוזרת רק כשהכרטיס הגרפי איטי. אם אחרי שתי ירידות המהירות לא השתנתה, הטלפון עצמו מגביל את קצב התמונות (חיסכון בסוללה), ואז חוזרים לחדות המלאה
+  function tune(ms) { q.ft += (Math.min(ms, 100) - q.ft) * .06; if (++q.n < 75) return; q.n = 0; if (q.ft < (q.lock ? 45 : 21)) return; const pr = v => { q.pr = v; R.setPixelRatio(v); fit() }, off = () => { if (refl && q.refl) { q.refl = false; refl.off(); return true } }; if (!q.f0) { q.f0 = q.ft; q.p0 = q.pr }
+    if (q.ft > 45 && !q.end) { off(); q.mir = 4; pr(Math.min(q.pr, q.lo)); q.end = true; setTier(TR - 1) } /* לאט מאוד: כל ההורדות בבת אחת */ else if (q.lock || q.end) ; else if (q.mir < 2) q.mir = 2; else if (!q.cut && q.pr > q.lo) { q.cut = true; pr(Math.max(q.lo, q.pr * .82)) } else if (!q.seen) { q.seen = true; if (q.ft > q.f0 * .9) { q.lock = true; pr(q.p0) } else off() } else if (off()) ; else if (q.pr > q.lo) pr(Math.max(q.lo, q.pr * .85)); else if (q.mir < 4) q.mir = 4; else q.end = true; q.ft = 16 }
   function loop(now) { if (disposed) return; const raw = now - prev, dt = Math.min(.05, raw / 1000); prev = now; if (st.run && !st.done) { st.t += dt; step(dt); if (!cfg.bot) tune(raw) } else if (!cfg.bot && !redraw) { raf = requestAnimationFrame(loop); return } redraw = false; render(); raf = requestAnimationFrame(loop) }
   function fit() { const el = $('simRoot'), w = el.clientWidth, h = el.clientHeight; if (!w || !h) return; R.setSize(w, h, false); R.domElement.style.width = w + 'px'; R.domElement.style.height = h + 'px'; cam.aspect = w / h; cam.updateProjectionMatrix(); redraw = true; rcBox = null }
   ['resize', 'orientationchange'].forEach(t => on(window, t, () => { if (t === 'orientationchange') gy0 = null; fit(); setTimeout(fit, 300); setTimeout(fit, 900) })); if (window.visualViewport) on(visualViewport, 'resize', fit);
