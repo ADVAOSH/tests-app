@@ -14,10 +14,10 @@ export function createCockpit({ S, R, st, ego, on, act }) {
   const mirrors = []; function mirror(name, w, h, pos, cpos, yaw, fov, ry) { const rt = new T.WebGLRenderTarget(CAB.mirrorPx, Math.round(CAB.mirrorPx * h / w), { type: mirrorType(R) }), cam = new T.PerspectiveCamera(fov, w / h, .3, 16000);
     rt.texture.wrapS = T.RepeatWrapping; rt.texture.repeat.x = -1; const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: rt.texture, fog: false })); m.position.copy(pos); m.rotation.y = ry; cab.add(m);
     const fr = new T.Mesh(new T.PlaneGeometry(w + .02, h + .02), new T.MeshBasicMaterial({ color: 0x111111 })); fr.position.copy(pos); fr.rotation.y = ry; fr.translateZ(-.005); cab.add(fr); mirrors.push({ name, rt, cam, m, fr, pos, cpos, yaw, last: -99 }) }
-  mirror('L', .28, .18, new T.Vector3(-1.12, 1.24, -.72), new T.Vector3(-1.15, 1.2, -.7), Math.PI - .14, 38, .5);
-  mirror('R', .28, .18, new T.Vector3(1.12, 1.24, -.72), new T.Vector3(1.15, 1.2, -.7), Math.PI + .14, 38, -.5);
-  mirror('C', .34, .1, new T.Vector3(0, 1.6, -.74), new T.Vector3(0, 1.45, -.3), Math.PI, 42, 0);
-  const cam = new T.PerspectiveCamera(72, 1, .2, 16000), HEAD = new T.Vector3(-.4, 1.35, .05); S.add(cam);
+  mirror('L', .33, .21, new T.Vector3(-1.12, 1.27, -.72), new T.Vector3(-1.15, 1.2, -.7), Math.PI - .14, 38, .5);
+  mirror('R', .33, .21, new T.Vector3(1.12, 1.27, -.72), new T.Vector3(1.15, 1.2, -.7), Math.PI + .14, 38, -.5);
+  mirror('C', .43, .125, new T.Vector3(0, 1.75, -.74), new T.Vector3(0, 1.45, -.3), Math.PI, 42, 0);
+  const cam = new T.PerspectiveCamera(72, 1, .2, 16000), HEAD = new T.Vector3(-.4, 1.42, .3); S.add(cam);
   // מצלמת רוורס
   const rcamT = new T.WebGLRenderTarget(320, 180, { type: mirrorType(R) }), rcamC = new T.PerspectiveCamera(110, 16 / 9, .3, 80), hud = new T.Scene(), oc = new T.OrthographicCamera(0, 1, 1, 0, -1, 1); rcamT.texture.wrapS = T.RepeatWrapping; rcamT.texture.repeat.x = -1; const rq = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: rcamT.texture })); hud.add(rq);
 
@@ -29,7 +29,7 @@ export function createCockpit({ S, R, st, ego, on, act }) {
   const WH = createWheel($('wh'), on); $('wh').hidden = !st.real; $('stL').hidden = $('stR').hidden = st.real;
   function gear() { if (Math.abs(st.v) > .4) { act.flash('עצור לגמרי לפני החלפת הילוך'); return } st.gear *= -1; $('gD').classList.toggle('on', st.gear > 0); $('gR').classList.toggle('on', st.gear < 0); $('gear').setAttribute('aria-label', 'הילוך: ' + (st.gear > 0 ? 'קדימה' : 'רוורס') + '. לחיצה מחליפה'); buzz(12) }
   function signal(d) { inp.sig = inp.sig === d ? 0 : d; st.sigS = st.s; $('sigL').setAttribute('aria-pressed', inp.sig < 0); $('sigR').setAttribute('aria-pressed', inp.sig > 0); buzz(12) }
-  const beltOn = () => { st.belt = true; $('belt').hidden = true; buzz(12) }, YP = { mirL: [43, 0], mirC: [-27, 20], mirR: [-63, 0] }; let glance = null, clock = 0;
+  const beltOn = () => { st.belt = true; $('belt').hidden = true; buzz(12) }, YP = { mirL: [35, 0], mirC: [-21, 18], mirR: [-56, 0] }; let glance = null, clock = 0;
   function look(id) { const [y, p] = YP[id]; glance = { y, p, until: clock + 1.2, id }; buzz(8) }
   const press = (id, f) => { on($(id), 'pointerdown', e => { e.preventDefault(); f() }); on($(id), 'keydown', e => { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); f() } }) };
   press('gear', gear); press('sigL', () => signal(-1)); press('sigR', () => signal(1)); press('belt', beltOn); press('rc', () => { gy0 = null; inp.dragYaw = inp.dragPitch = 0 }); for (const id in YP) press(id, () => look(id));
@@ -49,7 +49,7 @@ export function createCockpit({ S, R, st, ego, on, act }) {
 
   // הפקודות של הנהג ברגע הזה: דוושות והגה
   function read(dt, real) { const kg = keys.ArrowUp || keys.KeyW, kb = keys.ArrowDown || keys.KeyS, kl = keys.ArrowLeft || keys.KeyA, kr = keys.ArrowRight || keys.KeyD, r = { gas: Math.max(inp.gas, kg ? 1 : 0), brk: Math.max(inp.brake, kb ? 1 : 0), sT: (inp.stR || tap.stR > 0 || kr ? 1 : 0) - (inp.stL || tap.stL > 0 || kl ? 1 : 0) }; tap.stL -= dt; tap.stR -= dt; r.a = real ? WH.read(dt, r.sT) : 0; return r }
-  function lookStep(dt) { clock += dt; gyroCheck(); if (glance && clock > glance.until) glance = null; const ky = keys.KeyZ ? 43 : keys.KeyC ? -63 : keys.KeyX ? -27 : glance ? glance.y : 0, kp = keys.KeyX ? 20 : glance ? glance.p : 0;
+  function lookStep(dt) { clock += dt; gyroCheck(); if (glance && clock > glance.until) glance = null; const ky = keys.KeyZ ? 35 : keys.KeyC ? -56 : keys.KeyX ? -21 : glance ? glance.y : 0, kp = keys.KeyX ? 18 : glance ? glance.p : 0;
     if (lId == null) { inp.dragYaw *= Math.pow(.15, dt); inp.dragPitch *= Math.pow(.15, dt); if (Math.abs(inp.dragYaw) < .5) inp.dragYaw = 0; if (Math.abs(inp.dragPitch) < .5) inp.dragPitch = 0 }
     const ty = ky || clamp(inp.gyroYaw - inp.dragYaw, -100, 100), tp = ky ? kp : clamp(inp.gyroPitch - inp.dragPitch, -25, 25); inp.lookYaw += (ty - inp.lookYaw) * Math.min(1, dt * 10); inp.lookPitch += (tp - inp.lookPitch) * Math.min(1, dt * 10);
     const fwd = new T.Vector3(0, 0, -1).applyEuler(new T.Euler((inp.lookPitch - 2) * DEG, inp.lookYaw * DEG, 0, 'YXZ'));
