@@ -16,7 +16,7 @@ jobs:
     timeout-minutes: 25
     strategy:
       fail-fast: false
-      matrix: { v: [base, noglare, pr15, next] }
+      matrix: { v: [nomd, mem, old] }
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
@@ -29,9 +29,8 @@ jobs:
       - name: Diagnosis variant (temporary)
         run: |
           case ${{ matrix.v }} in
-            noglare) sed -i 's/if (!sunG && !park.demo) sky.glare(R, cam, dtG);//' app/js/sim.js ;;
-            pr15) sed -i 's/tier() > 1 ? 2 : tier() ? 1.5/tier() ? 1.5/; s/TR > 1 ? 2 : TR ? 1.5/TR ? 1.5/' app/js/sim.js ;;
-            next) git fetch -q origin claude/project-thread-hut8kr && git checkout FETCH_HEAD -- app ;;
+            nomd) echo "const gx = WebGL2RenderingContext.prototype.getExtension; WebGL2RenderingContext.prototype.getExtension = function (n) { return n === 'WEBGL_multi_draw' ? null : gx.call(this, n) };" >> tools/native-smoke.js ;;
+            old) git fetch -q --depth=1 origin a70ef0731446862b80b9279d518c5791a5528995 && git checkout FETCH_HEAD -- app ;;
           esac; git diff --stat HEAD | tail -2
       - run: |
           command -v convert >/dev/null || (sudo apt-get update && sudo apt-get install -y imagemagick)
@@ -50,7 +49,7 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_7
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim ${{ matrix.v == 'mem' && '-memory 6144' || '' }}
           script: bash tools/android-smoke.sh
       - uses: actions/upload-artifact@v4
         if: always()
