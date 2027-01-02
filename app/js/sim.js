@@ -365,11 +365,11 @@ export function createDrive(cfg, hooks = {}) {
   const beltOn = () => { st.belt = true; $('belt').hidden = true }; on($('belt'), 'click', () => beltOn()); on(window, 'keydown', e => { if (e.code === 'KeyB') beltOn() });
   on($('quit'), 'click', () => { hooks.onQuit && hooks.onQuit() });
   let lId = null, lx = 0, ly = 0;
-  on(R.domElement, 'pointerdown', e => { lId = e.pointerId; lx = e.clientX; ly = e.clientY });
+  on(R.domElement, 'pointerdown', e => { if (e.pointerType !== 'mouse' && WH.near(e)) return; lId = e.pointerId; lx = e.clientX; ly = e.clientY });
   on(window, 'pointermove', e => { if (e.pointerId !== lId) return; inp.dragYaw = clamp(inp.dragYaw + (e.clientX - lx) * .25, -100, 100); inp.dragPitch = clamp(inp.dragPitch + (e.clientY - ly) * .15, -25, 25); lx = e.clientX; ly = e.clientY });
   on(window, 'pointerup', e => { if (e.pointerId === lId) lId = null });
   // מבט בהזזת הטלפון. הזווית נמדדת ביחס לאחיזה שבה התחילה הנסיעה (gy0), ולא ביחס לצפון, כדי שזה יעבוד בכל זווית אחיזה
-  let gy0 = null, gyAng = null, gySettle = 0, gyLast = 0, gyRest = 0, gyRY = 0, gyRP = 0, gyMove = -1e9, gyVal = 0;
+  let gy0 = null, gyAng = null, gySettle = 0, gyLast = 0, gyRest = 0, gyRY = 0, gyRP = 0, gyMove = -1e9, gyVal = 0, gyHold = false;
   // סיבוב קטן מספיק: בערך 8 מעלות למראה שמאל, 12 לאמצע ו-14 לימין. SEE הוא כמה רחוק ממרכז המראה המבט עדיין נספר
   const SEE = { L: 30, C: 24, R: 34 };
   const gq = new T.Quaternion(), gq1 = new T.Quaternion(-Math.sqrt(.5), 0, 0, Math.sqrt(.5)), gq0 = new T.Quaternion(), gqr = new T.Quaternion(), gE = new T.Euler(), gZ = new T.Vector3(0, 0, 1), gF = new T.Vector3();
@@ -379,7 +379,7 @@ export function createDrive(cfg, hooks = {}) {
     // לפני שהנסיעה רצה, בהפסקה ומיד אחרי סיבוב המסך, "ישר קדימה" הוא פשוט האחיזה הנוכחית
     if (!st.run || ang !== gyAng) { gyAng = ang; gySettle = now + 400 }
     if (!gy0 || now < gySettle) { gy0 = (gy0 || new T.Quaternion()).copy(gq); gyRest = inp.gyroYaw = inp.gyroPitch = 0; return }
-    gF.set(0, 0, -1).applyQuaternion(gqr.copy(gy0).invert().multiply(gq)); const yaw = Math.atan2(-gF.x, -gF.z) / DEG, pit = Math.asin(clamp(gF.y, -1, 1)) / DEG;
+    if (WH.busy()) { gyHold = true; gyRest = inp.gyroYaw = inp.gyroPitch = 0; return } if (gyHold) { gyHold = false; gy0.copy(gq) } gF.set(0, 0, -1).applyQuaternion(gqr.copy(gy0).invert().multiply(gq)); const yaw = Math.atan2(-gF.x, -gF.z) / DEG, pit = Math.asin(clamp(gF.y, -1, 1)) / DEG;
     inp.gyroYaw = gaze(yaw); inp.gyroPitch = clamp(gaze(pit) * .8, -25, 25);
     // סחיפה של החיישן ותזוזה בכיסא: סטייה קטנה נספגת לאט, ואחיזה חדשה שנשארת יציבה 5 שניות בנסיעה הופכת ל"ישר קדימה". ברוורס ובחניה לא, כי שם מסתכלים הרבה זמן במראה
     if (Math.hypot(yaw - gyRY, pit - gyRP) > 4) { gyRY = yaw; gyRP = pit; gyRest = 0 } else if (ego.gear > 0 && !park.zone && ego.v > 1) gyRest += dt;

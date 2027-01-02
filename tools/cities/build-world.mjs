@@ -7,6 +7,7 @@ import { pack } from '../../app/cities/js/pack.js';
 import { match } from './gps.mjs';
 import { plan } from './plan.mjs';
 import { AVOID } from './avoid.mjs';
+import { SIGNALS } from './signals.mjs';
 const AID = process.argv[2], AR = AREAS[AID]; if (!AR) throw new Error('unknown area ' + AID);
 const load = s => { const m = new Map(); for (const f of s.split(',')) if (f) for (const e of JSON.parse(readFileSync(f)).elements) m.set(e.type + e.id, e); return [...m.values()] };
 // קובץ אחד מ-tools/extract.py מכיל הכול. בפורמט הישן יש שלושה סוגי קבצים
@@ -55,6 +56,7 @@ for (const e of RE) if (e.type === 'node' && e.tags) { const n = N.get(e.id); if
   while (q.length) { const a = N.get(q.shift()); for (const id of adj.get(a.id)) { const b = N.get(id), h = a.y - dist(a.p, b.p) * .05; if (h > b.y + .05) { b.y = h; q.push(id) } } } }
 
 // ---------- רמזורים: מקבצים צמתים קרובים לצומת אחד
+for (const [la, lo] of SIGNALS[AID] || []) { const c = P({ lat: la, lon: lo }), near = [...N.values()].filter(n => n.deg >= 3 && dist(n.p, c) < 24 && !ways.some(w => w.ring && w.ids.includes(n.id))); if (!near.length) console.log('signal without a junction', la, lo); for (const n of near) n.tag = { ...n.tag, highway: 'traffic_signals' } }
 const lights = [...N.values()].filter(n => n.tag && n.tag.highway === 'traffic_signals'); const CL = [];
 for (const n of lights) { const hit = CL.filter(c => c.some(m => dist(m.p, n.p) < 34)); const c = [n]; for (const h of hit) { c.push(...h); CL.splice(CL.indexOf(h), 1) } CL.push(c) }
 CL.forEach((c, i) => c.forEach(n => n.cl = i));
