@@ -8,6 +8,7 @@ import { createWheel } from './wheel.js';
 import { createPark, measure, PCAP, STALL } from './park.js';
 import { loadGfx, bake, Mat, setupSky, setupShadows, createReflection, mirrorType, surf, tier, setTier, probe, resetSun } from './gfx.js';
 import * as GW from './gfx-world.js';
+import { lightHead, led } from '../cities/js/look.js';
 import { createCabin } from './cabin.js';
 
 const DEG = Math.PI / 180, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)];
@@ -286,8 +287,8 @@ export function createDrive(cfg, hooks = {}) {
       for (let k = -2; k <= 2; k++) { let [x, z] = W(g, g.len + JW + .6, k * 2.1); box(1.6, .9, .25, k % 2 ? 0xf2f2f2 : COL.red, x, .6, z, S, -g.hd);[x, z] = W(g, g.len + k * 2.1, -t * (JW + .6)); box(.25, .9, 1.6, k % 2 ? 0xf2f2f2 : COL.red, x, .6, z, S, -g.hd) } return }
     if (g.jt === 'stop') { sign('stop', g, g.line, 6.2); stopLine() } else if (g.jt === 'yield') { sign('yield', g, g.line, 6.2); for (let d = .4; d < 3.4; d += .8) { const [x, z] = W(g, g.line, d); box(.5, .03, .5, COL.white, x, .012, z, S, -g.hd) } }
     else if (g.jt === 'open') sign('xing', g, g.len - 42, 6.2);
-    else if (g.jt === 'light') { stopLine(); const [x, z] = W(g, g.line, 6.2); const m = new T.Group(); box(.14, 3.2, .14, 0x333333, 0, 1.6, 0, m); box(.42, 1.25, .32, 0x1b1b1b, 0, 3.6, 0, m);
-      g.lamps = [0xff2a2a, 0xffb000, 0x2aff5a].map((c, k) => { const l = new T.Mesh(new T.CircleGeometry(.14, 16), new T.MeshBasicMaterial({ color: 0x222222 })); l.position.set(0, 4 - .4 * k, .17); l.userData.c = c; m.add(l); return l }); m.position.set(x, 0, z); m.rotation.y = -g.hd; S.add(m); g.ph = rnd(0, LC) }
+    else if (g.jt === 'light') { stopLine(); const [x, z] = W(g, g.line, 6.2); const m = new T.Group(); box(.14, 3.2, .14, 0x333333, 0, 1.6, 0, m); { const h = new T.Mesh(lightHead(.4, .14), Mat({ color: 0x24272b, roughness: .7, side: T.DoubleSide })); h.position.y = 3.6; h.castShadow = true; m.add(h) }
+      g.lamps = [0xff2a2a, 0xffb000, 0x2aff5a].map((c, k) => { const l = new T.Mesh(new T.CircleGeometry(.14, 16), new T.MeshBasicMaterial({ color: 0x222222, map: led(), toneMapped: false })); l.position.set(0, 4 - .4 * k, .17); l.userData.c = c; m.add(l); return l }); m.position.set(x, 0, z); m.rotation.y = -g.hd; S.add(m); g.ph = rnd(0, LC) }
     // תנועה חוצה: dir=+1 בא משמאל, dir=-1 בא מימין
     const lat = g.arms.L && g.arms.R && !g.arms.L.edge.oneway && !g.arms.R.edge.oneway;
     if (lat) { const dir = g.jt === 'open' ? (cfg.quiet ? 1 : cfg.sure ? -1 : pick([1, -1, -1])) : pick([1, -1]); const c = addV(carMesh(pick(pal)), g, g.len - dir * 1.8, -dir * rnd(25, 45), dir * Math.PI / 2, rnd(8, 10), 'cross'); c.dir = dir; crosses.push(c) }

@@ -1,5 +1,5 @@
 import { createDrive } from './drive.js';
-import { loadGfx } from '../../js/gfx.js';
+import { loadGfx, WALLS } from '../../js/gfx.js';
 import * as V from './voice.js';
 import CITIES from './cities.js';
 import * as Pay from '../../js/pay.js';
@@ -25,7 +25,7 @@ function map(c, r, errs = [], upto) { const g = c.getContext('2d'), w = c.width,
 // באייפון צריך אישור לחיישן התנועה, ואפשר לבקש אותו רק מתוך לחיצה
 const askMotion = () => { try { const O = window.DeviceOrientationEvent; if (O && O.requestPermission) O.requestPermission().catch(() => { }) } catch (e) { } };
 // יוצאים לנסיעה. fix = תרגול חוזר של קטע אחד: {from, to, again}
-function launch(route, o) { full(); V.unlock(); askMotion(); show('drive'); $('pauseBox').hidden = true; $('load').hidden = false; requestAnimationFrame(() => setTimeout(async () => { await Promise.race([loadGfx(['day', 'low']), new Promise(r => setTimeout(r, 15000))]); if (D) D.dispose(); RUN = route; const make = () => createDrive(WD, route, { easy: easy(), map: $('tmapI').checked, bot: DEV && Q.has('bot'), manual: DEV && Q.has('manual'), sun: DEV && Q.get('sun'), ...o }); D = make(); if (D.heavy) { D.dispose(); await loadGfx(['day', 'low']); D = make() } // טלפון חלש: העולם נבנה שוב בגרפיקה קלה, לפני שיוצאים
+function launch(route, o) { full(); V.unlock(); askMotion(); show('drive'); $('pauseBox').hidden = true; $('load').hidden = false; requestAnimationFrame(() => setTimeout(async () => { await Promise.race([loadGfx(['day', 'low'], undefined, WALLS(WD.look && WD.look.stone)), new Promise(r => setTimeout(r, 15000))]); if (D) D.dispose(); RUN = route; const make = () => createDrive(WD, route, { easy: easy(), map: $('tmapI').checked, bot: DEV && Q.has('bot'), manual: DEV && Q.has('manual'), sun: DEV && Q.get('sun'), ...o }); D = make(); if (D.heavy) { D.dispose(); await loadGfx(['day', 'low'], undefined, WALLS(WD.look && WD.look.stone)); D = make() } // טלפון חלש: העולם נבנה שוב בגרפיקה קלה, לפני שיוצאים
    if (DEV) window.__d = D; if (o.again && o.again !== 'bt') { D.st.belt = true; $('belt').hidden = true } $('load').hidden = true; D.start() }, 30)) }
 function begin() { if (R.random ? !rndOpen(WD) : !open(R)) { location.href = '../index.html?go=pass'; return } FX = null; launch(R.random ? draw(WD) : R, { onEnd, mode: MODE, from: +Q.get('s') || 0 }) }
 

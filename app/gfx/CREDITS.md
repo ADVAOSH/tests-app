@@ -15,6 +15,7 @@
 | `plants*`, `tex/hedge` | ambientCG LeafSet013, 022, 024 (עלים), Poly Haven Bark Brown 02, Palm Bark (גזע) | CC0 |
 | `cars*` | Gazebo Fuel: Hatchback copy (OpenRoboticsTest), Prius Hybrid (kvitlich). בלי סמלים ובלי שמות | CC0 |
 | `tex/wear` | נוצר מהקוד (`tools/gfx/wear.py`) | שלנו |
+| `wall-*`, `cabin*` | נבנו ב-Blender מהקוד (`tools/gfx/facade.py`, `cabin.py`), בלי תמונות של אף אחד | שלנו |
 | `people/*` | MakeHuman / MPFB, חבילת makehuman_system_assets | CC0 |
 
 הצבעים, הגדלים והחיתוך שונו. הקבצים שוחזרו עם הכלים ב-`tools/gfx/`.
