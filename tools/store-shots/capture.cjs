@@ -6,7 +6,7 @@ const [out, mode, id, seed, times] = process.argv.slice(2), URL0 = 'http://local
 const saved = { onboarded: 1, seenHow: 2, voice: false, gyro: false };
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-  const land = mode !== 'screens', p = await b.newPage({ viewport: land ? { width: 874, height: 402 } : { width: 402, height: 874 }, deviceScaleFactor: 3 });
+  const land = mode !== 'screens', p = await b.newPage({ viewport: land ? { width: 874, height: 402 } : { width: 402, height: 874 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
   p.on('pageerror', e => console.log('ERR', e.message));
   await p.addInitScript(([s, n]) => { localStorage.getItem('testi2') || localStorage.setItem('testi2', JSON.stringify(s)); let a = n >>> 0; Math.random = () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 } }, [saved, +(seed || 7)]);
   if (mode === 'city') {
