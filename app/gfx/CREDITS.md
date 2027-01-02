@@ -13,6 +13,8 @@
 | `tex/stucco*`, `tex/stone*`, `tex/roof` | Poly Haven, White Stucco, Stone Wall 05, Clay Roof Tiles 02 | CC0 |
 | `tex/leather-n` | Poly Haven, Fabric Leather 01 | CC0 |
 | `plants*`, `tex/hedge` | ambientCG LeafSet013, 022, 024 (עלים), Poly Haven Bark Brown 02, Palm Bark (גזע) | CC0 |
+| `cars*` | Gazebo Fuel: Hatchback copy (OpenRoboticsTest), Prius Hybrid (kvitlich). בלי סמלים ובלי שמות | CC0 |
+| `tex/wear` | נוצר מהקוד (`tools/gfx/wear.py`) | שלנו |
 | `people/*` | MakeHuman / MPFB, חבילת makehuman_system_assets | CC0 |
 
 הצבעים, הגדלים והחיתוך שונו. הקבצים שוחזרו עם הכלים ב-`tools/gfx/`.
