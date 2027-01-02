@@ -11,7 +11,7 @@ const r=await p.evaluate(([LAG,SL,MAX])=>{const D=__d,st=D.st,K={},ev=(c,d)=>{if
   if(st.hg&&hold-s<30){if(!gOn){gv++;gOn=1}}else if(!st.hg)gOn=0;
   let v=(D.seg(s).lim-6)/3.6;for(let q=0;q<45;q+=3){const a=D.world(Math.min(s+q,D.len),0)[3],c=Math.abs(ad(D.world(Math.min(s+q+6,D.len),0)[3],a))/6;if(c>.015)v=Math.min(v,Math.sqrt(2.3/c+3.6*q))}if(m&&d<45)v=Math.min(v,Math.sqrt(36+3.5*Math.max(0,d)));const stop=hold-s-2.6;if(stop<50)v=Math.min(v,stop<.6?0:Math.sqrt(3.4*stop));
   const f=Math.sin(e.hd),g=-Math.cos(e.hd);for(const o of D.cars){if(!o.on)continue;const x=o.x-e.x,z=o.z-e.z,a=x*f+z*g,l=Math.abs(x*-g+z*f);if(a>0&&a<40&&l<1.7+.02*a&&!(o.v>3&&Math.cos(o.hd-e.hd)<-.5&&l>1)){v=Math.min(v,Math.sqrt(3.4*Math.max(0,a-7.5))+Math.max(0,o.v*Math.cos(o.hd-e.hd))*.8)}}
-  for(let q=3;q<16;q+=2){const w=D.world(Math.min(s+q,D.len),D.PLAN.at(s+q)*LW);if(D.cars.some(o=>o.on&&Math.hypot(o.x-w[0],o.z-w[2])<2.6&&!(Math.cos(o.hd-e.hd)>.7&&o.v>st.v))){v=Math.min(v,Math.sqrt(3.4*Math.max(0,q-4.5)));break}}
+  for(let q=3;q<36;q+=2){const w=D.world(Math.min(s+q,D.len),D.PLAN.at(s+q)*LW);if(D.cars.some(o=>o.on&&(q<16||o.v<2&&Math.cos(o.hd-w[3])>.7)&&Math.hypot(o.x-w[0],o.z-w[2])<(q<16?2.6:1.9)/* רחוק: רואים רק תור שעומד בנתיב */&&!(Math.cos(o.hd-e.hd)>.7&&o.v>st.v))){v=Math.min(v,Math.sqrt(3.4*Math.max(0,q-4.5)));break}}
   Q.push([st.t,er,v]);while(Q.length>1&&Q[1][0]<=st.t-LAG)Q.shift();const [,E,V]=Q[0];
   const near=Math.abs(E);if(near>.055)swerve=Math.sign(E);else if(swerve&&near<.025||swerve*E<0)swerve=0;const pulse=near>.16||(st.t*5%1)<Math.min(.8,near*6);ev('ArrowRight',swerve>0&&pulse);ev('ArrowLeft',swerve<0&&pulse);
   ev('ArrowUp',V>st.v+.5);ev('ArrowDown',V<st.v-.8||V<.1);
