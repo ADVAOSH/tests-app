@@ -24,6 +24,8 @@ export function roadAt(WD) {
   const PG = new Map(); for (const r of WD.routes) for (let i = 0; i + 2 < r.p.length; i += 3) { const k = Math.floor(r.p[i] / 4) + ',' + Math.floor(r.p[i + 1] / 4); (PG.get(k) || PG.set(k, []).get(k)).push([r.p[i], r.p[i + 1], r.p[i + 2]]) }
   const path = (x, z, y, d) => { const a = Math.floor(x / 4), b = Math.floor(z / 4); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const p of PG.get((a + i) + ',' + (b + j)) || []) if ((p[0] - x) ** 2 + (p[1] - z) ** 2 < d * d && Math.abs(p[2] - y) < 2.4) return true; return false };
   const f = (x, z, y, me, pad = .35) => path(x, z, y, 1.75 + Math.max(0, pad)) || (G.get(Math.floor(x / C) + ',' + Math.floor(z / C)) || []).some(e => { if (e[2] === me) return false; const h = over(e, x, z, pad + (e[2].u === 1 ? .6 : 0)); return h !== 0 && (e[2].u === 1 || Math.abs(h - y) < 2.4) });
+  // מתחת לגשר: צמרת של עץ הייתה בוקעת דרך הכביש שלמעלה
+  f.beneath = (x, z, y, pad) => (G.get(Math.floor(x / C) + ',' + Math.floor(z / C)) || []).some(e => { const h = Math.max(e[0][2], e[1][2]) < 1 ? 0 : over(e, x, z, pad); return h > y + .8 && h < y + 10 });
   // מעל תעלה פתוחה של מעבר תחתון
   f.pit = (x, z, me) => (G.get(Math.floor(x / C) + ',' + Math.floor(z / C)) || []).some(e => e[2] !== me && e[2].u === 1 && Math.min(e[0][2], e[1][2]) < -.12 && over(e, x, z, .5));
   // כמה הכביש שבתעלה נמוך מהקרקע בנקודה הזאת
