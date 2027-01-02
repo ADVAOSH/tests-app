@@ -14,9 +14,6 @@ jobs:
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix: { v: [mem1, mem2, mem3, angle1, angle2, angle3] } # temporary
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
@@ -43,13 +40,12 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_7
-          emulator-options: -no-window -gpu ${{ startsWith(matrix.v, 'angle') && 'swangle_indirect' || 'swiftshader_indirect' }} -no-snapshot -noaudio -no-boot-anim ${{ startsWith(matrix.v, 'mem') && '-memory 6144' || '' }}
+          emulator-options: -no-window -gpu swangle_indirect -no-snapshot -noaudio -no-boot-anim
           script: bash tools/android-smoke.sh
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: 'android-smoke-${{ matrix.v }}', path: shots }
+        with: { name: android-smoke, path: shots }
   ios:
-    if: false # temporary
     runs-on: macos-26
     timeout-minutes: 60
     steps:
