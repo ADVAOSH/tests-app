@@ -2,13 +2,17 @@
 # רץ בתוך אמולטור ב-CI: מתקין, פותח, מצלם ובודק שהנסיעה עלתה.
 set -uo pipefail
 mkdir -p shots; PKG=app.testi.drive
+# טלפון מדומה שקפא לא עונה ל-adb. בלי הגבלת זמן הבדיקה כולה נתקעת ולא רואים למה, ולכן גם היומן נכתב בזמן אמת
+ADB=$(command -v adb); adb() { timeout 90 "$ADB" "$@"; }
 adb install -r android/app/build/outputs/apk/release/app-release.apk || exit 1
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb logcat -c
+"$ADB" logcat > shots/live.txt 2>/dev/null & LIVE=$!; trap 'kill $LIVE 2>/dev/null; grep -E "SMOKE|FATAL|ANR in|GL_|chromium" shots/live.txt | cut -c1-300 | tail -40' EXIT
+frozen() { timeout 30 "$ADB" shell true || { echo "the simulated phone froze"; "$ADB" devices; pgrep -af "qemu-system" | cut -c1-120; sudo dmesg 2>/dev/null | tail -5; exit 1; }; }
 adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null
 for i in 1 2 3 4; do adb exec-out screencap -p > shots/1-start-$i.png; sleep 1; done
 sleep 6; adb exec-out screencap -p > shots/2-home.png
-for i in $(seq 1 40); do adb logcat -d | grep -q '"step":"\(done\|failed\)"' && break; sleep 5; done
+for i in $(seq 1 40); do grep -q '"step":"\(done\|failed\)"' shots/live.txt && break; frozen; sleep 5; done
 adb exec-out screencap -p > shots/3-drive.png
 # כפתור החזרה של הטלפון בנסיעה פותח הפסקה, ולחיצה נוספת חוזרת לנסיעה. האפליקציה נשארת פתוחה
 said() { for _ in $(seq 1 15); do adb logcat -d | grep "\"step\":\"$1\"" >/dev/null && return 0; sleep 2; done; echo "missing step $1"; return 1; }
