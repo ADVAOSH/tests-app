@@ -12,7 +12,10 @@
 | `tex/grass`, `tex/dirt` | Poly Haven, Leafy Grass, Aerial Grass Rock | CC0 |
 | `tex/stucco*`, `tex/stone*`, `tex/roof` | Poly Haven, White Stucco, Stone Wall 05, Clay Roof Tiles 02 | CC0 |
 | `tex/leather-n` | Poly Haven, Fabric Leather 01 | CC0 |
-| `plants*`, `tex/hedge` | ambientCG LeafSet013, 022, 024 (עלים), Poly Haven Bark Brown 02, Palm Bark (גזע) | CC0 |
+| `plants*` | העלים והפרחים נבנו ב-Blender מהקוד (`tools/gfx/leaves.py`), שלנו. קליפת הגזע: Poly Haven Bark Brown 02 | CC0 |
+| `tex/hedge` | ambientCG LeafSet013, 022, 024 | CC0 |
+| `trees.bin` | צורות העצים, נוצרו מהקוד (`tools/gfx/trees.py`) | שלנו |
+| המסחרית שב-`cars*` | צורה וציור מהקוד (`tools/gfx/van.py`), בלי דגם קיים ובלי סמל | שלנו |
 | `cars*` | Gazebo Fuel: Hatchback copy (OpenRoboticsTest), Prius Hybrid (kvitlich). בלי סמלים ובלי שמות | CC0 |
 | `tex/wear` | נוצר מהקוד (`tools/gfx/wear.py`) | שלנו |
 | `wall-*`, `cabin*` | נבנו ב-Blender מהקוד (`tools/gfx/facade.py`, `cabin.py`), בלי תמונות של אף אחד | שלנו |
